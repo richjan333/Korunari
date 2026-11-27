@@ -446,7 +446,9 @@ addCar(68,4.2,.4,0x8a3ab8);addCar(76,5,-.2,0x3ab89a);addScrap(70,11);addScrap(78
 let MILL=null,SHOP=null,TUR=null,ORB=null,SOLAR=null,LIFT=null;
 function pile(x,y,z,c,geo,rot){const arr=[];for(let i=0;i<12;i++){const m=mk(geo,c,false);m.position.set(x+(i%3)*.34-.34,y+.12+Math.floor(i/3)*.2,z);if(rot)m.rotation.x=Math.PI/2;m.visible=false;scene.add(m);arr.push(m);}return arr;}
 const showPile=(a,n)=>a.forEach((m,i)=>m.visible=i<n);
-const capStore=()=>S.built.sklad?60:10;let SKLAD=null;
+const capStore=()=>S.built.sklad?100:10,LOGCAP=()=>S.built.sklad?50:10,cntS=t=>S.store.filter(i=>i===t).length;
+function pickOut(){const need=new Set();for(const p of pads)if(p.kind==='build'&&p.show()){const pd=S.paid[p.id]||{};for(const k in p.cost)if(k!=='caps'&&(pd[k]||0)<p.cost[k])need.add(k);}
+ let k=S.store.findIndex(t=>need.has(t)&&t!=='log');if(k<0)k=S.store.findIndex(t=>t!=='log');if(k<0)k=0;return k;}let SKLAD=null;
 function bSklad(){const g=new THREE.Group();g.position.set(-3.95,DY,2.35);scene.add(g);
  for(const [x,z] of [[-.35,-.6],[.35,-.6],[-.35,.6],[.35,.6]])B3(g,.1,1.9,.1,0x6b4224,x,.95,z);for(const y of [.45,1.05,1.65])B3(g,.8,.07,1.3,0xb57a40,0,y,0);
  const rf=B3(g,1.1,.08,1.6,0x3a8ad0,0,2.0,0);rf.rotation.z=-.25;sign(g,'SKLAD','#ffd23a','#1b1030',.9,.25,.42,1.95,0).rotation.y=Math.PI/2;
@@ -656,9 +658,9 @@ function act(p){
   let capped=null;for(let i=S.items.length-1;i>=0;i--){const t=S.items[i];if(!PRICE[t])continue;if(S.dem[t]>=LIM[t]){capped=capped||t;continue;}S.items.splice(i,1);S.dem[t]++;S.caps+=PRICE[t];if(t==='plank')S.st.sold_plank++;toPad(t,p);fl('+'+PRICE[t],p.x+rr(-.5,.5),p.z,'#ffd23a');return;}
   if(capped&&!p.warn){p.warn=1;toast(capped==='log'?'Obchodník: „Polena už dneska nechci, mám jich plnej vůz. Přines prkna, nebo přijď zítra.“':'Obchodník: „'+NM[capped]+' už dneska neberu. Zítra zase.“');}
  }else if(p.kind==='sleep'){if(sleepT>0)return;if(!(phase>.54||night)){if(!p.warn){p.warn=1;toast('Ještě je den. Spát jde až od soumraku.');}return;}sleepT=3.4;slept=false;
- }else if(p.id==='storeIn'){if(S.store.length<capStore()&&S.items.length){const t=S.items.pop();S.store.push(t);toPad(t,p);}
+ }else if(p.id==='storeIn'){if(!S.items.length)return;if(S.store.length<capStore()){const t=S.items.pop();S.store.push(t);toPad(t,p);}else if(!p.warn){p.warn=1;toast('Sklad je plný ('+S.store.length+'/'+capStore()+'). Vyber z něj něco, nebo nech pilu zpracovat klády.');}
  }else if(p.id==='liftIn'){if(S.lift.length<40&&S.items.length){const t=S.items.pop();S.lift.push(t);toPad(t,p);}
- }else if(p.id==='liftOut'){if(S.store.length&&S.items.length<capN()){const t=S.store.shift();S.items.push(t);fromPad(t,p);}
+ }else if(p.id==='liftOut'){if(S.store.length&&S.items.length<capN()){const t=S.store.splice(pickOut(),1)[0];S.items.push(t);fromPad(t,p);}
  }else if(p.kind==='in'){const m=S[p.m];if(m.i<40&&take(p.acc)){m.i++;toPad(p.acc,p);}
  }else{const m=S[p.m];if(m.o>0&&S.items.length<capN()){m.o--;S.items.push(p.out);fromPad(p.out,p);}}}
 const HPS=[],LOOKS=[[0xc04a8a,0xffd23a,0xffc69a,0x8a3a2a],[0x3a9a6a,0xff3d8b,0xd9a07a,0x2a2a35],[0xd2662a,0x46c8ff,0xc9a27a,0x5a3a2a],[0x6a5acd,0xffd23a,0xffc69a,0x3a2418]];
@@ -756,8 +758,8 @@ function update(dt){
   if(here){p.t+=dt;while(p.t>.09){p.t-=.09;act(p);}}else{p.t=0;p.warn=0;}}
  if(!onClimb&&!P.climb)P.lock=false;
  // stroje
- if(S.built.lift){liftT+=dt;if(liftT>.35){liftT=0;if(S.lift.length&&S.store.length<capStore())S.store.push(S.lift.shift());else if(S.lift.length&&!fullMsg){fullMsg=1;toast(S.built.sklad?'Sklad je plný.':'Koš kladky je plný (10). Postav nahoře sklad.');}if(S.store.length<capStore()-1)fullMsg=0;}
-  if(S.built.sklad){autoT+=dt;if(autoT>.6){autoT=0;if(S.built.mill&&S.mill.i<10){const k=S.store.indexOf('log');if(k>=0){S.store.splice(k,1);S.mill.i++;}}if(S.built.shop&&S.shop.i<10){const k=S.store.indexOf('scrap');if(k>=0){S.store.splice(k,1);S.shop.i++;}}}if(SKLAD)showPile(SKLAD,Math.ceil(S.store.length/5));}
+ if(S.built.lift){liftT+=dt;if(liftT>.35){liftT=0;const lt=S.lift[0];if(S.lift.length&&S.store.length<capStore()&&(lt!=='log'||cntS('log')<LOGCAP()))S.store.push(S.lift.shift());else if(S.lift.length&&!fullMsg){fullMsg=1;toast(S.built.sklad?'Sklad má plno klád. Pila si je postupně bere.':'Koš kladky je plný (10). Postav nahoře sklad.');}if(S.store.length<capStore()-1)fullMsg=0;}
+  if(S.built.sklad){autoT+=dt;if(autoT>.6){autoT=0;if(S.built.mill&&S.mill.i<40){const k=S.store.indexOf('log');if(k>=0){S.store.splice(k,1);S.mill.i++;}}if(S.built.shop&&S.shop.i<40){const k=S.store.indexOf('scrap');if(k>=0){S.store.splice(k,1);S.shop.i++;}}}if(SKLAD)showPile(SKLAD,Math.ceil(S.store.length/5));}
   if(LIFT){const act=S.lift.length>0;LIFT.ph=act?LIFT.ph+dt*2.2:Math.max(0,LIFT.ph-dt*2);const yy=.3+(.5-.5*Math.cos(LIFT.ph))*(DY+.1);LIFT.basket.position.set(-2.3,yy,5.6);
    const top=DY+1.6,bot=yy+.25;LIFT.rope.scale.y=Math.max(.01,top-bot);LIFT.rope.position.set(-2.3,(top+bot)/2,5.6);LIFT.cont.visible=act;if(act)LIFT.cont.material=M0(C[S.lift[0]]);if(!S.built.sklad)showPile(LIFT.pile,Math.ceil(S.store.length/4));}}
  if(S.built.mill){millT+=dt;if(millT>1.5){millT=0;if(S.mill.i>0&&S.mill.o<40){S.mill.i--;S.mill.o++;}}if(MILL){if(S.mill.i>0)MILL.saw.rotation.y+=dt*18;showPile(MILL.lp,Math.ceil(S.mill.i/3.4));showPile(MILL.pp,Math.ceil(S.mill.o/3.4));}}
