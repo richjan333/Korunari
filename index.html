@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Korunáři – prototyp</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#1b1030">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -1031,9 +1035,10 @@ function drawMap(){mx.drawImage(mapBg,0,0);const dot=(x,z,r,c,o)=>{const p=m2(x,
  for(const h of HPS)dot(h.x,h.z,1.5,'#ff8a1f');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<16)dot(e.x,e.z,1,e.type==='zombie'?'#ff3a3a':'#c9a0ff');
  if(SV)dot(SV.x,SV.z,2,'#ff3d8b');
  const qt=qTarget();if(qt&&Math.sin(time*6)>-.3){const p=m2(qt[0],qt[1]);mx.strokeStyle='#ff3d8b';mx.lineWidth=2;mx.beginPath();mx.arc(p[0],p[1],5,0,7);mx.stroke();}
+ if(window.KOR_MAP)KOR_MAP(dot);
  dot(P.x,P.z,2,'#ffffff','#1b1030');}
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(run)update(dt);render(run?dt:.016);mapT-=dt;if(mapT<=0){mapT=.12;drawMap();}}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(run)update(dt);render(run?dt:.016);if(window.KOR_TICK)KOR_TICK(dt);mapT-=dt;if(mapT<=0){mapT=.12;drawMap();}}
 requestAnimationFrame(loop);
 renderTerm();renderHud('Den 1');
 function openMenu(view,pid){$('#intro').classList.add('hide');$('#menu').classList.remove('hide');run=false;const box=$('#menuBox');box.innerHTML='';
@@ -1075,8 +1080,11 @@ $('#bStyle').addEventListener('click',openLook);
 if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+' · pozice '+ACT_INFO.slot:'?');}
 addEventListener('beforeunload',save);
+window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null};
 window.__dbg={get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV};
 }
 </script>
+<script src="net.js"></script>
+<script>if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

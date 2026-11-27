@@ -6,8 +6,19 @@ Post-apo idle hra v prohlížeči. 3D scéna vykreslená jako pixel art (Three.j
 Hra má 10 levelů: Smrkový les, Rozpadlá vesnice, Sídliště, Zahrádka, Starý mlýn, Lom a kovárna, Obrana, Drezína, Kolonie a Rudý měsíc.
 
 ## Hraní
-- Online: GitHub Pages (`index.html` v kořeni repozitáře).
-- Lokálně / na vlastním serveru: stačí nahrát `index.html` na libovolný web server.
+- Online: GitHub Pages (`index.html` v kořeni repozitáře), jen pro jednoho hráče.
+- Vlastní server s multiplayerem: `python3 server.py [port]` (výchozí 18080, jen standardní knihovna Pythonu).
+  Server vydává soubory hry a na `/ws` drží místnosti pro multiplayer.
+
+## Multiplayer (až 4 hráči)
+- Tlačítko **Spolu** → Založit místnost → kód (např. `K7QX`) pošli ostatním, nebo jim pošli odkaz `…/?room=K7QX`.
+- Vidíte se navzájem v jednom lese, chat klávesou T nebo Enter.
+- Zatím (fáze 1) má každý svůj postup: stavby, batoh a víčka se nesdílejí.
+- Kód: `server.py` (místnosti, přeposílání zpráv), `net.js` (klient). Hra mu zpřístupňuje `window.KOR`.
+
+## Android
+- `manifest.webmanifest` + `sw.js`: hru jde přes HTTPS nainstalovat na plochu jako aplikaci (PWA).
+- Do Google Play ji půjde zabalit jako TWA (Bubblewrap), viz poznámky v historii vývoje.
 
 ## Ovládání
 - WASD / šipky, nebo táhni myší či prstem.
