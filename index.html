@@ -808,6 +808,12 @@ const HPS=[],LOOKS=[[0xc04a8a,0xffd23a,0xffc69a,0x8a3a2a],[0x3a9a6a,0xff3d8b,0xd
 function makeHelper(look,bed){const g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);scene.add(g);CHAR=true;B3(g,.45,.5,.2,0x8a6a3a,0,.85,-.3);CHAR=false;
  const st=new THREE.Group();st.position.set(0,1.15,-.38);g.add(st);const el=document.createElement('div');el.className='bub';labels.appendChild(el);
  const h={x:rr(-1,2),z:8+rr(0,1),y:0,up:false,g,st,el,txt:'',s:'find',n:null,c:0,t:0,cs:-1,stuck:0,face:0,bed};HPS.push(h);return h;}
+// co má pomocník dělat: klády, dokud je kam dávat, pak šrot do dílny nebo kovárny
+function helperJob(){const logSat=S.built.lift?(S.lift.length>=30||(S.lift[0]==='log'&&cntS('log')>=LOGCAP())):S.mill.i>=40;if(!logSat)return 'log';
+ if(S.built.sklad&&S.built.shop&&S.built.plat&&S.shop.i<40&&cntS('scrap')<12&&S.store.length<capStore()-4)return 'scrap';
+ if(S.built.forge&&S.forge.i<40)return 'scrap';return null;}
+const hReach=n=>(n.x<20.5||S.built.bridge)&&(n.x<80||S.built.gate);
+function hWalk(o,tx,tz,sp,dt){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d<.01)return false;const st=Math.min(d,sp*dt);o.x+=dx/d*st;o.z+=dz/d*st;o.face=Math.atan2(dx,dz);return true;}
 let SV=null,svT=6;
 const SVRUN=['Pomoc!','Vezměte mě k sobě!','Krysy jsou mi v patách!','Umím sekat dřevo!','Prosím, nahoru!'],SVWAIT=['Dáte mi postel?','Za 25 víček budu makat.','Nechte mě tu žít…'];
 function spawnSV(){const a=rnd()*6.283;const x=clamp(Math.cos(a)*17,-21,18),z=clamp(Math.sin(a)*17,-21,21),look=LOOKS[S.helpers%LOOKS.length];
@@ -922,18 +928,28 @@ function update(dt){
  if(S.built.shop){shopT+=dt*SPD;if(shopT>2.2){shopT=0;if(S.shop.i>=2&&S.shop.o<40){S.shop.i-=2;S.shop.o++;}}if(SHOP){const w=S.shop.i>=2;SHOP.spark.visible=w&&Math.sin(time*30)>0;SHOP.fan.rotation.z+=dt*(w?12:1.5);showPile(SHOP.sp,Math.ceil(S.shop.i/3.4));showPile(SHOP.pp,Math.ceil(S.shop.o/3.4));}}
  // pomocníci
  for(const h of HPS){let mv=false,txt='';const li=padBy('liftIn');const bp=BEDPOS[h.bed];
-  if(night&&!h.up){txt='Rychle nahoru!';const d=Math.hypot(h.x,h.z-6.8);if(d>.8)mv=moveTo(h,0,6.8,3.8,dt);else if(bp){h.up=true;h.x=bp[0];h.z=bp[1]+.75;h.y=DY+.48;}}
+  if(night&&!h.up){txt='Rychle nahoru!';const d=Math.hypot(h.x,h.z-6.8);if(d>.8&&!h.deck)mv=moveTo(h,0,6.8,3.8,dt);else if(bp){h.up=true;h.deck=false;h.x=bp[0];h.z=bp[1]+.75;h.y=DY+.48;}}
   else if(!night&&h.up){h.up=false;h.x=rr(-.5,1.5);h.z=7.6;h.y=0;h.s='find';h.n=null;dust(h.x,0,h.z,4);}
   else if(h.up)txt='Zzz…';
   else{
-   if(h.s==='find'){if(!h.n||!h.n.alive){if(h.n&&h.c>0)h.s='go';else{h.n=null;let bd=1e9;for(const nd of nodes)if(nd.type==='tree'&&nd.alive&&!HPS.some(o=>o!==h&&o.n===nd)){const d=Math.hypot(nd.x-h.x,nd.z-h.z)+Math.hypot(nd.x,nd.z)*.6+(nd===h.bad?99:0);if(d<bd){bd=d;h.n=nd;}}}}
-    if(h.s==='find'&&h.n){const d=Math.hypot(h.n.x-h.x,h.n.z-h.z);if(d>h.n.r+.8){txt='Jdu na dřevo';const ox=h.x,oz=h.z;mv=moveTo(h,h.n.x,h.n.z,3.3,dt);if(Math.hypot(h.x-ox,h.z-oz)<dt*.8){h.stuck+=dt;if(h.stuck>1.5){h.bad=h.n;h.n=null;h.stuck=0;}}else h.stuck=0;}
-     else{txt='Sekám!';h.t+=dt;h.face=Math.atan2(h.n.x-h.x,h.n.z-h.z);if(h.t>.9){h.t=0;hitNode(h.n,'h');h.c++;if(h.c>=4)h.s='go';}}}}
+   if(h.c===0&&h.s==='find'){const j=helperJob();if(j!==h.job){h.job=j;h.n=null;h.bad=null;}}
+   const want=h.job==='scrap'?'scrap':'log';
+   if(h.s==='find'){if(!h.n||!h.n.alive){if(h.n&&h.c>0)h.s='go';else{h.n=null;if(h.job){let bd=1e9;for(const nd of nodes)if(nd.item===want&&nd.alive&&hReach(nd)&&!HPS.some(o=>o!==h&&o.n===nd)){const d=Math.hypot(nd.x-h.x,nd.z-h.z)+Math.hypot(nd.x,nd.z)*.6+(nd===h.bad?99:0);if(d<bd){bd=d;h.n=nd;}}}}}
+    if(h.s==='find'&&h.n){const d=Math.hypot(h.n.x-h.x,h.n.z-h.z);if(d>h.n.r+.8){txt=want==='scrap'?'Jdu pro šrot':'Jdu na dřevo';const ox=h.x,oz=h.z;mv=moveTo(h,h.n.x,h.n.z,3.3,dt);if(Math.hypot(h.x-ox,h.z-oz)<dt*.8){h.stuck+=dt;if(h.stuck>1.5){h.bad=h.n;h.n=null;h.stuck=0;}}else h.stuck=0;}
+     else{txt='Sekám!';h.t+=dt;h.face=Math.atan2(h.n.x-h.x,h.n.z-h.z);if(h.t>.9){h.t=0;h.it=h.n.item;hitNode(h.n,'h');h.c++;if(h.c>=4)h.s='go';}}}
+    else if(h.s==='find'&&!h.job){txt='Všude plno, oddychuju';const d=Math.hypot(h.x-1.5,h.z-9.5);if(d>1.2)mv=moveTo(h,1.5,9.5,2.2,dt);}}
+   else if(h.s==='deck'){// šrot po plošině do skladu, odkud si ho bere dílna
+    if(h.c>0){txt='Nesu šrot do dílny';if(Math.hypot(h.x+2.9,h.z-1.4)>.5)mv=hWalk(h,-2.9,1.4,3,dt);else{while(h.c>0&&S.store.length<capStore()){S.store.push('scrap');h.c--;}if(h.c>0)txt='Sklad je plný!';}}
+    else{txt='Zpátky dolů';if(Math.hypot(h.x,h.z-3.4)>.3)mv=hWalk(h,0,3.4,3,dt);else{h.deck=false;h.y=0;h.x=0;h.z=7.1;h.s='find';h.n=null;}}}
+   else if(h.it==='scrap'){const up=S.built.sklad&&S.built.shop&&S.built.plat;
+    if(up){txt='Nesu šrot do dílny';if(Math.hypot(h.x,h.z-6.8)>.8)mv=moveTo(h,0,6.8,3.3,dt);else{h.deck=true;h.s='deck';h.x=0;h.z=3.4;h.y=DY;}}
+    else if(S.built.forge){txt='Nesu šrot do kovárny';const d=Math.hypot(h.x-5.6,h.z-9.2);if(d>.7)mv=moveTo(h,5.6,9.2,3.3,dt);else{const n=Math.min(h.c,40-S.forge.i);S.forge.i+=n;h.c-=n;if(h.c<=0){h.c=0;h.s='find';h.n=null;}else txt='Kovárna je plná';}}
+    else{h.c=0;h.s='find';h.n=null;}}
    else{txt='Nesu klády';const tx=li&&li.show()?li.x:0,tz=li&&li.show()?li.z:7.1,d=Math.hypot(tx-h.x,tz-h.z);if(d>.7)mv=moveTo(h,tx,tz,3.3,dt);else{if(S.built.lift)for(let i=0;i<h.c;i++)S.lift.push('log');else S.mill.i=Math.min(40,S.mill.i+h.c);h.c=0;h.s='find';h.n=null;}}}
   h.g.position.set(h.x,h.y+(mv?Math.abs(Math.sin(time*12))*.07:0),h.z);if(h.up)h.g.rotation.set(-Math.PI/2,0,0);else h.g.rotation.set(0,h.face,0);
   const hu=h.g.userData;hu.legL.rotation.x=mv?Math.sin(time*12)*.7:0;hu.legR.rotation.x=-hu.legL.rotation.x;hu.arm.rotation.x=txt==='Sekám!'?-1.2+Math.sin(time*18)*1.1:0;
   if(txt!==h.txt){h.txt=txt;h.el.textContent=txt;h.el.style.display=txt?'':'none';}
-  if(h.c!==h.cs){h.cs=h.c;while(h.st.children.length)h.st.remove(h.st.children[0]);for(let i=0;i<h.c;i++){const m=new THREE.Mesh(bx(.42,.14,.3),M0(C.log));m.position.y=i*.15;h.st.add(m);}}}
+  if(h.c+(h.it||'')!==h.cs){h.cs=h.c+(h.it||'');while(h.st.children.length)h.st.remove(h.st.children[0]);for(let i=0;i<h.c;i++){const m=new THREE.Mesh(bx(.42,.14,.3),M0(C[h.it||'log']));m.position.y=i*.15;h.st.add(m);}}}
  // přeživší
  if(!SV&&!night&&S.q>=QI.hire&&bedsBuilt().length>S.helpers){svT-=dt;if(svT<=0)spawnSV();}
  if(SV){const sv=SV,u=sv.g.userData;sv.t+=dt;let mv=false;
