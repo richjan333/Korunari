@@ -61,7 +61,7 @@ function connect(code){
   else if(m.t==='say'){const r=R[m.id];if(!r)return;r.say=m.txt;r.sayT=6;K.sfx('coin');}};
  s.onclose=()=>{if(ws!==s)return;ws=null;me=null;dropAll();
   if(wantRoom&&retry<5){retry++;K.toast('Spojení spadlo, zkouším znovu ('+retry+'/5)…');setTimeout(()=>{if(!ws&&wantRoom)connect(wantRoom);},1500*retry);}
-  else{if(wantRoom)K.toast('Spojení se serverem je pryč.');room=null;wantRoom=null;}draw();};
+  else{if(wantRoom&&room)K.toast('Spojení se serverem je pryč.');else if(!room)err='Server pro hru spolu není dostupný. Hraj přes adresu, kde běží server.py.';room=null;wantRoom=null;}draw();};
 }
 function leave(){wantRoom=null;room=null;if(ws){const s=ws;ws=null;s.close();}me=null;dropAll();try{history.replaceState(null,'',location.pathname);}catch(e){}draw();}
 
