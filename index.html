@@ -61,9 +61,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
 #term .cur::before{content:'> ';color:var(--g)}
 #term .pr{color:var(--y)}
 #term .lock{color:#2f6a3c}
-#map{position:fixed;right:10px;bottom:12px;width:210px;height:153px;image-rendering:pixelated;border:3px solid #2e6a3c;box-shadow:4px 4px 0 rgba(0,0,0,.4);background:#08170c;cursor:pointer;z-index:2}
-#map.big{width:min(560px,94vw);height:auto;aspect-ratio:210/153}
-@media(max-width:600px){#map{width:130px;height:95px}}
+#zoomB{position:fixed;right:10px;bottom:150px;display:flex;gap:6px;z-index:2}#zoomB .btn{min-height:40px;min-width:40px;padding:2px 10px;font-size:22px}
+#map{position:fixed;right:10px;bottom:12px;width:240px;height:126px;image-rendering:pixelated;border:3px solid #2e6a3c;box-shadow:4px 4px 0 rgba(0,0,0,.4);background:#08170c;cursor:pointer;z-index:2}
+#map.big{width:min(620px,94vw);height:auto;aspect-ratio:240/126}
+@media(max-width:600px){#map{width:150px;height:79px}#zoomB{bottom:100px}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(27,16,48,.94);border:2px solid var(--y);padding:5px 14px 6px;font-size:21px;max-width:92vw;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:4px 4px 0 rgba(0,0,0,.4)}
 #toast.on{opacity:1}
 #banner{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s}
@@ -108,7 +109,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
 <div id="term"><div class="tt" id="tLv">LEVEL 1</div><div id="tQ"></div></div>
 <div id="ptr"></div>
 <div id="joy"><i></i></div>
-<canvas id="map" width="210" height="153" aria-label="Mapa, klikni pro zvětšení"></canvas>
+<canvas id="map" width="240" height="126" aria-label="Mapa, klikni pro zvětšení"></canvas>
+<div id="zoomB"><button class="btn alt" id="zIn" aria-label="Přiblížit">+</button><button class="btn alt" id="zOut" aria-label="Oddálit">−</button></div>
 <div id="toast"></div>
 <div id="banner"><h2 id="bnH"></h2><p id="bnP"></p></div>
 <button class="btn alt" id="bReset">Menu</button><button class="btn alt" id="bStyle">Vzhled</button>
@@ -126,7 +128,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
   <p class="muted" id="who"></p>
   <div class="row"><button class="btn" id="bPlay">Hrát</button><button class="btn alt" id="bProf">Profily a pozice</button></div>
 </div></div>
-<div class="ov hide" id="look"><div class="box"><h1 style="font-size:32px">Vzhled</h1><div class="sub">Styl světa (hra se znovu načte, postup zůstane)</div><div class="slots" id="lookW"></div><div class="sub">Barevný filtr (jen pro pixel art)</div><div class="slots" id="lookF"></div><button class="btn alt" id="lookX">Zavřít</button></div></div>
+<div class="ov hide" id="look"><div class="box"><h1 style="font-size:32px">Vzhled</h1><div class="sub">Styl světa (hra se znovu načte, postup zůstane)</div><div class="slots" id="lookW"></div><div class="sub">Barevný filtr (jen pro pixel art)</div><div class="slots" id="lookF"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="lookM">Zvuk</button><button class="btn alt" id="lookX">Zavřít</button></div></div></div>
 <div class="ov hide" id="menu"><div class="box" id="menuBox"></div></div>
 <div class="ov hide" id="dlg"><div class="box">
   <p id="dlgT">Smazat?</p>
@@ -151,6 +153,7 @@ function resize(){W=innerWidth;H=innerHeight;const small=Math.min(W,H)<640,PIX=P
  R.setPixelRatio(1);bufW=Math.ceil(W/PIX);bufH=Math.ceil(H/PIX);R.setSize(bufW,bufH,false);if(typeof RT!=='undefined')RT.setSize(bufW,bufH);
  cam.left=-vh*a/2;cam.right=vh*a/2;cam.top=vh/2;cam.bottom=-vh/2;cam.updateProjectionMatrix();pxW=vh/bufH;}
 addEventListener('resize',resize);resize();
+const zoomBy=f=>{ZOOM=Math.max(.5,Math.min(1.5,ZOOM*f));resize();};
 addEventListener('wheel',e=>{if(e.target!==cv)return;ZOOM=Math.max(.5,Math.min(1.5,ZOOM*(e.deltaY>0?1.1:1/1.1)));resize();},{passive:true});
 addEventListener('keydown',e=>{if(e.key==='+'||e.key==='='){ZOOM=Math.max(.5,ZOOM/1.1);resize();}if(e.key==='-'){ZOOM=Math.min(1.5,ZOOM*1.1);resize();}});
 cam.position.copy(OFF);cam.lookAt(0,0,0);cam.updateMatrixWorld();
@@ -214,21 +217,25 @@ const CY=(par,r1,r2,h,c,x,y,z,s,o)=>at(par,mk(new THREE.CylinderGeometry(r1,r2,h
 const BALL=(par,r,c,x,y,z,o)=>at(par,mk(new THREE.IcosahedronGeometry(r,1),c,o),x,y,z);
 let seed=4242;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,rr=(a,b)=>a+rnd()*(b-a),pick=a=>a[Math.floor(rnd()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-function signTex(txt,bg,fg){const c=document.createElement('canvas');c.width=64;c.height=16;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,64,16);x.fillStyle=fg;x.font='bold 11px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,32,9);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;}
+function signTex(txt,bg,fg){const c=document.createElement('canvas'),w=Math.max(64,txt.length*7+8);c.width=w;c.height=16;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,16);x.fillStyle=fg;x.font='bold 11px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,9);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;}
 function sign(par,txt,bg,fg,w,h,x,y,z){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTex(txt,bg,fg)}));m.position.set(x,y,z);par.add(m);return m;}
 
 /* ---------- data ---------- */
-const C={log:0x9a5530,plank:0xf0c27a,scrap:0xa7b0ba,wire:0xff7a1a,part:0xffd84a,panel:0x3a66ff,radio:0x5dff8a};
-const NM={log:'klády',plank:'prkna',scrap:'šrot',wire:'dráty',part:'součástky',panel:'solár',radio:'rádio',caps:'víčka'};
-const PRICE={log:2,plank:5,scrap:3,part:9};
+const C={log:0x9a5530,plank:0xf0c27a,scrap:0xa7b0ba,wire:0xff7a1a,part:0xffd84a,panel:0x3a66ff,radio:0x5dff8a,battery:0x6adf3a,med:0xff4a6a,potato:0xc8a060,gear:0x8a9aaa,stone:0x7a7f8a,iron:0x4a5a78};
+const NM={log:'klády',plank:'prkna',scrap:'šrot',wire:'dráty',part:'součástky',panel:'solár',radio:'rádio',caps:'víčka',battery:'baterie',med:'léky',potato:'brambory',gear:'ozubená kola',stone:'kámen',iron:'železo'};
+const PRICE={log:2,plank:5,scrap:3,part:9,potato:4,iron:8};
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const DY=4.65,KX=2.0,KZ=4.35;
-const S0=()=>({v:4,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0}});
+const S0=()=>({v:4,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0,potato:0,iron:0},garden:{n:0,t:0},forge:{i:0,o:0}});
 const LS={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}},del:k=>{try{localStorage.removeItem(k);}catch(e){}}};
+let AC=null,MUTE=LS.get('kor_mute')==='1';
+function sfx(k){if(MUTE)return;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+ const q={chop:['square',150,70,.07,.05],coin:['square',880,1320,.08,.035],build:['triangle',330,660,.25,.06],hurt:['sawtooth',170,60,.2,.06],quest:['triangle',523,784,.3,.06],level:['triangle',392,988,.7,.07]}[k];if(!q)return;
+ o.type=q[0];o.frequency.setValueAtTime(q[1],t);o.frequency.exponentialRampToValueAtTime(q[2],t+q[3]);g.gain.setValueAtTime(q[4],t);g.gain.exponentialRampToValueAtTime(.0001,t+q[3]);o.start(t);o.stop(t+q[3]+.03);}catch(e){}}
 const getProfiles=()=>{try{return JSON.parse(LS.get('kor_profiles'))||[];}catch(e){return [];}},setProfiles=a=>LS.set('kor_profiles',JSON.stringify(a));
 {const old=LS.get('korunari2');if(old&&!LS.get('kor_profiles')){const id='p'+Date.now().toString(36);setProfiles([{id,name:'Hráč'}]);LS.set('kor_'+id+'_1',old);LS.set('kor_active','kor_'+id+'_1');}if(old)LS.del('korunari2');}
 const V3IDS=['chop','plat','climb','caps','lift','mill','planks','hut','sleep','tower','helper','walk','bridge','scrap','shop','panel','solar','zap','radio'];
-const QIDS=['chop','fire','plat','climb','caps','lift','mill','planks','hut','sleep','kuse','terrace','bed','hire','walk','bridge','scrap','shop','panel','solar','zap','radio'];
+const QIDS=['chop','fire','plat','climb','caps','lift','mill','planks','hut','sleep','kuse','terrace','bed','hire','walk','bridge','scrap','shop','panel','solar','zap','radio','gate','battery','axe','xbow','meds','station','call','garden','barrel','potato','sellfood','gears','wheel','stone','forge','iron','traps','palisade','kills','railbridge','drezina','ride','colony','dlv','signal','redmoon'];
 const QI={};QIDS.forEach((k,i)=>QI[k]=i);
 function migrate(j){if(!j)return null;if(j.v===2){j.v=3;if(j.q>=7)j.q+=2;}
  if(j.v===3){j.v=4;let id=j.q<V3IDS.length?V3IDS[j.q]:null;id={tower:'kuse',helper:'terrace'}[id]||id;j.q=id?QI[id]:QIDS.length;const b=j.built||(j.built={});b.fire=1;if(b.tower){b.kuse=1;delete b.tower;}
@@ -254,6 +261,7 @@ Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:
 const LK=TOON?1:RSTYLE==='real'?1.1:RSTYLE==='clay'?1.05:1.3;if(RSTYLE==='real')scene.fog=new THREE.Fog(0xa9cfe8,52,95);sun.shadow.bias=-.002;scene.add(sun);scene.add(sun.target);
 const fireL=new THREE.PointLight(0xff9a3a,0,10);fireL.position.set(4.2,1.7,6.2);scene.add(fireL);
 const baseL=new THREE.PointLight(0xffe7a0,0,16);baseL.position.set(0,DY+2.2,1);scene.add(baseL);
+const pLamp=new THREE.PointLight(0xffe0a0,0,10);scene.add(pLamp);
 const bulbM=new THREE.MeshBasicMaterial({color:0x4a4060}),winM=new THREE.MeshBasicMaterial({color:0x3a3550});
 
 /* ---------- terén ---------- */
@@ -271,7 +279,7 @@ flat(13,2.6,0x9a7a4a,13.6,0,.014);
 flat(58,3.4,0x4c4a5e,52,0,.012);
 for(let x=25;x<80;x+=3)flat(1.2,.2,0xffd23a,x,0,.02);
 for(let i=0;i<14;i++)flat(rr(.6,1.6),.12,0x2c2a3a,rr(25,66),rr(-1.4,1.4),.022).rotation.z=rr(-1,1);
-boxes.push({x0:20.5,x1:23.3,z0:-60,z1:-1.5},{x0:20.5,x1:23.3,z0:1.5,z1:60},{x0:20.5,x1:23.3,z0:-1.5,z1:1.5,off:()=>!!S.built.bridge});
+boxes.push({x0:20.5,x1:23.3,z0:-60,z1:-1.5},{x0:20.5,x1:23.3,z0:1.5,z1:29.8},{x0:20.5,x1:23.3,z0:32.2,z1:60},{x0:20.5,x1:23.3,z0:29.8,z1:32.2,off:()=>!!S.built.railbridge},{x0:80.2,x1:81,z0:-60,z1:-2.2},{x0:80.2,x1:81,z0:2.2,z1:60},{x0:80.2,x1:81,z0:-2.2,z1:2.2,off:()=>!!S.built.gate},{x0:20.5,x1:23.3,z0:-1.5,z1:1.5,off:()=>!!S.built.bridge});
 const dm=new THREE.Object3D();
 function inst(geo,n,cols,fx,y,mat,sy){const IM=new THREE.InstancedMesh(geo,mat||mkMat(0xffffff),n);IM.frustumCulled=false;const cc=cols.map(c=>new THREE.Color(c));let i=0,g=0;
  while(i<n&&g++<n*20){const p=fx();if(!p)continue;dm.position.set(p[0],y,p[1]);dm.rotation.set(0,rnd()*3,0);const s=rr(.7,1.4);dm.scale.set(s,s*(sy||1),s);dm.updateMatrix();IM.setMatrixAt(i,dm.matrix);IM.setColorAt(i,pick(cc));i++;}
@@ -288,7 +296,7 @@ const SPR=[],DK=[0x1f6b4a,0x23794f,0x185c40,0x2a8a5a,0x1d6a5e,0x2f7f4a];
 function sprPush(x,z,s,chop){SPR.push({x,z,s,k:1,sh:0,ry:rnd()*6.28,c:[pick(DK),pick(DK),pick(DK)]});obs.push({x,z,r:.28*s});
  if(chop)nodes.push({type:'tree',x,z,r:.42*s,hp:3,max:3,item:'log',regrow:30,ti:SPR.length-1,alive:true,t:0,shake:0,grow:1});}
 {const pts=[];const ok=(x,z,d)=>!pts.some(p=>Math.hypot(p[0]-x,p[1]-z)<d);
- let n=0,g=0;while(n<235&&g++<30000){const x=rr(-36,19),z=rr(-40,40),hd=Math.hypot(x,z);if(Math.abs(z-31)<3||Math.hypot(x+10,z+34)<8.5||Math.hypot(x+4,z+40)<2.5)continue;
+ let n=0,g=0;while(n<235&&g++<30000){const x=rr(-36,19),z=rr(-40,40),hd=Math.hypot(x,z);if(Math.abs(z-31)<3||Math.hypot(x+10,z+34)<8.5||Math.hypot(x+4,z+40)<2.5||Math.hypot(x+30,z+14)<7.5||Math.hypot(x-16.5,z+29)<5||Math.hypot(x+7.5,z+4)<3.4||(x>12&&Math.abs(z-28.5)<2.5)||Math.abs(Math.hypot(x,z)-9.8)<1.2)continue;
   if(hd<9.6||(x+z>0&&hd<12.5)||(x>5&&x<17&&Math.abs(z)<6)||(Math.abs(z)<2.3&&x>4)||(x<-3.6&&x>-13&&Math.abs(z)<4)||(z<-3.6&&z>-13&&Math.abs(x)<4)||Math.hypot(x-15.5,z-10)<5.2)continue;if(!ok(x,z,1.45))continue;pts.push([x,z]);sprPush(x,z,rr(.95,1.55),true);n++;}
  n=0;g=0;while(n<260&&g++<30000){const x=rr(-54,20),z=rr(-56,56);if(!(x<-37.6||Math.abs(z)>41.6))continue;if(!ok(x,z,1.3))continue;pts.push([x,z]);sprPush(x,z,rr(1.1,1.8),false);n++;}}
 const SIM=[];let STUMP;
@@ -399,15 +407,15 @@ function addLoot(x,z,loot){const lg=new THREE.Group();lg.position.set(x,0,z);sce
 addHouse(30,-6.5,0xff8f70,{id:'h1',item:'panel',n:1,msg:'Našel jsi rozbitý solární panel. Ještě by šel.'},'POTRAVINY');
 addHouse(37,7,0x3ccfcf,{id:'h2',item:'wire',n:3,refill:1,msg:'Klubko měděných drátů. Paráda.'});
 addHouse(44,-6.5,0xffd04a,{id:'h3',item:'part',n:3,refill:1,msg:'Krabice starých součástek.'},'JEDNOTA');
-addHouse(55,-6.5,0xb48cff,{id:'radio',item:'radio',n:1,msg:'Staré rádio. Z repráku šumí cizí hlas…'},'POŠTA');
+addHouse(55,-6.5,0xb48cff,{id:'radio',item:'radio',n:1,msg:'Staré rádio. Hlas v repráku volá: „Kolonie ve městě přijme každého, kdo přežil.“'},'POŠTA');
 addHouse(51,7.5,0x8fe07a,null);addHouse(62,7,0xff6fa8,null);
-function addCar(x,z,ry,col){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+function addCar(x,z,ry,col,item){item=item||'wire';const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
  B3(g,3.2,.8,1.6,col,0,.65,0);B3(g,1.7,.62,1.42,col,-.2,1.36,0);B3(g,1.5,.42,1.46,0x1d2a44,-.2,1.38,0,false);
  for(const [wx,wz] of [[1,.8],[-1.05,.8],[1,-.8]]){const w=CY(g,.34,.34,.24,0x2a2a35,wx,.34,wz,10);w.rotation.x=Math.PI/2;}
  B3(g,.5,.3,.5,0x2a2a35,-1.05,.15,-.75);
- const coil=at(g,mk(new THREE.TorusGeometry(.28,.11,6,12),0xff7a1a),1,1.2,0);coil.rotation.x=Math.PI/2;
+ const coil=item==='battery'?at(g,mk(bx(.5,.35,.35),C.battery),1,1.2,0):at(g,mk(new THREE.TorusGeometry(.28,.11,6,12),0xff7a1a),1,1.2,0);if(item!=='battery')coil.rotation.x=Math.PI/2;
  const c=Math.cos(ry),s=Math.sin(ry);obs.push({x:x+c*.9,z:z-s*.9,r:.85},{x:x-c*.9,z:z+s*.9,r:.85});
- nodes.push({type:'car',x,z,r:1.55,hp:3,max:3,item:'wire',regrow:45,top:coil,alive:true,t:0,shake:0,grow:1});}
+ nodes.push({type:'car',x,z,r:1.55,hp:item==='battery'?4:3,max:item==='battery'?4:3,item,regrow:item==='battery'?90:45,top:coil,alive:true,t:0,shake:0,grow:1});}
 addCar(28,3.4,.3,0xd44a2a);addCar(35,-3.3,-.2,0x2f8fbf);addCar(42,3,2.9,0x6fbf3a);addCar(49.5,-3.4,.15,0xff5fa0);addCar(59,3.2,-.3,0xe8e8f0);
 function addScrap(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const cols=[0xa7b0ba,0x8a8f99,0xd2662a,0x5a6a7a,0xc0c8d0];
  for(let i=0;i<7;i++){const m=B3(g,rr(.3,.8),rr(.2,.6),rr(.3,.8),pick(cols),rr(-.6,.6),rr(.1,.45),rr(-.6,.6));m.rotation.set(rr(-.5,.5),rr(0,3),rr(-.5,.5));}
@@ -416,10 +424,10 @@ function addScrap(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add
 for(const [x,z] of [[27,-11],[33,11.5],[39,-12],[46,12],[52,-11.5],[36,-11],[44.5,-12],[29,12],[59,12],[63,-11],[57,-1.2],[40,1.2]])addScrap(x,z);
 {const g=new THREE.Group();g.position.set(64,0,-2.6);g.rotation.y=.1;scene.add(g);B3(g,6,2.4,2.2,0xffc02a,0,1.4,0);B3(g,6.02,.7,2.22,0x1d2a44,0,1.9,0,false);B3(g,6.04,.15,2.24,0xff3d8b,0,1.1,0,false);boxes.push({x0:61,x1:67,z0:-3.8,z1:-1.4});}
 for(const [x,z,r] of [[26,-1.9,.2],[33,1.9,-.3],[47,1.9,.4],[54,-1.9,-.2]]){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);CY(g,.07,.09,3.6,0x555566,0,1.8,0,6);g.rotation.z=r;B3(g,.8,.12,.25,0x555566,.35,3.55,0);obs.push({x,z,r:.2});}
-for(let z=-41;z<=41;z+=1.5){B3(scene,.15,1.1,.15,0x8a6a4a,80.6,.55,z);}B3(scene,.1,.12,82,0x8a6a4a,80.6,.85,0,false);
+for(let z=-41;z<=41;z+=1.5){if(Math.abs(z)>2.2)B3(scene,.15,1.1,.15,0x8a6a4a,80.6,.55,z);}B3(scene,.1,.12,82,0x8a6a4a,80.6,.85,0,false);
 /* ---------- nové oblasti: trať, rašeliniště, pumpa ---------- */
-for(const [x0,x1] of [[-38,20.6],[23.2,80]]){flat(x1-x0,3.2,0x8a8278,(x0+x1)/2,31,.011);for(const dz of [-.72,.72])B3(scene,x1-x0,.14,.12,0x6a6a78,(x0+x1)/2,.12,31+dz,false);}
-{const n=Math.floor(118/1.2),IM=new THREE.InstancedMesh(bx(.32,.1,2),mkMat(0x5a3a22),n);IM.frustumCulled=false;IM.receiveShadow=true;let i=0;for(let x=-38;x<80&&i<n;x+=1.2){if(x>20.4&&x<23.4)continue;dm.position.set(x,.06,31);dm.rotation.set(0,0,0);dm.scale.set(1,1,1);dm.updateMatrix();IM.setMatrixAt(i++,dm.matrix);}IM.count=i;scene.add(IM);}
+for(const [x0,x1] of [[-38,20.6],[23.2,126]]){flat(x1-x0,3.2,0x8a8278,(x0+x1)/2,31,.011);for(const dz of [-.72,.72])B3(scene,x1-x0,.14,.12,0x6a6a78,(x0+x1)/2,.12,31+dz,false);}
+{const n=Math.floor(164/1.2),IM=new THREE.InstancedMesh(bx(.32,.1,2),mkMat(0x5a3a22),n);IM.frustumCulled=false;IM.receiveShadow=true;let i=0;for(let x=-38;x<126&&i<n;x+=1.2){if(x>20.4&&x<23.4)continue;dm.position.set(x,.06,31);dm.rotation.set(0,0,0);dm.scale.set(1,1,1);dm.updateMatrix();IM.setMatrixAt(i++,dm.matrix);}IM.count=i;scene.add(IM);}
 {const g=new THREE.Group();g.position.set(21.9,0,31);scene.add(g);B3(g,1.2,.5,2.4,0x6a6a78,-1.6,.4,0);B3(g,1.2,.5,2.4,0x6a6a78,1.6,.4,0);const gd=B3(g,3.4,.3,.4,0x7a5a4a,-.2,-.3,-.6);gd.rotation.z=.5;const gd2=B3(g,3,.3,.4,0x7a5a4a,.4,-.4,.7);gd2.rotation.z=-.35;}
 function addWagon(x,z,col,ry,loot,loco){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry||0;scene.add(g);
  for(const dx of [-2,2]){B3(g,1.2,.5,1.8,0x2a2a35,dx,.4,0);}
@@ -440,6 +448,70 @@ addHouse(-17,-38,0x7a5a3a,{id:'hh',item:'wire',n:3,refill:1,msg:'Hajný tu necha
  sign(g,'PHM','#ff3d3d','#fff3c0',2.4,.6,0,3.5,2.32);MAPH.push([72,-4.6,6.6,4.6,0xffffff]);}
 addHouse(76.5,-11,0xff9a3a,{id:'gs',item:'part',n:4,refill:1,msg:'Za pultem pumpy leží krabice součástek.'},'OBCHOD');
 addCar(68,4.2,.4,0x8a3ab8);addCar(76,5,-.2,0x3ab89a);addScrap(70,11);addScrap(78,14);addScrap(66,-14);
+/* ---------- level 3+: sídliště, mlýn, lom ---------- */
+flat(46,110,0x86868e,104,0,.006);
+flat(46,3.4,0x4c4a5e,104,0,.013);for(const sx of [96,112])flat(3.4,84,0x4c4a5e,sx,0,.014);
+for(let i=0;i<26;i++)flat(rr(.6,1.8),.14,0x5a5a62,rr(82,126),rr(-40,40),.016).rotation.z=rr(-1,1);
+inst(new THREE.ConeGeometry(.1,.35,4),260,[0x8a9a4a,0x6a8a3a,0xa8a85a],()=>[rr(82,126),rr(-42,42)],.17);
+const WIN=[];
+function panelak(x,z,w,d,fl,col){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const h=fl*1.4;B3(g,w,h,d,col,0,h/2,0);
+ for(let f=0;f<fl;f++){const y=f*1.4+.8;for(let i=0;i<Math.floor(w/1.4);i++){if(rnd()<.88)WIN.push([x-w/2+.7+i*1.4,y,z+d/2+.03,.7,.6,.06,rnd()<.12?0xffe27a:0x1d2a44]);if(f>0&&i%2===0)WIN.push([x-w/2+.7+i*1.4,f*1.4+.35,z+d/2+.3,1.2,.12,.55,pick([0xff6a6a,0x6ab8ff,0xffd23a,0x9aff6a,0xd8a8f0])]);}
+  for(let i=0;i<Math.floor(d/1.4);i++)if(rnd()<.88)WIN.push([x+w/2+.03,y,z-d/2+.7+i*1.4,.06,.6,.7,0x1d2a44]);}
+ B3(g,w*.45,.9,d*.55,dk(col,.75),w*.2,h+.3,-.3);B3(g,w+.2,.15,d+.2,dk(col,.85),0,h,0,false);
+ boxes.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});MAPH.push([x,z,w,d,col]);return g;}
+function bigShop(x,z,w,d,h,col,txt,tc,loot){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);B3(g,w,h,d,col,0,h/2,0);B3(g,w+.3,.25,d+.3,dk(col,.7),0,h,0,false);
+ for(let i=0;i<Math.floor(w/2);i++)WIN.push([x-w/2+1+i*2,1.3,z+d/2+.03,1.6,1.4,.06,0x1d2a44]);sign(g,txt,'#fff3c0',tc,txt.length*.42+.6,.7,0,h-.6,d/2+.06);
+ boxes.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});MAPH.push([x,z,w,d,col]);if(loot)addLoot(x+1.5,z+d/2+1.3,loot);return g;}
+panelak(88,-9,8,5,4,0xe8c86a);panelak(88,8,8,5,3,0x7ac8d8);panelak(88,24,8,5,3,0xf0b060);panelak(88,-24,8,5,4,0x9ab0ff);
+panelak(104,-24,10,5,5,0xf08a8a);panelak(104,24,10,5,4,0xa8d86a);panelak(120,7.5,6,10,6,0xd8a8f0);panelak(120,-8,6,8,4,0x8ae0c8);
+bigShop(104,-9,12,7,3.2,0xe0d0b0,'SAMOOBSLUHA','#c0302a',{id:'sm',item:'battery',n:2,refill:1,msg:'Ve skladu samoobsluhy jsou dvě baterie.'});
+const HOSP=bigShop(104,9,12,7,4.4,0xf4f4f4,'NEMOCNICE','#c0302a',{id:'nm',item:'med',n:3,refill:1,needBoss:1,msg:'Lékárna! Tři balíčky léků. Kdyby ti došlo zdraví, postaví tě na nohy.'});
+B3(HOSP,.5,1.6,.1,BM(0xff3030),3.6,3.2,3.56,false);B3(HOSP,1.6,.5,.1,BM(0xff3030),3.6,3.2,3.56,false);
+{const IM=new THREE.InstancedMesh(bx(1,1,1),mkMat(0xffffff),WIN.length),c=new THREE.Color();IM.frustumCulled=false;WIN.forEach((w,i)=>{dm.position.set(w[0],w[1],w[2]);dm.rotation.set(0,0,0);dm.scale.set(w[3],w[4],w[5]);dm.updateMatrix();IM.setMatrixAt(i,dm.matrix);IM.setColorAt(i,c.setHex(w[6]));});scene.add(IM);}
+let MASTL=null;{const g=new THREE.Group();g.position.set(120,0,-22);scene.add(g);for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const l=B3(g,.14,16.2,.14,0xc0c8d0,sx*.75,8,sz*.75);l.rotation.z=-sx*.07;l.rotation.x=sz*.07;}
+ for(let i=1;i<8;i++){const w=1.5-i*.15;B3(g,w*1.3,.08,.08,0xc0c8d0,0,i*2,w*.62,false);B3(g,.08,.08,w*1.3,0xc0c8d0,w*.62,i*2,0,false);}
+ MASTL=BALL(g,.25,BM(0xff3030),0,16.3,0,false);B3(g,1.6,.4,1.6,0x6a6a78,0,.2,0);obs.push({x:120,z:-22,r:1.4});MAPH.push([120,-22,2,2,0xc0c8d0]);}
+for(const [x,z,ry,col] of [[92,1.2,.1,0xd44a2a],[100,-1.2,-.1,0x2f8fbf],[109,1.0,3.1,0x6fbf3a],[96.5,14,1.6,0xff5fa0],[112.5,-14,1.5,0xe8e8f0],[118,-1.2,.2,0x8a3ab8],[96,-20,1.5,0xffc02a],[112,20,1.4,0x3ab89a]])addCar(x,z,ry,col,'battery');
+addScrap(92,-16);addScrap(108,16);addScrap(116,-16);addScrap(84,16);addScrap(123,-3);
+/* kolonie */
+let LEADER=null;{const cx=120,cz=21;for(let a=0;a<6.283;a+=.32){if(Math.abs(a-1.571)<.45)continue;const x=cx+Math.cos(a)*5,z=cz+Math.sin(a)*5;const m=B3(scene,1.1,rr(1.1,1.7),.9,pick([0x6b8a3a,0x8a5a32,0x5a6a7a,0xd2662a]),x,.6,z);m.rotation.y=-a;obs.push({x,z,r:.6});}
+ const t=at(scene,mk(new THREE.ConeGeometry(1.8,2,4),0xd8c890),cx-1.6,1,cz-1.2);t.rotation.y=.6;const t2=at(scene,mk(new THREE.ConeGeometry(1.5,1.7,4),0x8ab0d8),cx+2,0.85,cz-1.5);t2.rotation.y=.2;obs.push({x:cx-1.6,z:cz-1.2,r:1.3},{x:cx+2,z:cz-1.5,r:1.1});
+ B3(scene,.08,3.2,.08,0x555566,cx,1.6,cz+1);B3(scene,1.2,.7,.05,0x5dff8a,cx+.6,2.85,cz+1);CY(scene,.35,.32,.8,0xc0582a,cx+.8,.4,cz+2.4,10);
+ LEADER=person2({body:0x8a3a2a,accent:0xffd23a,skin:0xd9a07a,hair:0xc8c8c8,hat:'beanie',hatC:0x3a6a8a,beard:1,acc:['scarf'],accC:0x5dff8a,vest:0x5a4a2a});LEADER.position.set(cx-.5,0,cz+2.6);scene.add(LEADER);obs.push({x:cx-.5,z:cz+2.6,r:.4});MAPH.push([cx,cz,10,10,0x5dff8a]);}
+/* starý mlýn */
+{const g=new THREE.Group();g.position.set(16.5,0,-29.5);scene.add(g);B3(g,4,2.6,3.4,0x8a8f9a,0,1.3,0);B3(g,1.8,1.2,3.4,0x6a6f7a,-1,3.1,0);B3(g,4.4,.2,3.8,0x5a4a3a,0,2.65,0,false);B3(g,.9,1.6,.1,0x2a1a30,.8,.8,1.72,false);
+ const wh=CY(g,1.6,1.6,.3,0x6b4224,3.2,1.3,-.2,12);wh.rotation.z=Math.PI/2;wh.rotation.y=.3;boxes.push({x0:14.5,x1:18.5,z0:-31.2,z1:-27.8});MAPH.push([16.5,-29.5,4,3.4,0x8a8f9a]);
+ sign(g,'MLÝN','#fff3c0','#3a2a1a',1.6,.4,0,2.2,1.74);}
+addLoot(16,-26.6,{id:'ml',item:'gear',n:3,refill:1,msg:'Ze starého mlýna jsi vymontoval tři ozubená kola.'});addScrap(13.5,-26);
+/* lom */
+{const m=new THREE.Mesh(new THREE.CircleGeometry(6.5,16),M0(0x8a8278));m.rotation.x=-Math.PI/2;m.position.set(-30,.008,-14);m.receiveShadow=true;scene.add(m);
+ for(const [x,z] of [[-33,-16],[-27,-17],[-31,-10.5],[-26.5,-12],[-34,-12.5],[-29,-14.5]]){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);for(let i=0;i<4;i++){const r=at(g,mk(new THREE.IcosahedronGeometry(rr(.45,.8),0),pick([0x8a8f9a,0x7a7f8a,0x9aa0aa])),rr(-.5,.5),rr(.3,.6),rr(-.5,.5));r.scale.y=.8;}
+  obs.push({x,z,r:.7});nodes.push({type:'scrap',x,z,r:.85,hp:4,max:4,item:'stone',regrow:60,top:g,alive:true,t:0,shake:0,grow:1});}
+ const g=new THREE.Group();g.position.set(-35,0,-8);scene.add(g);B3(g,.4,6,.4,0xffc02a,0,3,0);const arm=B3(g,6,.35,.35,0xffc02a,2.4,6,0);arm.rotation.z=-.15;B3(g,.05,2.5,.05,0x2a2a35,5.2,4.4,0,false);B3(g,1.6,.6,1.2,0x5a5a62,0,.3,0);obs.push({x:-35,z:-8,r:.6});MAPH.push([-30,-14,8,8,0x8a8278]);}
+/* zátaras */
+const BARR=new THREE.Group();scene.add(BARR);for(let i=0;i<3;i++){const t=at(BARR,mk(new THREE.TorusGeometry(.42,.17,6,12),0x2a2a35),80.6,.18+i*.34,-1.1);t.rotation.x=Math.PI/2;}
+for(let i=0;i<2;i++){const t=at(BARR,mk(new THREE.TorusGeometry(.42,.17,6,12),0x2a2a35),80.6,.18+i*.34,1.1);t.rotation.x=Math.PI/2;}
+{const b=B3(BARR,.2,.9,4.4,0x8a5a32,80.3,.9,0);b.rotation.x=.12;B3(BARR,.1,.6,1.4,0xd44a2a,80.9,.8,0);}
+/* stavby levelů 3+ */
+let GARD=null,WHEEL=null,FORGE=null,DREZ=null,SIGF=null,STATION=null;const TRAPS=[];
+function bGate(){BARR.visible=false;return null;}
+function bGarden(){const g=new THREE.Group();g.position.set(-7.2,0,-4.6);scene.add(g);B3(g,2.8,.12,2,0x5a3a22,0,.06,0,false);for(const z of [-1.05,1.05])B3(g,3,.35,.08,0x8a5a32,0,.2,z);for(const x of [-1.45,1.45])B3(g,.08,.35,2.1,0x8a5a32,x,.2,0);
+ GARD=[];for(let i=0;i<8;i++){const p=new THREE.Group();p.position.set(-1.05+(i%4)*.7,.12,i<4?-.45:.45);g.add(p);CY(p,.03,.03,.3,0x3a8a2a,0,.15,0,4,false);BALL(p,.17,0x4fc04a,0,.35,0,false);GARD.push(p);}return g;}
+function bBarrel(){const g=new THREE.Group();g.position.set(-9.4,0,-2.6);scene.add(g);CY(g,.45,.4,1,0x3a8ad0,0,.5,0,12);B3(g,.92,.06,.06,0x2a5a9a,0,.8,.43,false);CY(g,.48,.48,.06,0x2a5a9a,0,1.02,0,12,false);B3(g,.06,1.4,.06,0x555566,.3,1.4,0,false);obs.push({x:-9.4,z:-2.6,r:.5});return g;}
+function bWheel(){const g=new THREE.Group();g.position.set(21.9,0,-6);scene.add(g);WHEEL=CY(g,1.5,1.5,.5,0x8a5a32,0,1,0,12);WHEEL.rotation.x=Math.PI/2;for(let i=0;i<6;i++){const sp=B3(WHEEL,.12,.5,2.9,0x6b4224,0,0,0,false);sp.rotation.y=i*Math.PI/6;}
+ B3(g,2.2,.25,.25,0x5a3a22,-1.6,1,0);const hut=B3(g,1.6,1.6,1.6,0x9a7a5a,-3.3,.8,0);B3(g,1.9,.12,1.9,0xd2662a,-3.3,1.7,0);obs.push({x:18.6,z:-6,r:1});return g;}
+function bForge(){const g=new THREE.Group();g.position.set(7.6,0,10.6);scene.add(g);B3(g,1.8,1.4,1.4,0x7a7f8a,0,.7,0);B3(g,.6,.5,.1,BM(0xff8a2a),0,.55,.71,false);CY(g,.25,.3,2.2,0x6a6f7a,.5,2.4,-.3,8);
+ B3(g,.6,.35,.35,0x3a3a4a,-1.3,.55,.9);B3(g,.3,.3,.3,0x3a3a4a,-1.3,.2,.9);obs.push({x:7.6,z:10.6,r:1.1});FORGE={glow:g.children[1]};return g;}
+function bTrap(id,x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const a=B3(g,.8,.06,.3,0x5a6a78,0,.05,-.18,false),b=B3(g,.8,.06,.3,0x5a6a78,0,.05,.18,false);CY(g,.12,.12,.05,0x3a3a4a,0,.04,0,8,false);TRAPS.push({x,z,cd:0,a,b});return g;}
+function bPalisade(){const pts=[];for(let a=0;a<6.283;a+=.11){let gap=false;for(const ga of [0,1.571,3.1416,4.712])if(Math.abs(Math.atan2(Math.sin(a-ga),Math.cos(a-ga)))<.17)gap=true;if(gap)continue;pts.push(a);}
+ const IM=new THREE.InstancedMesh(bx(.28,1.5,.28),mkMat(0x8a5a32),pts.length);IM.frustumCulled=false;IM.castShadow=true;pts.forEach((a,i)=>{const x=Math.cos(a)*9.8,z=Math.sin(a)*9.8;dm.position.set(x,.7,z);dm.rotation.set(Math.cos(a)*.18,0,-Math.sin(a)*.18);dm.scale.set(1,rr(.85,1.15),1);dm.updateMatrix();IM.setMatrixAt(i,dm.matrix);obs.push({x,z,r:.38,en:1});});scene.add(IM);return null;}
+function bRailBridge(){const g=new THREE.Group();g.position.set(21.9,0,31);scene.add(g);B3(g,3.6,.25,2.6,0x8a5a32,0,.1,0);for(const dz of [-.72,.72])B3(g,3.6,.14,.12,0x6a6a78,0,.3,dz,false);return g;}
+function bDrez(){const g=new THREE.Group();g.position.set(15,0,28.2);scene.add(g);B3(g,3,.35,1.4,0x9aa0aa,0,.17,0);B3(g,.1,1.6,.1,0x555566,-1.3,.8,-.5);B3(g,.9,.5,.05,0x46c8ff,-1.3,1.5,-.5);
+ DREZ=new THREE.Group();scene.add(DREZ);B3(DREZ,1.6,.25,1.4,0x8a5a32,0,.45,0);for(const [x,z] of [[-.55,-.72],[.55,-.72],[-.55,.72],[.55,.72]]){const w=CY(DREZ,.22,.22,.08,0x3a3a4a,x,.25,z,10);w.rotation.x=Math.PI/2;}B3(DREZ,.1,.8,.1,0x6b4224,0,.9,0);const lev=B3(DREZ,1.2,.08,.08,0xd2662a,0,1.3,0);DREZ.userData.lev=lev;DREZ.position.set(15,0,31);return g;}
+function bSignal(){const g=new THREE.Group();g.position.set(12,DY,2.6);scene.add(g);for(let i=0;i<4;i++){const st=B3(g,.6,.45,.6,0x7a7f8a,Math.cos(i*1.57)*.35,.22,Math.sin(i*1.57)*.35);}B3(g,1.1,.2,1.1,0x6a6f7a,0,.55,0);
+ SIGF=[at(g,mk(new THREE.ConeGeometry(.5,1.3,6),BM(0xff6a2a),false),0,1.25,0),at(g,mk(new THREE.ConeGeometry(.3,.9,6),BM(0xffe04a),false),.1,1.15,.05)];SIGF.l=new THREE.PointLight(0xff8a3a,1.8,22);SIGF.l.position.set(12,DY+2.5,2.6);scene.add(SIGF.l);obs.push({x:12,z:2.6,r:.6,lv:1});return g;}
+function bStation(){const g=new THREE.Group();g.position.set(10.2,DY,-1.6);scene.add(g);B3(g,.9,.6,.6,0x5a6a5a,0,.3,0);B3(g,.5,.25,.05,BM(0x5dff8a),0,.42,.31,false);B3(g,.08,3.4,.08,0xc0c8d0,.3,1.7,-.2);const dish=at(g,mk(new THREE.ConeGeometry(.45,.25,10),0xe8e8f0),.3,3.3,-.2);dish.rotation.x=-1.2;STATION=g;return g;}
+function bCraft(){return null;}
 
 
 /* ---------- stavby ---------- */
@@ -526,24 +598,25 @@ const onDeck=(x,z)=>(S.built.plat&&Math.abs(x)<4.3&&Math.abs(z)<4.3)||(S.built.e
 const PC={hire:'#ff3d8b',build:'#ffd23a',sell:'#5dff8a',in:'#ff8a2a',out:'#46c8ff',climb:'#e9dcff',sleep:'#ff6fd0'},TEX={};
 for(const k in PC){const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.fillStyle=PC[k]+'44';x.fillRect(2,2,20,20);x.fillStyle=PC[k];for(let i=0;i<24;i+=4){x.fillRect(i,0,2,2);x.fillRect(i,22,2,2);x.fillRect(0,i,2,2);x.fillRect(22,i,2,2);}
  for(const [a,b] of [[0,0],[19,0],[0,19],[19,19]]){x.fillRect(a,b,5,5);}if(k==='climb'){x.fillRect(9,5,2,14);x.fillRect(13,5,2,14);for(let j=7;j<19;j+=4)x.fillRect(9,j,6,1);}const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;TEX[k]=t;}
-function pad(o){o.lv=o.lv||0;const y=o.lv?DY+.03:.045;o.mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.9),new THREE.MeshBasicMaterial({map:TEX[o.kind],transparent:true,depthWrite:false}));o.mesh.rotation.x=-Math.PI/2;o.mesh.position.set(o.x,y,o.z);scene.add(o.mesh);
- o.fill=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.6),new THREE.MeshBasicMaterial({color:PC[o.kind],transparent:true,opacity:.5,depthWrite:false}));o.fill.rotation.x=-Math.PI/2;o.fill.position.set(o.x,y+.005,o.z);o.fill.scale.x=.001;scene.add(o.fill);
+function pad(o){o.lv=o.lv||0;const y=o.lv?DY+.03:.045;o.mesh=new THREE.Mesh(new THREE.PlaneGeometry(o.rail?.9:1.5,o.rail?.9:1.5),new THREE.MeshBasicMaterial({map:TEX[o.kind],transparent:true,depthWrite:false,side:THREE.DoubleSide}));if(o.rail){o.mesh.position.set(o.rail[0],DY+1.05,o.rail[1]);o.mesh.rotation.y=o.rail[2];}else{o.mesh.rotation.x=-Math.PI/2;o.mesh.position.set(o.x,y,o.z);}scene.add(o.mesh);
+ o.fill=new THREE.Mesh(new THREE.PlaneGeometry(o.rail?.75:1.25,o.rail?.75:1.25),new THREE.MeshBasicMaterial({color:PC[o.kind],transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide}));if(o.rail){o.fill.position.set(o.rail[0]+Math.sin(o.rail[2])*.01,DY+1.05,o.rail[1]+Math.cos(o.rail[2])*.01);o.fill.rotation.y=o.rail[2];const pst=mk(bx(.08,.9,.08),0x6b4224);pst.position.set(o.rail[0],DY+.5,o.rail[1]);scene.add(pst);o.post=pst;}else{o.fill.rotation.x=-Math.PI/2;o.fill.position.set(o.x,y+.005,o.z);}o.fill.scale.x=.001;scene.add(o.fill);
  o.el=document.createElement('div');o.el.className='lab';o.el.style.setProperty('--c',PC[o.kind]);labels.appendChild(o.el);o.t=0;o.txt='';o.warn=0;pads.push(o);return o;}
-const BLD=(id,x,z,lv,name,cost,show,build)=>pad({id,x,z,lv,kind:'build',name,cost,show:()=>!S.built[id]&&show(),build});
+const RAILP={kuse:[KX,4.47,Math.PI],zap:[KX+.6,4.47,Math.PI],exW:[-4.47,-.6,Math.PI/2],exN:[1.2,-4.47,0],walk:[4.47,-1.4,-Math.PI/2]};
+const BLD=(id,x,z,lv,name,cost,show,build)=>pad({id,x,z,lv,kind:'build',name,cost,rail:RAILP[id],show:()=>!S.built[id]&&show(),build});
 const QA=k=>S.q>=QI[k];
 BLD('fire',4.2,6.2,0,'Ohniště',{log:4},()=>QA('fire'),bFire);
 BLD('plat',0,0,0,'Plošina v korunách',{log:8},()=>QA('plat'),bPlat);
 BLD('lift',-2.3,7.1,0,'Kladka',{log:6,caps:10},()=>QA('lift')&&!!S.built.plat,bLift);
 BLD('mill',2.4,-2.7,1,'Pila',{log:10,caps:10},()=>QA('mill')&&!!S.built.plat,bMill);
 BLD('hut',-2.4,-2.4,1,'Chatrč',{plank:8,caps:15},()=>QA('hut')&&!!S.built.plat,bHut);
-BLD('kuse',KX,3.4,1,'Kuše na zábradlí',{plank:6,caps:20},()=>QA('kuse')&&!!S.built.plat,bKuse);
-BLD('exW',-3.7,-.1,1,'Lávka a západní terasa',{plank:10,caps:15},()=>QA('terrace'),()=>bTerrace('exW'));
-BLD('exN',0,-3.6,1,'Lávka a severní terasa',{plank:10,caps:15},()=>QA('terrace'),()=>bTerrace('exN'));
+BLD('kuse',KX,3.75,1,'Kuše na zábradlí',{plank:6,caps:20},()=>QA('kuse')&&!!S.built.plat,bKuse);
+BLD('exW',-3.6,-.6,1,'Lávka a západní terasa',{plank:10,caps:15},()=>QA('terrace'),()=>bTerrace('exW'));
+BLD('exN',1.2,-3.75,1,'Lávka a severní terasa',{plank:10,caps:15},()=>QA('terrace'),()=>bTerrace('exN'));
 let bedI=0;for(const tk of ['exW','exN'])for(const [id,x,z] of TERR[tk].beds){const i=bedI++;BLD(id,x,z,1,'Palanda pro pomocníka',{plank:6,caps:10},()=>QA('bed')&&!!S.built[tk],()=>bBed(id,x,z,i));}
 const bedsBuilt=()=>['bedW1','bedW2','bedN1','bedN2'].filter(k=>S.built[k]);
 const BEDPOS={};for(const tk in TERR)for(const [id,x,z] of TERR[tk].beds)BEDPOS[id]=[x,z];
 pad({id:'hire',x:2.4,z:8.6,kind:'build',name:'Přijmout přeživšího',cost:{caps:25},show:()=>!!(SV&&SV.st==='wait'),build:hireSV});
-BLD('walk',3.6,-.6,1,'Lávka na východ',{plank:12,caps:20},()=>QA('walk'),bWalk);
+BLD('walk',3.75,-1.4,1,'Lávka na východ',{plank:12,caps:20},()=>QA('walk'),bWalk);
 BLD('bridge',19.3,0,0,'Most přes potok',{plank:15,caps:50},()=>QA('bridge'),bBridge);
 BLD('bag1',-6.9,8.6,0,'Větší batoh',{caps:25},()=>!!S.built.plat&&QA('caps'),null);
 BLD('bag2',-6.9,8.6,0,'Batoh z krosny',{caps:60,plank:4},()=>!!S.built.bag1&&QA('scrap'),null);
@@ -552,13 +625,34 @@ pad({id:'storeIn',x:-2.9,z:1.4,lv:1,kind:'in',name:'Sklad ← uložit',show:()=>
 BLD('boots',-4.4,8.8,0,'Boty z pneumatik',{caps:35},()=>!!S.built.mill,null);
 BLD('shop',12.6,-1.9,1,'Dílna',{plank:10,scrap:8},()=>QA('shop')&&!!S.built.walk,bShop);
 BLD('solar',.4,-.8,1,'Solár na střechu',{panel:1,wire:4,part:4},()=>QA('solar')&&!!S.built.hut,bSolar);
-BLD('zap',KX,3.4,1,'Elektrifikovat kuši',{part:6,wire:4,caps:60},()=>QA('zap')&&!!S.built.kuse,bZap);
+BLD('zap',KX,3.75,1,'Elektrifikovat kuši',{part:6,wire:4,caps:60},()=>QA('zap')&&!!S.built.kuse,bZap);
 pad({id:'sell',x:13.2,z:8.2,kind:'sell',name:'Výkup',show:()=>true});
+BLD('gate',78.6,0,0,'Rozebrat zátaras',{caps:20},()=>QA('gate'),bGate);
+BLD('axe',14.8,0,1,'Dílna: ocelová sekera',{part:4,scrap:4},()=>QA('axe')&&!!S.built.shop,bCraft);
+BLD('xbow',14.8,0,1,'Dílna: ruční kuše',{part:6,wire:2,plank:4},()=>QA('xbow')&&!!S.built.axe,bCraft);
+BLD('lamp',14.8,0,1,'Dílna: čelovka',{battery:1,part:2,wire:1},()=>!!S.built.xbow&&QA('meds'),bCraft);
+BLD('station',10.2,-.9,1,'Radiostanice',{part:6,wire:4,battery:2},()=>QA('station')&&!!S.built.walk,bStation);
+pad({id:'listen',x:10.2,z:-.9,lv:1,kind:'sleep',name:'Radiostanice',show:()=>!!S.built.station});
+BLD('garden',-7.2,-4.6,0,'Zahrádka',{plank:6,log:4},()=>QA('garden'),bGarden);
+pad({id:'harvest',x:-7.2,z:-4.6,kind:'out',name:'Zahrádka',show:()=>!!S.built.garden});
+BLD('barrel',-9.4,-2.6,0,'Sud na dešťovku',{plank:4,scrap:2},()=>QA('barrel'),bBarrel);
+BLD('wheel',19.2,-6,0,'Vodní kolo',{gear:3,plank:8},()=>QA('wheel'),bWheel);
+BLD('forge',7.6,10.6,0,'Kovárna',{stone:12,plank:6},()=>QA('forge'),bForge);
+pad({id:'forgeIn',x:5.6,z:9.2,kind:'in',name:'Kovárna ← šrot',m:'forge',acc:'scrap',show:()=>!!S.built.forge});
+pad({id:'forgeOut',x:8.8,z:8.6,kind:'out',name:'Železo',m:'forge',out:'iron',show:()=>!!S.built.forge});
+const TRP=[['trap1',9.8,0],['trap2',0,9.8],['trap3',-9.8,0],['trap4',0,-9.8]];for(const [id,x,z] of TRP)BLD(id,x,z,0,'Past na mrtvoláky',{iron:2},()=>QA('traps'),()=>bTrap(id,x,z));
+BLD('palisade',-5.5,5.6,0,'Palisáda kolem základny',{log:20,iron:2},()=>QA('palisade'),bPalisade);
+BLD('railbridge',19.4,29.4,0,'Oprava železničního mostu',{plank:20,iron:4},()=>QA('railbridge'),bRailBridge);
+BLD('drezina',15,28.4,0,'Zastávka a drezína',{plank:10,iron:6,gear:2},()=>QA('drezina')&&!!S.built.railbridge,bDrez);
+pad({id:'rideA',x:15,z:28.4,kind:'climb',name:'Drezínou do města',ride:1,show:()=>!!S.built.drezina});
+pad({id:'rideB',x:100,z:28.4,kind:'climb',name:'Drezínou domů',ride:-1,show:()=>!!S.built.drezina});
+const DLV=[['dlv1',114,13.2,'Kolonii: brambory',{potato:10}],['dlv2',116.3,13.2,'Kolonii: železo',{iron:6}],['dlv3',118.6,13.2,'Kolonii: prkna',{plank:15}]];for(const [id,x,z,n,c] of DLV)BLD(id,x,z,0,n,c,()=>QA('dlv'),null);
+BLD('signal',12,2.6,1,'Signální oheň',{stone:10,iron:4,log:10},()=>QA('signal')&&!!S.built.walk,bSignal);
 pad({id:'sleep',x:-1.7,z:-.5,lv:1,kind:'sleep',name:'Spát v chatrči',show:()=>!!S.built.hut});
 pad({id:'climbUp',x:0,z:7.1,kind:'climb',up:1,name:'Nahoru',show:()=>!!S.built.plat});
 pad({id:'climbDown',x:0,z:3.4,lv:1,kind:'climb',up:0,name:'Dolů',show:()=>!!S.built.plat});
 pad({id:'liftIn',x:-2.3,z:7.1,kind:'in',name:'Kladka nahoru',m:'lift',show:()=>!!S.built.lift});
-pad({id:'liftOut',x:-2,z:3.4,lv:1,kind:'out',name:'Koš kladky',m:'store',show:()=>!!S.built.lift});
+pad({id:'liftOut',x:-2,z:3.75,lv:1,rail:[-2,4.47,Math.PI],kind:'out',name:'Koš kladky',m:'store',show:()=>!!S.built.lift});
 pad({id:'millIn',x:.6,z:1.4,lv:1,kind:'in',name:'Pila ← klády',m:'mill',acc:'log',show:()=>!!S.built.mill});
 pad({id:'millOut',x:2.7,z:1.4,lv:1,kind:'out',name:'Prkna',m:'mill',out:'plank',show:()=>!!S.built.mill});
 pad({id:'shopIn',x:10.3,z:1.3,lv:1,kind:'in',name:'Dílna ← šrot',m:'shop',acc:'scrap',show:()=>!!S.built.shop});
@@ -569,7 +663,8 @@ const padBy=id=>pads.find(p=>p.id===id);
 const solHave=k=>cnt(k)+((S.paid.solar&&S.paid.solar[k])||0);
 const dayNow=()=>Math.floor(S.time/160)+1;
 const needPanel=()=>S.q>=QI.panel&&!S.built.solar&&solHave('panel')<1&&!S.store.includes('panel')&&!S.lift.includes('panel');
-function lootAvail(L){const v=S.loot[L.id];if(!v)return true;if(L.item==='panel'&&needPanel())return true;return !!L.refill&&dayNow()>=(+v||1)+3;}
+function nearNodeItem(it){let b=null,bd=1e9;for(const n of nodes)if(n.item===it&&n.alive){const d=Math.hypot(n.x-P.x,n.z-P.z);if(d<bd){bd=d;b=n;}}return b;}
+function lootAvail(L){if(L.needBoss&&!S.st.boss)return false;const v=S.loot[L.id];if(!v)return true;if(L.item==='panel'&&needPanel())return true;return !!L.refill&&dayNow()>=(+v||1)+3;}
 function nearestLoot(item){let b=null,bd=1e9;for(const L of loots)if(L.item===item&&lootAvail(L)){const d=Math.hypot(L.x-P.x,L.z-P.z);if(d<bd){bd=d;b=L;}}return b;}
 const Q=[
  {id:'chop',lv:1,t:'Nasekej 6 klád. Stačí stát u smrku.',f:()=>S.st.chop>=6,p:()=>Math.min(S.st.chop,6)+'/6'},
@@ -594,6 +689,32 @@ const Q=[
  {id:'solar',lv:2,t:'Dej solár na střechu chatrče. V noci se rozsvítí.',f:()=>!!S.built.solar},
  {id:'zap',lv:2,t:'Elektrifikuj kuši.',f:()=>!!S.built.zap},
  {id:'radio',lv:2,t:'Prohledej poštu na konci silnice.',f:()=>!!S.st.radio},
+ {id:'gate',lv:3,t:'Za pumpou je zátaras. Rozeber ho, za ním je město.',f:()=>!!S.built.gate},
+ {id:'battery',lv:3,t:'Ve městě vytrhni z aut 3 baterie.',f:()=>S.st.bat>=3,p:()=>Math.min(S.st.bat||0,3)+'/3'},
+ {id:'axe',lv:3,t:'Vyrob v dílně ocelovou sekeru. Seká rychleji.',f:()=>!!S.built.axe},
+ {id:'xbow',lv:3,t:'Vyrob ruční kuši. Ve městě chodí mrtvoláci i ve dne.',f:()=>!!S.built.xbow},
+ {id:'meds',lv:3,t:'Nemocnici hlídá Obr. Poraz ho a vezmi léky.',f:()=>!!S.st.med},
+ {id:'station',lv:3,t:'Postav na východní plošině radiostanici.',f:()=>!!S.built.station},
+ {id:'call',lv:3,t:'V noci se postav k radiostanici a poslouchej.',f:()=>!!S.st.call},
+ {id:'garden',lv:4,t:'Kolonie radí: založ zahrádku pod základnou.',f:()=>!!S.built.garden},
+ {id:'barrel',lv:4,t:'Postav sud na dešťovku. Brambory porostou rychleji.',f:()=>!!S.built.barrel},
+ {id:'potato',lv:4,t:'Skliď 8 brambor.',f:()=>(S.st.potato||0)>=8,p:()=>Math.min(S.st.potato||0,8)+'/8'},
+ {id:'sellfood',lv:4,t:'Prodej 5 brambor obchodníkovi.',f:()=>(S.st.sold_potato||0)>=5,p:()=>Math.min(S.st.sold_potato||0,5)+'/5'},
+ {id:'gears',lv:5,t:'V rozpadlém mlýně u potoka na severu najdi ozubená kola.',f:()=>cnt('gear')+((S.paid.wheel&&S.paid.wheel.gear)||0)>=3||!!S.built.wheel,p:()=>Math.min(cnt('gear')+((S.paid.wheel&&S.paid.wheel.gear)||0),3)+'/3'},
+ {id:'wheel',lv:5,t:'Postav na potoce vodní kolo. Pila a dílna pojedou dvakrát rychleji.',f:()=>!!S.built.wheel},
+ {id:'stone',lv:6,t:'V lomu na západě natěž 12 kamenů.',f:()=>(S.st.stone||0)>=12||!!S.built.forge,p:()=>Math.min(S.st.stone||0,12)+'/12'},
+ {id:'forge',lv:6,t:'Postav u ohniště kovárnu.',f:()=>!!S.built.forge},
+ {id:'iron',lv:6,t:'Přetav šrot na 6 kusů železa.',f:()=>(S.st.iron||0)>=6,p:()=>Math.min(S.st.iron||0,6)+'/6'},
+ {id:'traps',lv:7,t:'Polož 4 pasti na cesty k základně.',f:()=>TRP.every(t=>S.built[t[0]]),p:()=>TRP.filter(t=>S.built[t[0]]).length+'/4'},
+ {id:'palisade',lv:7,t:'Postav kolem základny palisádu. Mrtvoláci pak chodí jen přes pasti.',f:()=>!!S.built.palisade},
+ {id:'kills',lv:7,t:'Zneškodni 15 mrtvoláků.',f:()=>(S.st.kills||0)>=15,p:()=>Math.min(S.st.kills||0,15)+'/15'},
+ {id:'railbridge',lv:8,t:'Oprav železniční most přes potok.',f:()=>!!S.built.railbridge},
+ {id:'drezina',lv:8,t:'Postav zastávku a dej dohromady drezínu.',f:()=>!!S.built.drezina},
+ {id:'ride',lv:8,t:'Projeď se drezínou do města.',f:()=>!!S.st.rode},
+ {id:'colony',lv:9,t:'Najdi kolonii na severovýchodě města.',f:()=>!!S.st.colony},
+ {id:'dlv',lv:9,t:'Doruč kolonii brambory, železo a prkna.',f:()=>DLV.every(d=>S.built[d[0]]),p:()=>DLV.filter(d=>S.built[d[0]]).length+'/3'},
+ {id:'signal',lv:10,t:'Postav na východní plošině signální oheň pro konvoj.',f:()=>!!S.built.signal},
+ {id:'redmoon',lv:10,t:'Rudý měsíc: přečkej noc bez omdlení. Konvoj dorazí ráno.',f:()=>!!S.st.redmoon},
 ];
 function qTarget(){const id=S.q<Q.length?Q[S.q].id:null,pp=k=>{const p=padBy(k);return p&&p.show()?[p.x,p.z,p.lv]:null;};let t=null;
  if(id==='caps')t=S.items.length?pp('sell'):null;
@@ -602,7 +723,19 @@ function qTarget(){const id=S.q<Q.length?Q[S.q].id:null,pp=k=>{const p=padBy(k);
  else if(id==='bed')t=pads.filter(p=>p.id.startsWith('bed')&&p.show()).map(p=>[p.x,p.z,p.lv])[0]||null;
  else if(id==='hire')t=SV?(SV.st==='wait'?[2.4,8.6,0]:[SV.x,SV.z,0]):null;
  else if(id==='scrap')t=[33,-9,0];else if(id==='panel'){if(solHave('panel')<1){const l=nearestLoot('panel');t=l?[l.x,l.z,0]:null;}else{const l=nearestLoot('wire');if(l)t=[l.x,l.z,0];else{let b=null,bd=1e9;for(const n of nodes)if(n.type==='car'&&n.alive){const d=Math.hypot(n.x-P.x,n.z-P.z);if(d<bd){bd=d;b=n;}}t=b?[b.x,b.z,0]:null;}}}else if(id==='radio')t=[55,-3.4,0];
- else if(id)t=pp({fire:'fire',plat:'plat',climb:'climbUp',lift:'lift',mill:'mill',hut:'hut',sleep:'sleep',kuse:'kuse',walk:'walk',bridge:'bridge',shop:'shop',solar:'solar',zap:'zap'}[id]);
+ else if(id==='battery'){const n=nearNodeItem('battery');t=n?[n.x,n.z,0]:null;if(!S.built.gate)t=pp('gate');}
+ else if(id==='meds'){if(!S.st.boss){const b=E.find(e=>e.type==='boss');t=b?[b.x,b.z,0]:[104,13,0];}else{const l=nearestLoot('med');t=l?[l.x,l.z,0]:null;}}
+ else if(id==='potato')t=S.garden.n>0?pp('harvest'):null;
+ else if(id==='sellfood')t=cnt('potato')?pp('sell'):(S.garden.n>0?pp('harvest'):null);
+ else if(id==='gears'){if(cnt('gear')>=3)t=pp('wheel');else{const l=nearestLoot('gear');t=l?[l.x,l.z,0]:null;}}
+ else if(id==='stone'){const n=nearNodeItem('stone');t=n?[n.x,n.z,0]:null;}
+ else if(id==='iron')t=S.forge.o>0?pp('forgeOut'):pp('forgeIn');
+ else if(id==='traps')t=TRP.map(r=>pp(r[0])).find(Boolean)||null;
+ else if(id==='kills')t=null;
+ else if(id==='colony')t=[120,15,0];
+ else if(id==='dlv')t=DLV.map(r=>pp(r[0])).find(Boolean)||null;
+ else if(id==='redmoon')t=P.lv?null:pp('climbUp');
+ else if(id)t=pp({fire:'fire',plat:'plat',climb:'climbUp',lift:'lift',mill:'mill',hut:'hut',sleep:'sleep',kuse:'kuse',walk:'walk',bridge:'bridge',shop:'shop',solar:'solar',zap:'zap',gate:'gate',axe:'axe',xbow:'xbow',station:'station',call:'listen',garden:'garden',barrel:'barrel',wheel:'wheel',forge:'forge',palisade:'palisade',railbridge:'railbridge',drezina:'drezina',ride:'rideA',signal:'signal'}[id]);
  if(t&&t[2]!==P.lv&&!P.climb){const c=pp(P.lv?'climbDown':'climbUp');if(c)return c;}return t;}
 
 /* ---------- UI ---------- */
@@ -611,7 +744,7 @@ let banT=0;function banner(h,p){$('#bnH').textContent=h;$('#bnP').textContent=p;
 const FL=[];function fl(txt,x,z,col,y){const e=document.createElement('div');e.className='fl';e.textContent=txt;e.style.color=col||'#fff6e0';labels.appendChild(e);FL.push({e,x,y:(y||0)+1.9,z,t:0});}
 let tSig='';
 function renderTerm(){const lv=S.q<Q.length?Q[S.q].lv:2;const sig=S.q+'|'+(S.q<Q.length&&Q[S.q].p?Q[S.q].p():'');if(sig===tSig)return;tSig=sig;
- $('#tLv').textContent=S.q>=Q.length?'KONEC PROTOTYPU · DÍK ZA HRU':lv===1?'LEVEL 1 · SMRKOVÝ LES':'LEVEL 2 · ROZPADLÁ VESNICE';
+ $('#tLv').textContent=S.q>=Q.length?'KONEC HRY · DÍK ZA HRU':'LEVEL '+lv+' · '+LVN[lv];
  let h='';for(let i=Math.max(0,S.q-2);i<S.q;i++)h+='<div class="q done">'+Q[i].t+'</div>';
  if(S.q<Q.length){const c=Q[S.q];h+='<div class="q cur">'+c.t+(c.p?' <span class="pr">['+c.p()+']</span>':'')+'</div>';if(S.q+1<Q.length)h+='<div class="q lock">???</div>';}
  else h+='<div class="q cur">Rádio chytá signál z města. Pokračování příště.</div>';
@@ -623,8 +756,10 @@ function renderHud(dayTxt){const sig=S.caps+'|'+S.items.join(',')+'|'+capN()+'|'
  const c={};S.items.forEach(i=>c[i]=(c[i]||0)+1);$('#hInv').innerHTML=Object.keys(c).map(k=>'<div class="chip"><i style="background:'+hex(C[k])+'"></i>'+NM[k]+' '+c[k]+'</div>').join('');}
 function sum(arr){const c={};arr.forEach(i=>c[i]=(c[i]||0)+1);return Object.keys(c).map(k=>NM[k]+' '+c[k]).join(', ')||'prázdno';}
 function labTxt(p){if(p.kind==='build'){const pd=S.paid[p.id]||{};return '<b>'+p.name+'</b>'+Object.keys(p.cost).map(k=>'<span'+((pd[k]||0)>=p.cost[k]?' class="ok"':'')+'>'+NM[k]+' '+(pd[k]||0)+'/'+p.cost[k]+'</span>').join('');}
- if(p.kind==='sell'){if(night)return '<b>Výkup</b><span>v noci zavřeno</span>';demReset();return '<b>Výkup · dnes ještě vezme</b>'+['log','plank','scrap','part'].map(k=>'<span'+(S.dem[k]>=LIM[k]?' style="color:#ff8a8a"':'')+'>'+NM[k]+' '+(LIM[k]-S.dem[k])+'× za '+PRICE[k]+'</span>').join('');}
+ if(p.kind==='sell'){if(night)return '<b>Výkup</b><span>v noci zavřeno</span>';demReset();return '<b>Výkup · dnes ještě vezme</b>'+Object.keys(PRICE).map(k=>'<span'+(S.dem[k]>=LIM[k]?' style="color:#ff8a8a"':'')+'>'+NM[k]+' '+(LIM[k]-S.dem[k])+'× za '+PRICE[k]+'</span>').join('');}
  if(p.kind==='climb')return '<b>'+p.name+'</b>';
+ if(p.id==='listen')return '<b>Radiostanice</b><span>'+(night?'stoupni si a poslouchej':'signál je slabý, zkus to v noci')+'</span>';
+ if(p.id==='harvest')return '<b>Zahrádka</b><span>'+S.garden.n+'/8 brambor k sklizni</span>';
  if(p.kind==='sleep')return '<b>Spát v chatrči</b><span>'+(phase>.54||night?'stoupni si a vyspi se do rána':'spát jde až od soumraku')+'</span>';
  if(p.id==='liftIn')return '<b>Kladka nahoru</b><span>sype celý batoh · v koši '+S.lift.length+'</span>';
  if(p.id==='liftOut')return '<b>'+(S.built.sklad?'Sklad → vzít':'Koš kladky → vzít')+'</b><span>'+S.store.length+'/'+capStore()+' · '+sum(S.store)+'</span>';
@@ -633,16 +768,16 @@ function labTxt(p){if(p.kind==='build'){const pd=S.paid[p.id]||{};return '<b>'+p
  return '<b>'+p.name+'</b><span>'+S[p.m].o+' k vyzvednutí</span>';}
 
 /* ---------- logika ---------- */
-function collide(o,r,lv){lv=lv||0;for(const c of obs){const cl=c.lv||0;if(cl!=='b'&&cl!==lv)continue;const dx=o.x-c.x,dz=o.z-c.z,m=r+c.r;if(Math.abs(dx)>m||Math.abs(dz)>m)continue;const d=Math.hypot(dx,dz);if(d<m){if(d<1e-4){o.x+=m;continue;}o.x=c.x+dx/d*m;o.z=c.z+dz/d*m;}}
+function collide(o,r,lv,en){lv=lv||0;for(const c of obs){if(c.en&&!en)continue;const cl=c.lv||0;if(cl!=='b'&&cl!==lv)continue;const dx=o.x-c.x,dz=o.z-c.z,m=r+c.r;if(Math.abs(dx)>m||Math.abs(dz)>m)continue;const d=Math.hypot(dx,dz);if(d<m){if(d<1e-4){o.x+=m;continue;}o.x=c.x+dx/d*m;o.z=c.z+dz/d*m;}}
  for(const b of boxes){if((b.lv||0)!==lv)continue;if(b.off&&b.off())continue;if(o.x>b.x0-r&&o.x<b.x1+r&&o.z>b.z0-r&&o.z<b.z1+r){const l=o.x-(b.x0-r),rt=(b.x1+r)-o.x,t=o.z-(b.z0-r),bt=(b.z1+r)-o.z,mn=Math.min(l,rt,t,bt);if(mn===l)o.x=b.x0-r;else if(mn===rt)o.x=b.x1+r;else if(mn===t)o.z=b.z0-r;else o.z=b.z1+r;}}
- if(!lv){o.x=clamp(o.x,-37,80);o.z=clamp(o.z,-41,41);}}
-function moveTo(o,tx,tz,s,dt){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d<.01)return false;const st=Math.min(d,s*dt);o.x+=dx/d*st;o.z+=dz/d*st;o.face=Math.atan2(dx,dz);collide(o,.3,0);return true;}
+ if(!lv){o.x=clamp(o.x,-37,S.built.gate?126:80);o.z=clamp(o.z,-41,41);}}
+function moveTo(o,tx,tz,s,dt,en){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d<.01)return false;const st=Math.min(d,s*dt);o.x+=dx/d*st;o.z+=dz/d*st;o.face=Math.atan2(dx,dz);collide(o,.3,0,en);return true;}
 function nearNode(o,reach){let best=null,bd=1e9;for(const n of nodes){if(!n.alive)continue;const d=Math.hypot(n.x-o.x,n.z-o.z)-n.r;if(d<reach&&d<bd){bd=d;best=n;}}return best;}
-function hitNode(n,who){n.hp--;n.shake=.3;if(who==='p'){S.items.push(n.item);fl('+1 '+NM[n.item],n.x,n.z,hex(C[n.item]));if(n.item==='log')S.st.chop++;if(n.item==='scrap')S.st.scrap++;}
+function hitNode(n,who){n.hp--;n.shake=.3;if(who==='p'){S.items.push(n.item);fl('+1 '+NM[n.item],n.x,n.z,hex(C[n.item]));if(n.item==='log')S.st.chop++;if(n.item==='scrap')S.st.scrap++;if(n.item==='battery')S.st.bat=(S.st.bat||0)+1;if(n.item==='stone')S.st.stone=(S.st.stone||0)+1;sfx('chop');}
  if(n.hp<=0){n.alive=false;n.t=n.regrow;if(n.type==='tree'){SPR[n.ti].k=0;SPR[n.ti].sh=0;sprSet(n.ti);}else if(n.type==='scrap')n.top.scale.set(1,.35,1);else n.top.visible=false;}}
 let nightMsg=0;
-const LIM={log:15,plank:25,scrap:20,part:30};
-function demReset(){const d=Math.floor(S.time/DAYL);if(S.dem.d!==d)S.dem={d,log:0,plank:0,scrap:0,part:0};}
+const LIM={log:15,plank:25,scrap:20,part:30,potato:20,iron:15};
+function demReset(){const d=Math.floor(S.time/DAYL);if(S.dem.d!==d)S.dem={d,log:0,plank:0,scrap:0,part:0,potato:0,iron:0};}
 const BA=[],DUST=[],FLY=[],CAPG=new THREE.CylinderGeometry(.16,.16,.06,8);
 function animBuild(g){const ms=g.children.filter(o=>o.isMesh),n=ms.length;ms.forEach((m,i)=>{BA.push({m,ty:m.position.y,sc:m.scale.clone(),d:i*Math.min(.06,1.1/Math.max(1,n)),t:0});m.visible=false;});}
 function dust(x,y,z,n){for(let i=0;i<n;i++){const m=new THREE.Mesh(bx(.18,.18,.18),M0(pick([0xd9c9a8,0xb8a888,0xffe9b0])));m.position.set(x+rr(-.9,.9),y+.2,z+rr(-.9,.9));scene.add(m);DUST.push({m,vx:rr(-2,2),vy:rr(2,4.5),vz:rr(-2,2),t:0});}}
@@ -652,12 +787,14 @@ const toPad=(t,p)=>fly(t,me3(),pp3(p)),fromPad=(t,p)=>fly(t,pp3(p),me3());
 function act(p){
  if(p.kind==='build'){const pd=S.paid[p.id]||(S.paid[p.id]={});
   for(const k in p.cost){const need=p.cost[k]-(pd[k]||0);if(need<=0)continue;if(k==='caps'){if(S.caps<=0)continue;const a=Math.min(need,S.caps,4);S.caps-=a;pd[k]=(pd[k]||0)+a;toPad('caps',p);return;}if(take(k)){pd[k]=(pd[k]||0)+1;toPad(k,p);return;}}
-  if(Object.keys(p.cost).every(k=>(pd[k]||0)>=p.cost[k])){S.built[p.id]=1;const g=p.build?p.build():null;if(g&&g.isObject3D)animBuild(g);dust(p.x,p.lv?DY:0,p.z,16);if(p.id!=='hire')toast('Postaveno: '+p.name);fl('HOTOVO!',p.x,p.z,'#ffd23a',p.lv?DY:0);save();}
+  if(Object.keys(p.cost).every(k=>(pd[k]||0)>=p.cost[k])){S.built[p.id]=1;const g=p.build?p.build():null;if(g&&g.isObject3D)animBuild(g);sfx('build');dust(p.x,p.lv?DY:0,p.z,16);if(p.id!=='hire')toast('Postaveno: '+p.name);fl('HOTOVO!',p.x,p.z,'#ffd23a',p.lv?DY:0);save();}
   else if(!p.warn){p.warn=1;toast('Chybí ti: '+Object.keys(p.cost).filter(k=>(pd[k]||0)<p.cost[k]).map(k=>NM[k]+' '+(p.cost[k]-(pd[k]||0))).join(', '));}
  }else if(p.kind==='sell'){if(night){if(!p.warn){p.warn=1;toast('Obchodník v noci nevykupuje. Přijď ráno.');}return;}demReset();
-  let capped=null;for(let i=S.items.length-1;i>=0;i--){const t=S.items[i];if(!PRICE[t])continue;if(S.dem[t]>=LIM[t]){capped=capped||t;continue;}S.items.splice(i,1);S.dem[t]++;S.caps+=PRICE[t];if(t==='plank')S.st.sold_plank++;toPad(t,p);fl('+'+PRICE[t],p.x+rr(-.5,.5),p.z,'#ffd23a');return;}
+  let capped=null;for(let i=S.items.length-1;i>=0;i--){const t=S.items[i];if(!PRICE[t])continue;if(S.dem[t]>=LIM[t]){capped=capped||t;continue;}S.items.splice(i,1);S.dem[t]++;S.caps+=PRICE[t];if(t==='plank')S.st.sold_plank++;if(t==='potato')S.st.sold_potato=(S.st.sold_potato||0)+1;sfx('coin');toPad(t,p);fl('+'+PRICE[t],p.x+rr(-.5,.5),p.z,'#ffd23a');return;}
   if(capped&&!p.warn){p.warn=1;toast(capped==='log'?'Obchodník: „Polena už dneska nechci, mám jich plnej vůz. Přines prkna, nebo přijď zítra.“':'Obchodník: „'+NM[capped]+' už dneska neberu. Zítra zase.“');}
- }else if(p.kind==='sleep'){if(sleepT>0)return;if(!(phase>.54||night)){if(!p.warn){p.warn=1;toast('Ještě je den. Spát jde až od soumraku.');}return;}sleepT=3.4;slept=false;
+ }else if(p.id==='listen'){if(S.st.call)return;if(!night){if(!p.warn){p.warn=1;toast('Rádio jen šumí. V noci je signál lepší.');}return;}S.st.call=1;sfx('level');toast('Rádio: „Tady kolonie ze sídliště. Slyšíme vás! Naučíme vás pěstovat a kovat. Vydržte.“');
+ }else if(p.id==='harvest'){if(S.garden.n>0&&S.items.length<capN()){S.garden.n--;S.items.push('potato');S.st.potato=(S.st.potato||0)+1;fromPad('potato',p);}
+ }else if(p.kind==='sleep'){if(redNight){if(!p.warn){p.warn=1;toast('Rudý měsíc! Teď se spát nedá.');}return;}if(sleepT>0)return;if(!(phase>.54||night)){if(!p.warn){p.warn=1;toast('Ještě je den. Spát jde až od soumraku.');}return;}sleepT=3.4;slept=false;
  }else if(p.id==='storeIn'){if(!S.items.length)return;if(S.store.length<capStore()){const t=S.items.pop();S.store.push(t);toPad(t,p);}else if(!p.warn){p.warn=1;toast('Sklad je plný ('+S.store.length+'/'+capStore()+'). Vyber z něj něco, nebo nech pilu zpracovat klády.');}
  }else if(p.id==='liftIn'){if(S.lift.length<40&&S.items.length){const t=S.items.pop();S.lift.push(t);toPad(t,p);}
  }else if(p.id==='liftOut'){if(S.store.length&&S.items.length<capN()){const t=S.store.splice(pickOut(),1)[0];S.items.push(t);fromPad(t,p);}
@@ -676,18 +813,20 @@ function spawnSV(){const a=rnd()*6.283;const x=clamp(Math.cos(a)*17,-21,18),z=cl
 function hireSV(){delete S.built.hire;delete S.paid.hire;if(!SV)return null;S.helpers++;S.looks.push(SV.look);const h=makeHelper(SV.look,bedsBuilt()[S.helpers-1]);h.x=SV.x;h.z=SV.z;
  scene.remove(SV.g);SV.el.remove();fl('VÍTEJ V PARTĚ!',h.x,h.z,'#ff6fd0');SV=null;svT=25;toast('Nový člen party! Přes den seká, v noci spí na palandě.');save();return null;}
 const E=[],ARR=[],ZAP=[];
-function spawnE(type,x,z){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);scene.add(g);
- const st={rat:[2,2.7],dog:[5,3.4],zombie:[3,2.1]}[type];E.push({type,x,z,hp:st[0],spd:st[1]*rr(.9,1.1),g,cd:0,dead:false,fl:0,hx:x,hz:z,wt:0,wx:x,wz:z,face:0});}
+function spawnE(type,x,z){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);if(type==='boss')g.scale.setScalar(1.9);scene.add(g);
+ const st={rat:[2,2.7],dog:[5,3.4],zombie:[3,2.1],boss:[26,1.7]}[type];E.push({sc:type==='boss'?1.9:1,city:x>81?1:0,type,x,z,hp:st[0],spd:st[1]*rr(.9,1.1),g,cd:0,dead:false,fl:0,hx:x,hz:z,wt:0,wx:x,wz:z,face:0});}
 let stoleMsg={};
 function hurtP(e){let k=-1;for(let i=S.items.length-1;i>=0;i--)if(PRICE[S.items[i]]){k=i;break;}const n=k>=0?1:0;if(k>=0)S.items.splice(k,1);const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz)||1;P.kx=dx/d*9;P.kz=dz/d*9;
- const dmgv=e.type==='rat'?0:1;P.hp-=dmgv;if(dmgv){P.hurt=.35;P.regen=0;}
+ const dmgv=e.type==='rat'?0:e.type==='boss'?2:1;P.hp-=dmgv;if(dmgv){P.hurt=.35;P.regen=0;sfx('hurt');}
+ if(P.hp<=0&&take('med')){P.hp=3;toast('Léky tě postavily na nohy. Zdraví +3.');}
  fl(n?'-'+n+' z batohu':'au!',P.x,P.z,'#ff5a5a');
  if(!stoleMsg[e.type]){stoleMsg[e.type]=1;toast({rat:'Krysa ti ukradla náklad! Bij ji, nebo uteč.',zombie:'Mrtvoláci berou zdraví. Utíkej nahoru po žebříku!',dog:'Mutantní pes! Bacha na zdraví.'}[e.type]);}
  if(P.hp<=0)faint();}
-function faint(){S.items.length=0;P.hp=3;P.kx=P.kz=0;P.climb=null;if(S.built.plat){P.lv=1;P.y=DY;P.x=0;P.z=1.6;}else{P.lv=0;P.y=0;P.x=0;P.z=9;}
+function faint(){if(redNight)redFail=true;S.items.length=0;P.hp=3;P.kx=P.kz=0;P.climb=null;if(S.built.plat){P.lv=1;P.y=DY;P.x=0;P.z=1.6;}else{P.lv=0;P.y=0;P.x=0;P.z=9;}
  toast('Omdlel jsi. Někdo tě vytáhl do bezpečí, ale batoh je pryč.');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<6){e.x+=8;e.z+=8;}save();}
-function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;scene.remove(e.g);const r={rat:2,zombie:3,dog:5}[e.type];S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
-function arrow(e){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));scene.add(m);ARR.push({m,e,t:0,sx:KX,sy:DY+1.2,sz:KZ});}
+function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;scene.remove(e.g);const r={rat:2,zombie:3,dog:5,boss:30}[e.type];if(e.type==='zombie'||e.type==='boss')S.st.kills=(S.st.kills||0)+1;if(e.type==='boss'){S.st.boss=1;toast('Obr padl! Lékárna v nemocnici je volná.');sfx('level');}S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
+function arrow(e,sx,sy,sz){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));scene.add(m);ARR.push({m,e,t:0,sx:sx==null?KX:sx,sy:sy==null?DY+1.2:sy,sz:sz==null?KZ:sz});}
+function startRide(d){const fx=d>0?15:100,tx=d>0?100:15;P.ride={t:0,fx,tx};if(DREZ)DREZ.position.set(fx,0,31);P.kx=P.kz=0;sfx('build');}
 function zap(e){const pts=[];const sx=KX,sy=DY+1.85,sz=KZ;for(let i=0;i<=6;i++){const k=i/6,j=i&&i<6;pts.push(new THREE.Vector3(sx+(e.x-sx)*k+(j?rr(-.4,.4):0),sy+(.8-sy)*k+(j?rr(-.3,.3):0),sz+(e.z-sz)*k+(j?rr(-.4,.4):0)));}
  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8af0ff}));scene.add(l);ZAP.push({l,t:.14});}
 function startClimb(up){P.climb={pts:up?[[P.x,0,P.z],[0,0,6.6],[0,DY,4.3],[0,DY,3.4]]:[[P.x,DY,P.z],[0,DY,4.3],[0,0,6.6],[0,0,7.1]],t:0,up};P.kx=P.kz=0;}
@@ -700,15 +839,18 @@ cv.addEventListener('pointermove',e=>{if(!jo||e.pointerId!==jo.id)return;let dx=
 const pup=e=>{if(jo&&e.pointerId===jo.id){jo=null;jx=jy=0;joy.style.display='none';}};cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
 
 /* ---------- načtení stavu ---------- */
-for(const id of ['fire','plat','hut','lift','sklad','mill','walk','kuse','exW','exN','bridge','shop'])if(S.built[id])({sklad:bSklad,fire:bFire,plat:bPlat,hut:bHut,lift:bLift,mill:bMill,walk:bWalk,kuse:bKuse,exW:()=>bTerrace('exW'),exN:()=>bTerrace('exN'),bridge:bBridge,shop:bShop})[id]();
+for(const id of ['fire','plat','hut','lift','sklad','mill','walk','kuse','exW','exN','bridge','shop','gate','garden','barrel','wheel','forge','palisade','railbridge','drezina','signal','station'])if(S.built[id])({gate:bGate,garden:bGarden,barrel:bBarrel,wheel:bWheel,forge:bForge,palisade:bPalisade,railbridge:bRailBridge,drezina:bDrez,signal:bSignal,station:bStation,sklad:bSklad,fire:bFire,plat:bPlat,hut:bHut,lift:bLift,mill:bMill,walk:bWalk,kuse:bKuse,exW:()=>bTerrace('exW'),exN:()=>bTerrace('exN'),bridge:bBridge,shop:bShop})[id]();
+for(const [id,x,z] of TRP)if(S.built[id])bTrap(id,x,z);
 {let i=0;for(const tk of ['exW','exN'])for(const [id,x,z] of TERR[tk].beds){if(S.built[id])bBed(id,x,z,i);i++;}}
 {const bb=bedsBuilt();for(let i=0;i<S.helpers;i++)makeHelper(S.looks[i]||LOOKS[i%4],bb[i]);}
 if(P.lv&&!S.built.plat){P.lv=0;P.y=0;}
 const qArrow=at(scene,mk(new THREE.ConeGeometry(.32,.7,4),BM(0xffd23a)),0,-10,0);qArrow.rotation.x=Math.PI;
 
 /* ---------- smyčka ---------- */
-const DAYL=160,cDay=new THREE.Color(0x8fd8ff),cDusk=new THREE.Color(0xff8a6a),cNight=new THREE.Color(0x2a2d6a),sDay=new THREE.Color(0xfff0d0),sNight=new THREE.Color(0xa0b0ff),hDay=new THREE.Color(0xcff0ff),hNight=new THREE.Color(0x6a6aff);
-let phase=0,sleepT=0,slept=false,fullMsg=0,autoT=0;
+const cRed=new THREE.Color(0x5a1428),DAYL=160,cDay=new THREE.Color(0x8fd8ff),cDusk=new THREE.Color(0xff8a6a),cNight=new THREE.Color(0x2a2d6a),sDay=new THREE.Color(0xfff0d0),sNight=new THREE.Color(0xa0b0ff),hDay=new THREE.Color(0xcff0ff),hNight=new THREE.Color(0x6a6aff);
+let phase=0,sleepT=0,slept=false,fullMsg=0,autoT=0,forgeT=0,gardT=0,redNight=false,redFail=false,cityT=0;
+const LVN=['','SMRKOVÝ LES','ROZPADLÁ VESNICE','SÍDLIŠTĚ','ZAHRÁDKA','STARÝ MLÝN','LOM A KOVÁRNA','OBRANA','DREZÍNA','KOLONIE','RUDÝ MĚSÍC'];
+const LVS=['','','Za potokem je vesnice','Za zátarasem čeká město','Kolonie radí: pěstuj','Voda roztočí kola','Kámen a železo','Ubraň základnu','Koleje do města','Lidé ve městě','Vydrž do rána'];
 let time=0,run=false,saveT=0,spT=2,millT=0,shopT=0,liftT=0,towT=0,night=false,prevNight=false,warnDay=-1;
 const tgt=new THREE.Vector3(P.x,P.y,P.z);
 function update(dt){
@@ -716,7 +858,9 @@ function update(dt){
  const ud=pg.userData;
  // pohyb a lezení
  let moving=false;
- if(P.climb){const c=P.climb,seg=Math.min(2,Math.floor(c.t));c.t+=dt*(seg===1?1.5:4.5);
+ if(P.ride){const r=P.ride;r.t+=dt/7;const k=sm(0,1,r.t);P.x=r.fx+(r.tx-r.fx)*k;P.z=31;P.y=.55;if(DREZ){DREZ.position.set(P.x,0,31);DREZ.userData.lev.rotation.z=Math.sin(time*9)*.5;}P.face=r.tx>r.fx?Math.PI/2:-Math.PI/2;
+  if(r.t>=1){P.ride=null;P.y=0;P.x=r.tx;P.z=27.2;P.lock=true;S.st.rode=1;}}
+ else if(P.climb){const c=P.climb,seg=Math.min(2,Math.floor(c.t));c.t+=dt*(seg===1?1.5:4.5);
   if(c.t>=3){P.lv=c.up?1:0;const e=c.pts[3];P.x=e[0];P.y=e[1];P.z=e[2];P.climb=null;P.lock=true;if(c.up&&!S.st.climbed){S.st.climbed=1;}}
   else{const s=Math.min(2,Math.floor(c.t)),f=c.t-s,a=c.pts[s],b=c.pts[s+1];P.x=a[0]+(b[0]-a[0])*f;P.y=a[1]+(b[1]-a[1])*f;P.z=a[2]+(b[2]-a[2])*f;P.face=s===1?(c.up?Math.PI:0):Math.atan2(b[0]-a[0],b[2]-a[2]);moving=true;}}
  else{let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jx,iy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+jy;
@@ -734,9 +878,10 @@ function update(dt){
  // práce
  let working=false;
  if(!P.lv&&!P.climb){const n=nearNode(P,.95);
-  if(n){if(S.items.length>=capN()){P.work=0;if(P.full<=0){P.full=3;toast('Batoh je plný. Dej to do kladky, nebo prodej.');}}else{working=true;P.work+=dt;if(P.work>=.42){P.work=0;hitNode(n,'p');}}}else P.work=0;}
+  if(n){if(S.items.length>=capN()){P.work=0;if(P.full<=0){P.full=3;toast('Batoh je plný. Dej to do kladky, nebo prodej.');}}else{working=true;P.work+=dt;if(P.work>=(S.built.axe?.27:.42)){P.work=0;hitNode(n,'p');}}}else P.work=0;}
  P.full-=dt;
- P.atk-=dt;if(P.atk<=0&&!P.lv&&!P.climb){let be=null,bd=1.8;for(const e of E){if(e.dead)continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;be=e;}}if(be){P.atk=.5;P.swing=.25;dmg(be,1);P.face=Math.atan2(be.x-P.x,be.z-P.z);}}
+ if(S.built.xbow&&!P.lv&&!P.climb&&!P.ride){P.xb=(P.xb||0)-dt;if(P.xb<=0){let be=null,bd=7.5;for(const e of E){if(e.dead||e.type==='rat')continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd&&d>1.6){bd=d;be=e;}}if(be){P.xb=1.1;arrow(be,P.x,P.y+1.2,P.z);}}}
+ P.atk-=dt;if(P.atk<=0&&!P.lv&&!P.climb&&!P.ride){let be=null,bd=1.8;for(const e of E){if(e.dead)continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;be=e;}}if(be){P.atk=.5;P.swing=.25;dmg(be,1);P.face=Math.atan2(be.x-P.x,be.z-P.z);}}
  P.swing-=dt;ud.arm.rotation.x=P.climb?-2.4+Math.sin(time*14)*.5:(working||P.swing>0)?-1.2+Math.sin(time*22)*1.1:(moving?-Math.sin(time*12)*.5:0);ud.armL.rotation.x=P.climb?-2.4-Math.sin(time*14)*.5:(moving?Math.sin(time*12)*.5:0);
  renderStack();
  // zdroje
@@ -747,23 +892,30 @@ function update(dt){
   if(nd.grow<1){nd.grow=Math.min(1,nd.grow+dt*1.5);const s=sm(0,1,nd.grow);if(nd.type==='tree'){SPR[nd.ti].k=Math.max(.01,s);sprSet(nd.ti);}else if(nd.type==='scrap')nd.top.scale.set(1,.35+.65*s,1);else nd.top.scale.setScalar(Math.max(.01,s));}}
  // nálezy
  for(const L of loots){const av=lootAvail(L);if(av!==L.av){L.av=av;L.mkr.visible=av;if(av){L.lid.position.set(0,.55,0);L.lid.rotation.z=0;}else{L.lid.position.set(.5,.35,0);L.lid.rotation.z=-1;}}if(!av)continue;L.mkr.rotation.y+=dt*2;L.mkr.position.y=1.4+Math.sin(time*3)*.15;
-  if(!P.lv&&Math.hypot(L.x-P.x,L.z-P.z)<1.5){L.t+=dt;if(L.t>1.1){S.loot[L.id]=dayNow();L.av=null;for(let i=0;i<L.n;i++)S.items.push(L.item);L.mkr.visible=false;L.lid.position.set(.5,.35,0);L.lid.rotation.z=-1;fl('+'+L.n+' '+NM[L.item],L.x,L.z,hex(C[L.item]));toast(L.msg);if(L.item==='radio')S.st.radio=1;save();}}else L.t=0;}
+  if(!P.lv&&Math.hypot(L.x-P.x,L.z-P.z)<1.5){L.t+=dt;if(L.t>1.1){if(L.item==='med')S.st.med=1;sfx('coin');S.loot[L.id]=dayNow();L.av=null;for(let i=0;i<L.n;i++)S.items.push(L.item);L.mkr.visible=false;L.lid.position.set(.5,.35,0);L.lid.rotation.z=-1;fl('+'+L.n+' '+NM[L.item],L.x,L.z,hex(C[L.item]));toast(L.msg);if(L.item==='radio')S.st.radio=1;save();}}else L.t=0;}
  // čtverce
  let onClimb=false;
- for(const p of pads){const vis=p.show();p.mesh.visible=p.fill.visible=vis;if(!vis)continue;
+ for(const p of pads){const vis=p.show();p.mesh.visible=p.fill.visible=vis;if(p.post)p.post.visible=vis;if(!vis)continue;
   p.mesh.material.opacity=.7+.3*Math.sin(time*4+p.x);
   if(p.kind==='build'){const pd=S.paid[p.id]||{};let a=0,b=0;for(const k in p.cost){a+=Math.min(pd[k]||0,p.cost[k]);b+=p.cost[k];}p.fill.scale.x=Math.max(.001,a/b);}
-  const here=!P.climb&&p.lv===P.lv&&Math.hypot(P.x-p.x,P.z-p.z)<1.05;
-  if(p.kind==='climb'){if(here){onClimb=true;p.t+=dt;if(p.t>.2&&!P.lock)startClimb(p.up);}else p.t=0;continue;}
+  const here=!P.climb&&!P.ride&&p.lv===P.lv&&Math.hypot(P.x-p.x,P.z-p.z)<.85;
+  if(p.kind==='climb'){if(here){onClimb=true;p.t+=dt;if(p.t>.2&&!P.lock&&!P.ride){if(p.ride)startRide(p.ride);else startClimb(p.up);}}else p.t=0;continue;}
   if(here){p.t+=dt;while(p.t>.09){p.t-=.09;act(p);}}else{p.t=0;p.warn=0;}}
- if(!onClimb&&!P.climb)P.lock=false;
+ if(!onClimb&&!P.climb&&!P.ride)P.lock=false;
  // stroje
  if(S.built.lift){liftT+=dt;if(liftT>.35){liftT=0;const lt=S.lift[0];if(S.lift.length&&S.store.length<capStore()&&(lt!=='log'||cntS('log')<LOGCAP()))S.store.push(S.lift.shift());else if(S.lift.length&&!fullMsg){fullMsg=1;toast(S.built.sklad?'Sklad má plno klád. Pila si je postupně bere.':'Koš kladky je plný (10). Postav nahoře sklad.');}if(S.store.length<capStore()-1)fullMsg=0;}
   if(S.built.sklad){autoT+=dt;if(autoT>.6){autoT=0;if(S.built.mill&&S.mill.i<40){const k=S.store.indexOf('log');if(k>=0){S.store.splice(k,1);S.mill.i++;}}if(S.built.shop&&S.shop.i<40){const k=S.store.indexOf('scrap');if(k>=0){S.store.splice(k,1);S.shop.i++;}}}if(SKLAD)showPile(SKLAD,Math.ceil(S.store.length/5));}
   if(LIFT){const act=S.lift.length>0;LIFT.ph=act?LIFT.ph+dt*2.2:Math.max(0,LIFT.ph-dt*2);const yy=.3+(.5-.5*Math.cos(LIFT.ph))*(DY+.1);LIFT.basket.position.set(-2.3,yy,5.6);
    const top=DY+1.6,bot=yy+.25;LIFT.rope.scale.y=Math.max(.01,top-bot);LIFT.rope.position.set(-2.3,(top+bot)/2,5.6);LIFT.cont.visible=act;if(act)LIFT.cont.material=M0(C[S.lift[0]]);if(!S.built.sklad)showPile(LIFT.pile,Math.ceil(S.store.length/4));}}
- if(S.built.mill){millT+=dt;if(millT>1.5){millT=0;if(S.mill.i>0&&S.mill.o<40){S.mill.i--;S.mill.o++;}}if(MILL){if(S.mill.i>0)MILL.saw.rotation.y+=dt*18;showPile(MILL.lp,Math.ceil(S.mill.i/3.4));showPile(MILL.pp,Math.ceil(S.mill.o/3.4));}}
- if(S.built.shop){shopT+=dt;if(shopT>2.2){shopT=0;if(S.shop.i>=2&&S.shop.o<40){S.shop.i-=2;S.shop.o++;}}if(SHOP){const w=S.shop.i>=2;SHOP.spark.visible=w&&Math.sin(time*30)>0;SHOP.fan.rotation.z+=dt*(w?12:1.5);showPile(SHOP.sp,Math.ceil(S.shop.i/3.4));showPile(SHOP.pp,Math.ceil(S.shop.o/3.4));}}
+ const SPD=S.built.wheel?2:1;if(WHEEL)WHEEL.rotation.y+=dt*1.5;
+ if(S.built.garden){gardT+=dt;if(gardT>(S.built.barrel?18:40)){gardT=0;if(S.garden.n<8)S.garden.n++;}if(GARD)GARD.forEach((g,i)=>g.scale.setScalar(i<S.garden.n?1:.35));}
+ if(S.built.forge){forgeT+=dt*SPD;if(forgeT>3){forgeT=0;if(S.forge.i>=2&&S.forge.o<40){S.forge.i-=2;S.forge.o++;S.st.iron=(S.st.iron||0)+1;}}if(FORGE)FORGE.glow.material=BM(S.forge.i>=2&&Math.sin(time*20)>0?0xffd23a:0xff8a2a);}
+ for(const tr of TRAPS){if(tr.cd>0){tr.cd-=dt;tr.a.rotation.x=-.9;tr.b.rotation.x=.9;}else{tr.a.rotation.x=0;tr.b.rotation.x=0;}}
+ if(!S.st.colony&&!P.lv&&Math.hypot(P.x-120,P.z-19)<6.5){S.st.colony=1;toast('Vůdce kolonie: „Vítej, korunáři! Potřebujeme brambory, železo a prkna. Na oplátku máme víčka a radu.“');}
+ if(MASTL)MASTL.visible=Math.sin(time*3)>0;if(SIGF){SIGF[0].scale.y=1+Math.sin(time*11)*.25;SIGF[1].scale.y=1+Math.sin(time*15)*.3;SIGF.l.intensity=1.6+Math.sin(time*13)*.3;}
+ if(LEADER)LEADER.rotation.y=Math.atan2(P.x-LEADER.position.x,P.z-LEADER.position.z);pLamp.position.set(P.x,P.y+2.2,P.z);pLamp.intensity=S.built.lamp&&night?1.6:0;
+ if(S.built.mill){millT+=dt*SPD;if(millT>1.5){millT=0;if(S.mill.i>0&&S.mill.o<40){S.mill.i--;S.mill.o++;}}if(MILL){if(S.mill.i>0)MILL.saw.rotation.y+=dt*18;showPile(MILL.lp,Math.ceil(S.mill.i/3.4));showPile(MILL.pp,Math.ceil(S.mill.o/3.4));}}
+ if(S.built.shop){shopT+=dt*SPD;if(shopT>2.2){shopT=0;if(S.shop.i>=2&&S.shop.o<40){S.shop.i-=2;S.shop.o++;}}if(SHOP){const w=S.shop.i>=2;SHOP.spark.visible=w&&Math.sin(time*30)>0;SHOP.fan.rotation.z+=dt*(w?12:1.5);showPile(SHOP.sp,Math.ceil(S.shop.i/3.4));showPile(SHOP.pp,Math.ceil(S.shop.o/3.4));}}
  // pomocníci
  for(const h of HPS){let mv=false,txt='';const li=padBy('liftIn');const bp=BEDPOS[h.bed];
   if(night&&!h.up){txt='Rychle nahoru!';const d=Math.hypot(h.x,h.z-6.8);if(d>.8)mv=moveTo(h,0,6.8,3.8,dt);else if(bp){h.up=true;h.x=bp[0];h.z=bp[1]+.75;h.y=DY+.48;}}
@@ -792,10 +944,11 @@ function update(dt){
   if(sleepT<1.3&&!slept){slept=true;S.time=(Math.floor(S.time/DAYL)+1)*DAYL+4;P.hp=5;S.st.slept=1;for(const e of E)if(e.type!=='dog'){e.dead=true;scene.remove(e.g);}save();}
   if(pt>.6&&sleepT<=.6)$('#sleep').classList.remove('on');if(sleepT<=0){pg.visible=true;P.x=-1.7;P.z=-.3;}}
  const ph=(S.time%DAYL)/DAYL,nn=sm(.6,.68,ph)*(1-sm(.95,1,ph)),du=Math.max(0,1-Math.abs(ph-.63)/.06);night=nn>.5;phase=ph;
- if(prevNight&&!night){S.st.nights++;toast('Svítá. Mrtvoláci se rozpadají, dole je zase bezpečněji.');}prevNight=night;
+ if(!prevNight&&night&&S.built.signal&&!S.st.redmoon){redNight=true;redFail=false;banner('RUDÝ MĚSÍC','Vydrž do rána');sfx('level');}
+ if(prevNight&&!night){S.st.nights++;if(redNight){redNight=false;for(const e of E)if(e.type==='boss'){e.dead=true;scene.remove(e.g);}if(!redFail){S.st.redmoon=1;}else toast('Rudou noc jsi nevydržel. Signální oheň hoří dál, zkus to příští noc.');}else toast('Svítá. Mrtvoláci se rozpadají, dole je zase bezpečněji.');}prevNight=night;
  const dayN=Math.floor(S.time/DAYL);if(ph>.54&&ph<.6&&warnDay!==dayN){warnDay=dayN;toast('Stmívá se. Než padne tma, vylez nahoru!');}
- scene.background.copy(cDay).lerp(cDusk,du*.7).lerp(cNight,nn);sun.intensity=(1.0-nn*.55)*LK;sun.color.copy(sDay).lerp(sNight,nn);hemi.intensity=(.55-nn*.12)*LK;if(scene.fog)scene.fog.color.copy(scene.background);hemi.color.copy(hDay).lerp(hNight,nn);
- $('#vig').style.opacity=.75+nn*.25;
+ scene.background.copy(cDay).lerp(cDusk,du*.7).lerp(redNight?cRed:cNight,nn);sun.intensity=(1.0-nn*.55)*LK;sun.color.copy(sDay).lerp(sNight,nn);hemi.intensity=(.55-nn*.12)*LK;if(scene.fog)scene.fog.color.copy(scene.background);hemi.color.copy(hDay).lerp(hNight,nn);
+ $('#vig').style.opacity=.75+nn*.25;if(redNight){sun.color.setHex(0xff5a4a);hemi.color.setHex(0xff7a6a);}$('#vig').style.background=redNight?'radial-gradient(ellipse at 50% 55%,transparent 35%,rgba(120,10,20,.6) 100%)':'';
  const lit=S.built.solar&&nn>.25;bulbM.color.setHex(lit?(Math.floor(time*2)%2?0xffe27a:0xff7ab8):0x4a4060);winM.color.setHex(lit?0xffe27a:(nn>.3?0xb06a3a:0x3a3550));baseL.intensity=lit?nn*1.7:0;
  fireL.intensity=flames?.3+nn*1.6+Math.sin(time*17)*.15:0;if(flames){flames[0].scale.y=1+Math.sin(time*13)*.2;flames[1].scale.y=1+Math.sin(time*19+1)*.25;}
  TRADER.visible=!night;
@@ -803,22 +956,25 @@ function update(dt){
  for(const r of ripples){r.position.z+=dt*1.6;if(r.position.z>32)r.position.z=-32;}
  // nepřátelé
  spT-=dt;if(spT<=0){spT=2.6;let nz=0,nr=0,nd=0;for(const e of E){if(e.type==='zombie')nz++;else if(e.type==='rat')nr++;else nd++;}
-  const cx=P.lv?0:P.x,cz=P.lv?0:P.z,a=rnd()*6.283,r=rr(12,16),x=clamp(cx+Math.cos(a)*r,-36,S.built.bridge?78:19),z=clamp(cz+Math.sin(a)*r,-40,40),far=Math.hypot(x-P.x,z-P.z)>9&&Math.abs(x-21.9)>2;
-  if(night&&far&&nz<(S.built.kuse?7:5)+(S.q>=QI.scrap?2:0))spawnE('zombie',x,z);
+  const cx=P.lv?0:P.x,cz=P.lv?0:P.z,a=rnd()*6.283,r=rr(12,16),x=clamp(cx+Math.cos(a)*r,-36,S.built.gate?125:S.built.bridge?78:19),z=clamp(cz+Math.sin(a)*r,-40,40),far=Math.hypot(x-P.x,z-P.z)>9&&Math.abs(x-21.9)>2;
+  if(redNight){spT=1;const a2=rnd()*6.283,x2=Math.cos(a2)*rr(13,17),z2=Math.sin(a2)*rr(13,17);if(nz<18)spawnE('zombie',x2,z2);if(!E.some(e=>e.type==='boss')&&rnd()<.08)spawnE('boss',x2,z2);}
+  else if(S.built.gate&&P.x>82&&!P.lv&&nz<7&&far)spawnE('zombie',clamp(x,83,125),z);
+  else if(night&&far&&nz<(S.built.kuse?7:5)+(S.q>=QI.scrap?2:0))spawnE('zombie',x,z);
+  if(S.built.gate&&!S.st.boss&&!E.some(e=>e.type==='boss')&&Math.hypot(P.x-104,P.z-13)<18)spawnE('boss',104,15.5);
   else if(!night&&!P.lv&&P.x<21&&far&&nr<2&&rnd()<.35)spawnE('rat',x,z);
   if(S.built.bridge&&nd<3){const x2=rr(30,62),z2=(rnd()<.5?-1:1)*rr(5,14);if(Math.hypot(x2-P.x,z2-P.z)>12)spawnE('dog',x2,z2);}}
- const ground=!P.lv&&!P.climb;
+ const ground=!P.lv&&!P.climb&&!P.ride;
  for(const e of E){if(e.dead)continue;const dp=Math.hypot(P.x-e.x,P.z-e.z);
-  if(e.type==='zombie'&&!night){e.hp-=dt*.7;e.g.rotation.z=Math.min(1.4,(e.g.rotation.z||0)+dt);if(e.hp<=0){e.dead=true;scene.remove(e.g);}continue;}
+  if(e.type==='zombie'&&!night&&!e.city){e.hp-=dt*.7;e.g.rotation.z=Math.min(1.4,(e.g.rotation.z||0)+dt);if(e.hp<=0){e.dead=true;scene.remove(e.g);}continue;}
   if(e.chase&&!(SV&&SV.st==='run'))e.chase=0;
   if(e.type==='rat'&&(night||(dp>14&&!e.chase))){e.dead=true;scene.remove(e.g);continue;}
   let tx,tz,s=e.spd;if(e.chase){tx=SV.x;tz=SV.z;}else{const aggro=e.type==='rat'?10:e.type==='dog'?8.5:13;
   if(dp<aggro&&(ground||e.type==='zombie')){tx=P.x;tz=P.z;}else{e.wt-=dt;if(e.wt<=0){e.wt=rr(2,4);const bx0=e.type==='dog'?e.hx:e.x,bz0=e.type==='dog'?e.hz:e.z;e.wx=bx0+rr(-4,4);e.wz=bz0+rr(-4,4);}tx=e.wx;tz=e.wz;s*=.45;}}
   if(e.type==='dog'&&e.x<24){tx=e.hx;tz=e.hz;}
-  const mv=dp>.7&&moveTo(e,tx,tz,s,dt);e.g.position.set(e.x,mv?Math.abs(Math.sin(time*16))*.06:0,e.z);e.g.rotation.y=e.face;
-  if(e.type==='zombie'){const zu=e.g.userData;zu.legL.rotation.x=mv?Math.sin(time*7+e.hx)*.5:0;zu.legR.rotation.x=-zu.legL.rotation.x;zu.arm.rotation.x=-1.5+Math.sin(time*3+e.hz)*.15;}
+  const mv=dp>.7&&moveTo(e,tx,tz,s,dt,1);for(const tr of TRAPS)if(tr.cd<=0&&e.type!=='rat'&&Math.hypot(e.x-tr.x,e.z-tr.z)<.85){tr.cd=6;dmg(e,3);sfx('hurt');}e.g.position.set(e.x,mv?Math.abs(Math.sin(time*16))*.06:0,e.z);e.g.rotation.y=e.face;
+  if(e.type==='zombie'||e.type==='boss'){const zu=e.g.userData;zu.legL.rotation.x=mv?Math.sin(time*7+e.hx)*.5:0;zu.legR.rotation.x=-zu.legL.rotation.x;zu.arm.rotation.x=-1.5+Math.sin(time*3+e.hz)*.15;}
   if(e.cd>0)e.cd-=dt;if(ground&&dp<.9&&e.cd<=0){e.cd=1.3;hurtP(e);}
-  e.g.scale.setScalar(e.fl>0?1.25:1);if(e.fl>0)e.fl-=dt;}
+  e.g.scale.setScalar((e.sc||1)*(e.fl>0?1.2:1));if(e.fl>0)e.fl-=dt;}
  for(let i=E.length-1;i>=0;i--)if(E[i].dead)E.splice(i,1);
  // věž
  if(S.built.kuse&&TUR){towT-=dt;let be=null,bd=12;for(const e of E){if(e.type==='zombie'&&!night)continue;const d=Math.hypot(e.x-KX,e.z-KZ);if(d<bd){bd=d;be=e;}}
@@ -830,7 +986,7 @@ function update(dt){
  for(let i=ARR.length-1;i>=0;i--){const a=ARR[i];a.t+=dt*3.6;const k=Math.min(1,a.t);a.m.position.set(a.sx+(a.e.x-a.sx)*k,a.sy+(.7-a.sy)*k,a.sz+(a.e.z-a.sz)*k);a.m.lookAt(a.e.x,.7,a.e.z);if(k>=1){dmg(a.e,1);scene.remove(a.m);ARR.splice(i,1);}}
  for(let i=ZAP.length-1;i>=0;i--){ZAP[i].t-=dt;if(ZAP[i].t<=0){scene.remove(ZAP[i].l);ZAP[i].l.geometry.dispose();ZAP.splice(i,1);}}
  // úkoly
- while(S.q<Q.length&&Q[S.q].f()){const o=Q[S.q];S.q++;toast('Splněno: '+o.t);if(S.q<Q.length&&Q[S.q].lv!==o.lv)banner('LEVEL 2','Rozpadlá vesnice za potokem');if(S.q===Q.length)banner('KONEC PROTOTYPU','Rádio chytá signál z města…');save();}
+ while(S.q<Q.length&&Q[S.q].f()){const o=Q[S.q];S.q++;toast('Splněno: '+o.t);sfx('quest');if(o.id==='dlv'){S.caps+=150;toast('Kolonie děkuje: 150 víček a rada – zapal signální oheň, pošlou konvoj.');}if(S.q<Q.length&&Q[S.q].lv!==o.lv){const L=Q[S.q].lv;banner('LEVEL '+L+' · '+LVN[L],LVS[L]);sfx('level');}if(S.q===Q.length)banner('KONEC HRY','Konvoj kolonie dorazil. Les je zase váš.');save();}
  renderTerm();renderHud('Den '+(dayN+1)+' · '+(night?'noc':ph>.54?'soumrak':'den'));
  toastT-=dt;if(toastT<=0)$('#toast').classList.remove('on');banT-=dt;if(banT<=0)$('#banner').classList.remove('on');
  saveT+=dt;if(saveT>5){saveT=0;save();}}
@@ -843,10 +999,10 @@ function render(dt){
  sun.position.set(tgt.x+10,30,tgt.z+7);sun.target.position.set(tgt.x,0,tgt.z);
  if(sprDirty){for(const im of SIM)im.instanceMatrix.needsUpdate=true;STUMP.instanceMatrix.needsUpdate=true;sprDirty=false;}
  // výřez kolem hráče
- v3.set(P.x,P.y+1,P.z).project(cam);CUT.uPS.value.set((v3.x+1)/2*bufW,(v3.y+1)/2*bufH);CUT.uPZ.value=(v3.z*.5+.5)-.9/(FAR-NEAR);CUT.uPR.value=(P.lv?4.2:2.6)/pxW;CUT.uPY.value=P.y+.45;
+ v3.set(P.x,P.y+1,P.z).project(cam);CUT.uPS.value.set((v3.x+1)/2*bufW,(v3.y+1)/2*bufH);CUT.uPZ.value=(v3.z*.5+.5)-.9/(FAR-NEAR);CUT.uPR.value=(P.lv?7.5:2.6)/pxW;CUT.uPY.value=P.y+.45;
  // štítky
- let np=null,nd=5.5;for(const p of pads){const ok=p.mesh.visible&&p.lv===P.lv&&!P.climb;p.el.style.display=ok?'':'none';if(!ok)continue;const d=Math.hypot(P.x-p.x,P.z-p.z);if(d<nd){nd=d;np=p;}}
- for(const p of pads){if(p.el.style.display==='none')continue;const near=p===np,t=labTxt(p)+near;if(t!==p.txt){p.txt=t;p.el.innerHTML=labTxt(p);p.el.classList.toggle('small',!near);}const s=scr(p.x,p.lv?DY:0,p.z+.95);p.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translateX(-50%)';}
+ let np=null,nd=5.5;for(const p of pads){const ok=p.mesh.visible&&p.lv===P.lv&&!P.climb&&!P.ride&&Math.abs(P.x-p.x)+Math.abs(P.z-p.z)<14;p.el.style.display=ok?'':'none';if(!ok)continue;const d=Math.hypot(P.x-p.x,P.z-p.z);if(d<nd){nd=d;np=p;}}
+ for(const p of pads){if(p.el.style.display==='none')continue;const near=p===np,t=labTxt(p)+near;if(t!==p.txt){p.txt=t;p.el.innerHTML=labTxt(p);p.el.classList.toggle('small',!near);}const s=p.rail?scr(p.rail[0],DY+1.7,p.rail[1]):scr(p.x,p.lv?DY:0,p.z+.75);p.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translateX(-50%)';}
  for(let i=FL.length-1;i>=0;i--){const f=FL[i];f.t+=dt;f.y+=dt*1.4;const s=scr(f.x,f.y,f.z);f.e.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';f.e.style.opacity=1-f.t/1.3;if(f.t>1.3){f.e.remove();FL.splice(i,1);}}
  for(const h of HPS){if(h.el.style.display==='none')continue;const s=scr(h.x,h.y+(h.up?1:1.9),h.z);h.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}
  if(SV){const s=scr(SV.x,2.1,SV.z);SV.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}
@@ -857,15 +1013,16 @@ function render(dt){
    ptr.style.display='block';ptr.style.transform='translate('+(cx+Math.cos(ang)*kk-13)+'px,'+(cy+Math.sin(ang)*kk-11)+'px) rotate('+(ang*180/Math.PI+90)+'deg)';}else ptr.style.display='none';}
  else{qArrow.position.y=-10;ptr.style.display='none';}
  if(PIXEL){R.setRenderTarget(RT);R.render(scene,cam);R.setRenderTarget(null);R.render(PSC,PCAM);}else R.render(scene,cam);}
-const mapC=$('#map'),mx=mapC.getContext('2d'),MW=mapC.width,MH=mapC.height,MB=[-40,82,-44,44];
+const mapC=$('#map'),mx=mapC.getContext('2d'),MW=mapC.width,MH=mapC.height,MB=[-40,128,-44,44];
 const m2=(x,z)=>[(x-MB[0])/(MB[1]-MB[0])*MW,(z-MB[2])/(MB[3]-MB[2])*MH];
 const mapBg=document.createElement('canvas');mapBg.width=MW;mapBg.height=MH;
 {const g=mapBg.getContext('2d');const R2=(x0,z0,x1,z1,c)=>{const a=m2(x0,z0),b=m2(x1,z1);g.fillStyle=c;g.fillRect(a[0],a[1],Math.max(1,b[0]-a[0]),Math.max(1,b[1]-a[1]));};
- R2(-40,-44,20.6,44,'#1d5a32');R2(23.2,-44,82,44,'#b8955a');R2(20.6,-44,23.2,44,'#34c6ff');R2(23,-1.7,80,1.7,'#4c4a5e');R2(-38,30.4,80,31.6,'#8a8278');
- g.fillStyle='#6fbe48';let c=m2(0,0);g.beginPath();g.arc(c[0],c[1],8.6/122*MW,0,7);g.fill();g.fillStyle='#2a5450';c=m2(-10,-34);g.beginPath();g.arc(c[0],c[1],7/122*MW,0,7);g.fill();
+ R2(-40,-44,20.6,44,'#1d5a32');R2(23.2,-44,82,44,'#b8955a');R2(20.6,-44,23.2,44,'#34c6ff');R2(80.6,-44,128,44,'#8a8a92');R2(23,-1.7,126,1.7,'#4c4a5e');R2(94.3,-42,97.7,42,'#4c4a5e');R2(110.3,-42,113.7,42,'#4c4a5e');R2(-38,30.4,126,31.6,'#8a8278');R2(80.4,-44,80.9,-2.2,'#6a4a2a');R2(80.4,2.2,80.9,44,'#6a4a2a');
+ {g.fillStyle='#8a8278';const c=m2(-30,-14);g.beginPath();g.arc(c[0],c[1],6.5/168*MW,0,7);g.fill();}
+ g.fillStyle='#6fbe48';let c=m2(0,0);g.beginPath();g.arc(c[0],c[1],8.6/168*MW,0,7);g.fill();g.fillStyle='#2a5450';c=m2(-10,-34);g.beginPath();g.arc(c[0],c[1],7/168*MW,0,7);g.fill();
  for(const [x,z,w,d,col] of MAPH){g.fillStyle=hex(col);const a=m2(x-w/2,z-d/2),b=m2(x+w/2,z+d/2);g.fillRect(a[0],a[1],Math.max(2,b[0]-a[0]),Math.max(2,b[1]-a[1]));}
  g.fillStyle='#8a8f9a';c=m2(15.8,10.3);g.fillRect(c[0]-2,c[1]-2,5,5);}
-mapC.addEventListener('click',()=>mapC.classList.toggle('big'));
+mapC.addEventListener('click',()=>mapC.classList.toggle('big'));$('#zIn').addEventListener('click',()=>zoomBy(1/1.15));$('#zOut').addEventListener('click',()=>zoomBy(1.15));
 let mapT=0;
 function drawMap(){mx.drawImage(mapBg,0,0);const dot=(x,z,r,c,o)=>{const p=m2(x,z);mx.fillStyle=c;mx.fillRect(Math.round(p[0]-r),Math.round(p[1]-r),r*2,r*2);if(o){mx.strokeStyle=o;mx.lineWidth=1;mx.strokeRect(Math.round(p[0]-r)-.5,Math.round(p[1]-r)-.5,r*2+1,r*2+1);}};
  if(S.built.bridge){const a=m2(20.6,-1.4),b=m2(23.2,1.4);mx.fillStyle='#b57a40';mx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
@@ -912,12 +1069,13 @@ function openLook(){const wasRun=run;run=false;$('#look').classList.remove('hide
  for(const [id,n,d] of WORLDS){const c=document.createElement('div');c.className='slot';const i=document.createElement('div');i.className='info';const b=document.createElement('b');b.textContent=n+(id===RSTYLE?' · zapnuto':'');const sm=document.createElement('small');sm.textContent=d;i.append(b,sm);
   const bt=document.createElement('button');bt.className='btn'+(id===RSTYLE?' alt':'');bt.textContent=id===RSTYLE?'Aktivní':'Použít';bt.disabled=id===RSTYLE;bt.onclick=()=>{save();LS.set('kor_render',id);resetting=true;location.reload();};c.append(i,bt);w.append(c);}
  STY.forEach((t,k)=>{const bt=document.createElement('button');bt.className='btn'+(k===styI?'':' alt');bt.textContent=t.n;bt.disabled=!PIXEL;bt.onclick=()=>{setStyle(k);LS.set('kor_style',String(k));openLook();};f.append(bt);});
+ $('#lookM').textContent=MUTE?'Zvuk: vypnutý':'Zvuk: zapnutý';$('#lookM').onclick=()=>{MUTE=!MUTE;LS.set('kor_mute',MUTE?'1':'0');openLook();};
  $('#lookX').onclick=()=>{$('#look').classList.add('hide');run=wasRun||$('#intro').classList.contains('hide')&&$('#menu').classList.contains('hide');last=performance.now();};}
 $('#bStyle').addEventListener('click',openLook);
 if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+' · pozice '+ACT_INFO.slot:'?');}
 addEventListener('beforeunload',save);
-window.__dbg={setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV};
+window.__dbg={get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV};
 }
 </script>
 </body>

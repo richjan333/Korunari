@@ -3,7 +3,7 @@
 Post-apo idle hra v prohlížeči. 3D scéna vykreslená jako pixel art (Three.js).
 
 Žiješ na základně v korunách obřích smrků. Dole se těží dřevo a šrot, v noci tam chodí mrtvoláci.
-Prototyp má 2 levely: smrkový les se základnou a rozpadlou vesnici za potokem.
+Hra má 10 levelů: Smrkový les, Rozpadlá vesnice, Sídliště, Zahrádka, Starý mlýn, Lom a kovárna, Obrana, Drezína, Kolonie a Rudý měsíc.
 
 ## Hraní
 - Online: GitHub Pages (`index.html` v kořeni repozitáře).
