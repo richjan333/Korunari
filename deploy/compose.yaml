@@ -1,0 +1,50 @@
+# Korunáři v Dockeru: herní server + Caddy (HTTPS pro testery zvenku).
+# Na 192.168.1.46:  cd ~/Korunari/deploy && docker compose up -d
+# Klíč pro testery: ~/.config/korunari/caddy.env  (KOR_KEY=...), mimo repo.
+name: korunari
+
+x-hardening: &hardening
+  read_only: true
+  user: "1000:1000"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  pids_limit: 128
+  mem_limit: 256m
+  cpus: 1.0
+
+services:
+  game:
+    <<: *hardening
+    image: python:3.11-slim
+    container_name: korunari-game
+    working_dir: /app
+    command: ["python3", "-B", "/app/server.py", "18080"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ..:/app:ro
+    ports:
+      - "18080:18080"        # hra na LAN jako dřív (router tenhle port NEpřesměrovává)
+    networks: [korunari]
+
+  caddy:
+    <<: *hardening
+    image: caddy:2-alpine
+    container_name: korunari-caddy
+    depends_on: [game]
+    env_file: ${HOME}/.config/korunari/caddy.env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${HOME}/.local/share/korunari/caddy:/data
+    tmpfs:
+      - /config
+      - /tmp
+    ports:
+      - "18443:18443"        # HTTPS hra (router: 18443 -> 18443)
+      - "18081:18081"        # ověřování certifikátu (router: 80 -> 18081)
+    networks: [korunari]
+
+networks:
+  korunari: {}

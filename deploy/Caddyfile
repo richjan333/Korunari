@@ -1,5 +1,5 @@
 # Caddy pro Korunáře zvenku: https://janca.hopto.org:18443/?k=KLÍČ
-# Běží jako běžný uživatel (bez rootu). Router: TCP 18443 -> .46:18443, TCP 80 -> .46:18081.
+# Běží v Dockeru (deploy/compose.yaml) bez rootu, read-only. Router: TCP 18443 -> .46:18443, TCP 80 -> .46:18081.
 # KOR_KEY (klíč pro testery) je v ~/.config/korunari/caddy.env, NE v repu.
 {
 	admin off
@@ -37,11 +37,11 @@ janca.hopto.org:18443 {
 	# manifest a ikony stahuje prohlížeč bez cookie (instalace PWA), nic tajného v nich není
 	@public path /manifest.webmanifest /icons/*
 	handle @public {
-		reverse_proxy 127.0.0.1:18080
+		reverse_proxy game:18080
 	}
 	handle @allowed {
 		header @invite Set-Cookie "kor_key={$KOR_KEY}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
-		reverse_proxy 127.0.0.1:18080
+		reverse_proxy game:18080
 	}
 	handle {
 		header Content-Type "text/plain; charset=utf-8"
@@ -49,9 +49,6 @@ janca.hopto.org:18443 {
 	}
 
 	log {
-		output file {$HOME}/.local/share/korunari/caddy-access.log {
-			roll_size 10MiB
-			roll_keep 3
-		}
+		output stdout
 	}
 }
