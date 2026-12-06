@@ -41,6 +41,15 @@ Postup se ukládá do localStorage prohlížeče.
   Úsek mezi body max 4 m, cena 1 klubko drátů za 3 m. Nástroj zapne **detailní pohled** (ostré vykreslení,
   přiblížení; ručně klávesa V). C sníží všechny zdi před hráčem.
 
+## Svět (E11)
+
+Svět je asi 4× větší (`WB` v `index.html`: x −95…175, z −100…100). Na západě za původním lesem je hustý **divoký les** (2300 stromů ke kácení,
+mýtina se čtyřmi obřími smrky na druhou základnu, lovecká chata), na severozápadě **jezero** s molem a rybářskou boudou a **bažina** (bahno zpomaluje, mlha).
+Za mostem na jih od trati je **vrakoviště** (auta, šrot, psi), za zátarasem **továrna** (železo, ozubená kola) a **vojenský areál** s bunkrem,
+který hlídají obrnění mrtvoláci (typ `brute`, 7 životů, neshoří ve dne). Obsah se generuje vlastním seedem, takže původní svět zůstal stejný.
+Stromy jsou v blocích 40×40 m, stín vrhají jen bloky u hráče. Minimapa: malá = výřez ~110 m kolem hráče, klik = celý svět, neprozkoumané je ztmavené.
+Bitmapa prozkoumání se ze starých savů převede (`_eb` v `saveExp`). Pomocníci hledají cestu po skryté mřížce (A*, `KW.navSet/navPath`).
+
 ## Textury povrchů (Vzhled)
 
 Post-apo textury v `textures/` (64×64, generuje `tools/gen_textures.py`) se skládají do jednoho atlasu 3×3 a násobí barvu materiálu.

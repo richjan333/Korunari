@@ -133,7 +133,7 @@ function route(from,to,links,walk,cache){
 
 /* ---------- hustota lesa ---------- */
 // počet stromů v okruhu 3 m pro každou buňku země; forestAt vrací 0–1 (4 a víc stromů = 1)
-const FB={x0:-58,z0:-60,w:84,h:120},FR=3,FN=4;
+const FB={x0:-100,z0:-104,w:126,h:208},FR=3,FN=4;// les: celý západ po řeku (E11)
 const FCNT=new Uint8Array(FB.w*FB.h);
 function forestTree(x,z,d){const i0=Math.floor(x-FR)-FB.x0,i1=Math.floor(x+FR)-FB.x0,j0=Math.floor(z-FR)-FB.z0,j1=Math.floor(z+FR)-FB.z0;
  for(let j=Math.max(0,j0);j<=Math.min(FB.h-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(FB.w-1,i1);i++){

@@ -12,7 +12,8 @@
 const N=96,RE=4;// velikost okna a o kolik metrů se hráč smí vzdálit od středu, než se okno posune
 const SH_DAY=.35,SH_NIGHT=.6,R_DAY=22,R_NIGHT=7,R_UP=4,FCOST=.57;// FCOST: v plném lese 22/(1+.57) ≈ 14 m
 const R_LIT=24,LIT_VIS=.2,R_UG=6,AMB_UG=.06;// pod zemí: výhled 6 m, okolní světlo skoro nic// osvětlené buňky (jas světel nad LIT_VIS) jsou vidět až do R_LIT, i v noci
-const EB={x0:-64,z0:-64,w:200,h:128};// rozsah bitmapy prozkoumání (celý svět)
+const EB={x0:-100,z0:-104,w:280,h:208};// rozsah bitmapy prozkoumání (celý svět, od E11 větší)
+const EB_OLD={x0:-64,z0:-64,w:200,h:128};// savy bez _eb mají starý rozsah
 
 /* symetrický shadowcasting (Albert Ford): mark(x,z) pro každou viditelnou buňku do hloubky R */
 function fov(ox,oz,R,blocked,mark){mark(ox,oz);
@@ -46,11 +47,15 @@ function make(KW){
  const shadeK=nn=>SH_DAY+(SH_NIGHT-SH_DAY)*Math.max(0,Math.min(1,nn));
  const exp=lv=>EXP[lv]||(EXP[lv]=new Uint8Array(EB.w*EB.h));
  const eIdx=(x,z)=>{const i=x-EB.x0,j=z-EB.z0;return i<0||j<0||i>=EB.w||j>=EB.h?-1:j*EB.w+i;};
+ L.EB=EB;L.rleEnc=rleEnc;L.expArr=lv=>exp(lv);
  L.explored=(lv,x,z)=>{const k=eIdx(Math.floor(x),Math.floor(z));return k>=0&&!!exp(lv)[k];};
  // kolem (x,z) do poloměru r vše prozkoumané (start nové hry a migrace starých savů)
  L.seed=(lv,x,z,r)=>{const e=exp(lv);for(let cz=Math.floor(z-r);cz<=z+r;cz++)for(let cx=Math.floor(x-r);cx<=x+r;cx++)if(Math.hypot(cx+.5-x,cz+.5-z)<=r){const k=eIdx(cx,cz);if(k>=0)e[k]=1;}L.dirty=true;};
- L.saveExp=()=>{const o={};for(const lv in EXP)if(EXP[lv].some(v=>v))o[lv]=rleEnc(EXP[lv]);return o;};
- L.loadExp=o=>{for(const lv in EXP)EXP[lv].fill(0);for(const lv in o||{}){try{rleDec(o[lv],exp(lv));}catch(e){}}L.dirty=true;};
+ L.saveExp=()=>{const o={_eb:[EB.x0,EB.z0,EB.w,EB.h]};for(const lv in EXP)if(EXP[lv].some(v=>v))o[lv]=rleEnc(EXP[lv]);return o;};
+ // starší save s jiným rozsahem: dekódovat do starého tvaru a přepsat buňky na nové místo
+ L.loadExp=o=>{for(const lv in EXP)EXP[lv].fill(0);o=o||{};const e0=o._eb?{x0:o._eb[0],z0:o._eb[1],w:o._eb[2],h:o._eb[3]}:EB_OLD,same=e0.x0===EB.x0&&e0.z0===EB.z0&&e0.w===EB.w&&e0.h===EB.h;
+  for(const lv in o){if(lv==='_eb')continue;try{if(same){rleDec(o[lv],exp(lv));continue;}const t=new Uint8Array(e0.w*e0.h);rleDec(o[lv],t);const e=exp(lv);
+   for(let j=0;j<e0.h;j++)for(let i=0;i<e0.w;i++)if(t[j*e0.w+i]){const k=eIdx(e0.x0+i,e0.z0+j);if(k>=0)e[k]=1;}}catch(err){}}L.dirty=true;};
 // relight(lv): světla v patře lv přepočítat (pod zemí po vykopání nebo závalu)
  L.relight=lv=>{for(const l of LIGHTS.values())if(l.lv===lv)l.cells=null;L.ldirty=true;L.dirty=true;};
  L.range=(nn,lv)=>lv<0?R_UG:R_DAY+(R_NIGHT-R_DAY)*Math.max(0,Math.min(1,nn))+(lv>0?R_UP:0);
