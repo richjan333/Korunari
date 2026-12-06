@@ -140,6 +140,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
 </div></div>
 <script src="vendor/three.min.js"></script>
 <script src="world.js"></script>
+<script src="light.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -156,7 +157,7 @@ try{R=new THREE.WebGLRenderer({canvas:cv,antialias:!PIXEL});}catch(e){$('#intro 
 R.shadowMap.enabled=true;R.shadowMap.type=PIXEL?THREE.BasicShadowMap:THREE.PCFSoftShadowMap;if(RSTYLE==='real'||RSTYLE==='clay'){R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=RSTYLE==='real'?1.05:1.0;}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8ff);
 // patra (world.js): statické objekty se v render() roztřídí do LVG[lv]; pohyblivé věci (addDyn) zůstávají přímo ve scéně
-const LVG=KW.mkLevels(THREE,scene),LVM=new Map(),OBC=THREE.Material.prototype.onBeforeCompile;let lvShow=0,VIEWLV=0;
+const LVG=KW.mkLevels(THREE,scene),LVM=new Map(),OBC=THREE.Material.prototype.onBeforeCompile;let lvShow=0,VIEWLV=0,nightK=0;
 function lvPut(o,lv){o.traverse(m=>{const t=m.material;if(!t||Array.isArray(t))return;
  if(t.onBeforeCompile===cutFn){if(lv===0||(t.defines&&t.defines.LVF!==undefined))return;const k=t.uuid+'|'+lv;let c=LVM.get(k);
   if(!c){c=t.clone();c.onBeforeCompile=cutFn;c.defines=Object.assign({},t.defines,{LVF:lv});LVM.set(k,c);}m.material=c;}
@@ -200,19 +201,23 @@ function setStyle(i){styI=(i+STY.length)%STY.length;const t=STY[styI],u=POST.uni
 const cR=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),cU=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
 
 /* ---------- výřez kolem hráče ---------- */
-const CUT={uPS:{value:new THREE.Vector2(-9999,-9999)},uPR:{value:60},uPY:{value:0},uPZ:{value:0},uLvView:{value:0},uLvFL:{value:99},uLvFade:{value:0},uLvDim:{value:.75}};
+// světelná mapa země (light.js): okno KL.N×KL.N buněk kolem hráče, uLMR = (x0, z0, 1/N)
+const LMT=new THREE.DataTexture(KL.data,KL.N,KL.N,THREE.RGBAFormat);LMT.magFilter=LMT.minFilter=THREE.LinearFilter;LMT.generateMipmaps=false;LMT.needsUpdate=true;
+const CUT={uLM:{value:LMT},uLMR:{value:new THREE.Vector4(0,0,1/KL.N,0)},uPS:{value:new THREE.Vector2(-9999,-9999)},uPR:{value:60},uPY:{value:0},uPZ:{value:0},uLvView:{value:0},uLvFL:{value:99},uLvFade:{value:0},uLvDim:{value:.75}};
 const VWP='#include <begin_vertex>\nvec4 wpc=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nwpc=instanceMatrix*wpc;\n#endif\nvWPc=(modelMatrix*wpc).xyz;';
 // patra (E1): LVF = patro objektu (define u kopií materiálů v LVG[lv≠0], jinak 0). Patro uLvFL se při lezení rozpouští
 // ditherem (uLvFade = podíl zahozených pixelů), patra pod uLvView se ztmaví na uLvDim.
 const LVSH='uniform float uLvView;\nuniform float uLvFL;\nuniform float uLvFade;\nuniform float uLvDim;\nfloat korB2(vec2 p){p=mod(floor(p),2.);return mod(p.x*2.+p.y*3.,4.);}\nfloat korBay(vec2 p){return (4.*korB2(p)+korB2(floor(p/2.)))/16.;}\n';
+// jas ze světelné mapy (bajt 128 = 1.0); BM materiály ho nemají, takže svítí do tmy samy
+const LMSH='uniform sampler2D uLM;\nuniform vec4 uLMR;\nvec3 korLM(vec3 p){return texture2D(uLM,(p.xz-uLMR.xy)*uLMR.z).rgb*1.9922;}\n';
 function cutFn(sh){Object.assign(sh.uniforms,CUT);
  sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
- sh.fragmentShader='uniform vec2 uPS;\nuniform float uPR;\nuniform float uPY;\nuniform float uPZ;\nvarying vec3 vWPc;\n#ifndef LVF\n#define LVF 0\n#endif\n'+LVSH+sh.fragmentShader.replace('void main() {','void main() {\n{float dl=length(gl_FragCoord.xy-uPS);if(dl<uPR&&vWPc.y>uPY&&gl_FragCoord.z<uPZ){if(dl<uPR*.7||mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.0)<1.0)discard;}}\nif(float(LVF)==uLvFL&&korBay(gl_FragCoord.xy)<uLvFade)discard;')
-  .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-float(LVF),0.,1.));');}
+ sh.fragmentShader='uniform vec2 uPS;\nuniform float uPR;\nuniform float uPY;\nuniform float uPZ;\nvarying vec3 vWPc;\n#ifndef LVF\n#define LVF 0\n#endif\n'+LVSH+LMSH+sh.fragmentShader.replace('void main() {','void main() {\n{float dl=length(gl_FragCoord.xy-uPS);if(dl<uPR&&vWPc.y>uPY&&gl_FragCoord.z<uPZ){if(dl<uPR*.7||mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.0)<1.0)discard;}}\nif(float(LVF)==uLvFL&&korBay(gl_FragCoord.xy)<uLvFade)discard;')
+  .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-float(LVF),0.,1.));\n#if LVF==0\ngl_FragColor.rgb*=korLM(vWPc);\n#endif');}
 // ztmavení nižších pater pro materiály bez výřezu (zem, postavy): patro podle výšky pixelu
-function dimFn(sh){sh.uniforms.uLvView=CUT.uLvView;sh.uniforms.uLvDim=CUT.uLvDim;
+function dimFn(sh){sh.uniforms.uLvView=CUT.uLvView;sh.uniforms.uLvDim=CUT.uLvDim;sh.uniforms.uLM=CUT.uLM;sh.uniforms.uLMR=CUT.uLMR;
  sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
- sh.fragmentShader='uniform float uLvView;\nuniform float uLvDim;\nvarying vec3 vWPc;\n'+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-max(0.,floor((vWPc.y+.5)/4.65)),0.,1.));');}
+ sh.fragmentShader='uniform float uLvView;\nuniform float uLvDim;\nvarying vec3 vWPc;\n'+LMSH+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat korL=max(0.,floor((vWPc.y+.5)/4.65));gl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-korL,0.,1.));if(korL<.5)gl_FragColor.rgb*=korLM(vWPc);');}
 
 /* ---------- materiály a pomocníci ---------- */
 const gm=new THREE.DataTexture(new Uint8Array([95,175,255]),3,1,THREE.LuminanceFormat);gm.minFilter=gm.magFilter=THREE.NearestFilter;gm.generateMipmaps=false;gm.needsUpdate=true;
@@ -339,6 +344,8 @@ function sprSet(i){const t=SPR[i];dm.position.set(t.x,0,t.z);dm.rotation.set(t.s
  if(t.k<1){dm.rotation.set(0,t.ry,0);dm.scale.set(t.s,t.s,t.s);dm.updateMatrix();STUMP.setMatrixAt(i,dm.matrix);}else STUMP.setMatrixAt(i,ZM);sprDirty=true;}
 for(let i=0;i<SPR.length;i++)sprSet(i);
 KW.FOREST.build(SPR);
+// skácený / dorostlý strom změní hustotu lesa a tím světelnou mapu
+const treeF=(n,d)=>{if(n.type==='tree'){KW.FOREST.tree(n.x,n.z,d);KL.dirty=true;}};
 // obří smrk je rozdělený po patrech: kmen do výšky patra 1 → LVG[0], zbytek kmene → LVG[1], koruna → LVG[2]
 function giant(x,z){const part=lv=>{const g=new THREE.Group();g.position.set(x,0,z);g.userData.lv=lv;scene.add(g);return g;},g0=part(0),g1=part(1),g2=part(2),tr=y=>1-.3*y/13;
  CY(g0,tr(DY),1.0,DY,0x6b3a24,0,DY/2,0,8);CY(g1,.7,tr(DY),13-DY,0x6b3a24,0,(13+DY)/2,0,8);
@@ -806,7 +813,7 @@ function collide(o,r,lv,en){lv=lv||0;for(const c of obs){if(c.en&&!en)continue;c
 function moveTo(o,tx,tz,s,dt,en){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d<.01)return false;const st=Math.min(d,s*dt);o.x+=dx/d*st;o.z+=dz/d*st;o.face=Math.atan2(dx,dz);collide(o,.3,0,en);return true;}
 function nearNode(o,reach){let best=null,bd=1e9;for(const n of nodes){if(!n.alive)continue;const d=Math.hypot(n.x-o.x,n.z-o.z)-n.r;if(d<reach&&d<bd){bd=d;best=n;}}return best;}
 function hitNode(n,who){n.hp--;n.shake=.3;if(who==='p'){S.items.push(n.item);fl('+1 '+NM[n.item],n.x,n.z,hex(C[n.item]));if(n.item==='log')S.st.chop++;if(n.item==='scrap')S.st.scrap++;if(n.item==='battery')S.st.bat=(S.st.bat||0)+1;if(n.item==='stone')S.st.stone=(S.st.stone||0)+1;sfx('chop');}
- if(n.hp<=0){n.alive=false;n.t=n.regrow;if(n.type==='tree'){SPR[n.ti].k=0;SPR[n.ti].sh=0;sprSet(n.ti);}else if(n.type==='scrap')n.top.scale.set(1,.35,1);else n.top.visible=false;}}
+ if(n.hp<=0){n.alive=false;n.t=n.regrow;treeF(n,-1);if(n.type==='tree'){SPR[n.ti].k=0;SPR[n.ti].sh=0;sprSet(n.ti);}else if(n.type==='scrap')n.top.scale.set(1,.35,1);else n.top.visible=false;}}
 let nightMsg=0;
 const LIM={log:15,plank:25,scrap:20,part:30,potato:20,iron:15};
 function demReset(){const d=Math.floor(S.time/DAYL);if(S.dem.d!==d)S.dem={d,log:0,plank:0,scrap:0,part:0,potato:0,iron:0};}
@@ -927,8 +934,8 @@ function applySnap(m){const ob=S.built,myIt=S.items;Object.assign(S,m.S);S.items
  else for(const id in S.built)if(!ob[id]){const p=pads.find(q=>q.id===id&&q.kind==='build');if(p&&p.build&&id!=='hire'){const g=p.build();if(g&&g.isObject3D)animBuild(g);dust(p.x,p.lv?DY:0,p.z,16);}}
  const st={};for(const [i,hp] of m.nd)st[i]=hp;
  nodes.forEach((n,i)=>{const hp=i in st?st[i]:n.max,al=hp>=0;
-  if(n.alive&&!al){n.alive=false;if(n.type==='tree'){SPR[n.ti].k=0;SPR[n.ti].sh=0;sprSet(n.ti);}else if(n.type==='scrap')n.top.scale.set(1,.35,1);else n.top.visible=false;}
-  else if(!n.alive&&al){n.alive=true;n.grow=0;if(n.type!=='tree')n.top.visible=true;}
+  if(n.alive&&!al){n.alive=false;treeF(n,-1);if(n.type==='tree'){SPR[n.ti].k=0;SPR[n.ti].sh=0;sprSet(n.ti);}else if(n.type==='scrap')n.top.scale.set(1,.35,1);else n.top.visible=false;}
+  else if(!n.alive&&al){n.alive=true;treeF(n,1);n.grow=0;if(n.type!=='tree')n.top.visible=true;}
   if(al&&hp<n.hp)n.shake=.3;n.hp=al?hp:0;});
  const seen={};for(const [id,type,x,z,f,fl1] of m.E){seen[id]=1;let e=E.find(q=>q.id===id);
   if(!e){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);addDyn(g);e={id,type,x,z,g,sc:type==='boss'?1.9:1,remote:1,dead:false,hx:x,hz:z,face:f};E.push(e);}
@@ -1008,7 +1015,7 @@ function update(dt){
  for(const nd of nodes){
   if(nd.type==='tree'){const t=SPR[nd.ti];if(nd.shake>0){nd.shake-=dt;t.sh=Math.sin(time*70)*.05;sprSet(nd.ti);}else if(t.sh){t.sh=0;sprSet(nd.ti);}}
   else{if(nd.shake>0){nd.shake-=dt;nd.top.rotation.z=Math.sin(time*70)*.07;}else if(nd.top.rotation.z)nd.top.rotation.z=0;}
-  if(!nd.alive&&!GUEST){nd.t-=dt;if(nd.t<=0&&Math.hypot(nd.x-P.x,nd.z-P.z)>2.2){nd.alive=true;nd.hp=nd.max;nd.grow=0;if(nd.type!=='tree')nd.top.visible=true;}}
+  if(!nd.alive&&!GUEST){nd.t-=dt;if(nd.t<=0&&Math.hypot(nd.x-P.x,nd.z-P.z)>2.2){nd.alive=true;treeF(nd,1);nd.hp=nd.max;nd.grow=0;if(nd.type!=='tree')nd.top.visible=true;}}
   if(nd.grow<1){nd.grow=Math.min(1,nd.grow+dt*1.5);const s=sm(0,1,nd.grow);if(nd.type==='tree'){SPR[nd.ti].k=Math.max(.01,s);sprSet(nd.ti);}else if(nd.type==='scrap')nd.top.scale.set(1,.35+.65*s,1);else nd.top.scale.setScalar(Math.max(.01,s));}}
  // nálezy
  for(const L of loots){const av=lootAvail(L);if(av!==L.av){L.av=av;L.mkr.visible=av;if(av){L.lid.position.set(0,.55,0);L.lid.rotation.z=0;}else{L.lid.position.set(.5,.35,0);L.lid.rotation.z=-1;}}if(!av)continue;L.mkr.rotation.y+=dt*2;L.mkr.position.y=1.4+Math.sin(time*3)*.15;
@@ -1072,7 +1079,7 @@ function update(dt){
   if(pt>2.4&&sleepT<=2.4)$('#sleep').classList.add('on');
   if(sleepT<1.3&&!slept){slept=true;S.time=(Math.floor(S.time/DAYL)+1)*DAYL+4;P.hp=5;S.st.slept=1;for(const e of E)if(e.type!=='dog'){e.dead=true;unadd(e.g);}save();}
   if(pt>.6&&sleepT<=.6)$('#sleep').classList.remove('on');if(sleepT<=0){pg.visible=true;P.x=-1.7;P.z=-.3;}}
- const ph=(S.time%DAYL)/DAYL,nn=sm(.6,.68,ph)*(1-sm(.95,1,ph)),du=Math.max(0,1-Math.abs(ph-.63)/.06);night=nn>.5;phase=ph;
+ const ph=(S.time%DAYL)/DAYL,nn=sm(.6,.68,ph)*(1-sm(.95,1,ph)),du=Math.max(0,1-Math.abs(ph-.63)/.06);night=nn>.5;phase=ph;nightK=nn;
  if(!prevNight&&night&&S.built.signal&&!S.st.redmoon){redNight=true;redFail=false;banner('RUDÝ MĚSÍC','Vydrž do rána');sfx('level');}
  if(prevNight&&!night){S.st.nights++;if(redNight){redNight=false;for(const e of E)if(e.type==='boss'){e.dead=true;unadd(e.g);}if(!redFail){S.st.redmoon=1;}else toast('Rudou noc jsi nevydržel. Signální oheň hoří dál, zkus to příští noc.');}else toast('Svítá. Mrtvoláci se rozpadají, dole je zase bezpečněji.');}prevNight=night;
  const dayN=Math.floor(S.time/DAYL);if(ph>.54&&ph<.6&&warnDay!==dayN){warnDay=dayN;toast('Stmívá se. Než padne tma, vylez nahoru!');}
@@ -1131,6 +1138,8 @@ function render(dt){
   for(let lv=KW.LMIN;lv<=KW.LMAX;lv++)LVG[lv].visible=(lv<=lb||(lv===lb+1&&lf>.001))&&!(lv<0&&lb>=0);
   CUT.uLvView.value=lvShow;CUT.uLvFL.value=lf>.001?lb+1:99;CUT.uLvFade.value=1-lf;VIEWLV=Math.floor(lvShow+.5);
   for(const h of HPS){const v=KW.lvOfY(h.y+.1)<=VIEWLV;h.g.visible=v;h.el.style.visibility=v?'':'hidden';}}
+ // světelná mapa: přepočet jen při posunu okna, skácení stromu nebo změně denní doby
+ if(KL.update(P.x,P.z,nightK)){LMT.needsUpdate=true;CUT.uLMR.value.set(KL.x0,KL.z0,1/KL.N,0);}
  const k=Math.min(1,dt*6);tgt.x+=(P.x-tgt.x)*k;tgt.z+=(P.z-tgt.z)*k;tgt.y+=(P.y*.8-tgt.y)*k;
  const cp=cam.position.copy(tgt).add(OFF);const a=cp.dot(cR),b=cp.dot(cU);if(PIXEL)cp.addScaledVector(cR,Math.round(a/pxW)*pxW-a).addScaledVector(cU,Math.round(b/pxW)*pxW-b);cam.updateMatrixWorld();
  sun.position.set(tgt.x+10,30,tgt.z+7);sun.target.position.set(tgt.x,0,tgt.z);
@@ -1217,7 +1226,7 @@ else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={KW,LVG,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
+window.__dbg={KW,KL,LMT,LVG,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
 }
 </script>
 <script src="net.js"></script>

@@ -22,6 +22,19 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
   ok(JSON.stringify(dn.pts) === JSON.stringify([[9, KW.DY, 9], [1, KW.DY, 3.5], [1, 0, 2.5], [1, 0, 2]]) && dn.to === 0, 'world.js: cesta po žebříku dolů');
   KW.FOREST.build([{ x: 0, z: 0 }, { x: 1, z: 0 }]);
   ok(KW.FOREST.at(0, 0) > 0 && KW.FOREST.at(30, 30) === 0, 'world.js: hustota lesa');
+  // světelná mapa (light.js)
+  const L = require('../light.js').make(KW);
+  KW.FOREST.build([{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }, { x: 0, z: -1 }]);
+  ok(L.update(0, 0, 0) && !L.update(.5, .5, 0), 'light.js: přepočet jen při změně');
+  const d = L.cell(0, 0), cl = L.cell(20, 20);
+  ok(cl === 1 && Math.abs(d - .65) < .01, 'light.js: paseka 1.0, hustý les ve dne 0.65 (' + d + ')');
+  L.update(0, 0, 1);
+  ok(Math.abs(L.cell(0, 0) - .4) < .01 && L.cell(20, 20) === 1, 'light.js: v noci les 0.4');
+  for (const [x, z] of [[0, 0], [1, 0], [0, 1], [-1, 0]]) KW.FOREST.tree(x, z, -1);
+  L.dirty = true; L.update(0, 0, 1);
+  ok(L.cell(0, 0) > .8, 'light.js: po skácení stromů je světleji (' + L.cell(0, 0) + ')');
+  L.update(30, 0, 1);
+  ok(L.x0 === 30 - L.N / 2 && L.cell(0, 0) !== null, 'light.js: okno se posune za hráčem');
   ok(KW.lvOfY(0) === 0 && KW.lvOfY(4.5) === 1 && KW.lvOfY(4.0) === 0 && KW.lvOfY(10) === 2 && KW.lvOfY(-.7) === 0 && KW.lvOfY(-4) === -1, 'world.js: patro podle výšky');
 }
 
@@ -107,6 +120,28 @@ async function player(b, name, save) {
     h.y = __dbg.KW.DY; await fr(); const up = h.g.visible; h.y = 0; await fr(); return [up, h.g.visible];
   });
   ok(hv && hv[0] === false && hv[1] === true, 'pomocník na vyšším patře je skrytý, na zemi vidět (' + JSON.stringify(hv) + ')');
+
+  // E2: světelná mapa ve hře
+  const lm = await A.pg.evaluate(async () => {
+    const { KL, KW, nodes, P } = __dbg, fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    P.x = 2; P.z = 9; await fr();
+    const clear = KL.cell(1, 9);
+    // nejhustší místo s živým stromem v okně
+    let best = null, bv = 9; for (const n of nodes) if (n.type === 'tree' && n.alive && KL.cell(n.x, n.z) !== null) { const v = KL.cell(n.x, n.z); if (v < bv) { bv = v; best = n; } }
+    return { clear, dense: bv, x: best.x, z: best.z, uv: __dbg.CUT.uLMR.value.toArray(), N: KL.N };
+  });
+  ok(lm.clear === 1 && lm.dense < .85, 'světelná mapa: u základny 1.0, v lese tmavší (' + lm.dense.toFixed(2) + ')');
+  ok(lm.uv[2] === 1 / lm.N, 'světelná mapa je v uniformu shaderu');
+  // sekání stromu hráčem zesvětlí jeho okolí
+  const chop = await A.pg.evaluate(async x => {
+    // strom, kde les ještě není nasycený (jinak skácení jednoho stromu jas nezmění)
+    const { KL, nodes, P, S } = __dbg; const n = nodes.find(q => q.type === 'tree' && q.alive && KL.cell(q.x, q.z) > .7 && KL.cell(q.x, q.z) < 1);
+    const before = KL.cell(n.x, n.z); S.items.length = 0; n.hp = 1; P.x = n.x + n.r + .5; P.z = n.z;
+    for (let i = 0; i < 80 && n.alive; i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return [n.alive, before, KL.cell(n.x, n.z)];
+  });
+  ok(!chop[0] && chop[2] > chop[1], 'po skácení stromu je místo světlejší (' + chop[1].toFixed(2) + ' → ' + chop[2].toFixed(2) + ')');
 
   // bez postavené plošiny se v patře 1 chodit nedá
   const B = await player(b, 'Bara', { v: 4, caps: 0, items: [], q: 0, built: {} });
