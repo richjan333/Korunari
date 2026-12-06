@@ -58,18 +58,23 @@ function make(KW){
  const blockedS=(x,z)=>!!(KW.flags(0,x,z)&KW.F.BLOCK_SIGHT);
 
  /* ---------- světla (E4) ---------- */
- // světlo: {x,z,lv,r,col:[r,g,b],I,fl (bliká), dyn (pohyblivé), on}. Buňky, kam dosvítí, se počítají stejným
+ // světlo: {x,z,lv,r,col:[r,g,b],I,fl (bliká), dyn (pohyblivé), on; kužel: dir = směr jako atan2(dx,dz), cone = polovina úhlu,
+ //  near = poloměr slabé záře kolem zdroje (čelovka)}. Buňky, kam dosvítí, se počítají stejným
  // shadowcastingem (BLOCK_LIGHT dělá stín) a cachují se; přepočet jen při změně buňky, max 2 za snímek.
  const LIGHTS=new Map(),LW={0:new Map(),1:new Map(),2:new Map(),'-1':new Map(),'-2':new Map()},key=(x,z)=>x*1024+z;
  L.lights=LIGHTS;
  L.setLight=(id,o)=>{let l=LIGHTS.get(id);if(!l){l={id,on:false,cells:null,cx:1e9,cz:1e9,I:0};LIGHTS.set(id,l);}
   if(!o.on){if(l.on){l.on=false;L.ldirty=true;}return;}
-  const cx=Math.floor(o.x),cz=Math.floor(o.z),I=Math.round(o.I*20)/20;
-  if(cx!==l.cx||cz!==l.cz||o.lv!==l.lv||o.r!==l.r){l.cells=null;l.cx=cx;l.cz=cz;}
+  const cx=Math.floor(o.x),cz=Math.floor(o.z),I=Math.round(o.I*20)/20,dq=o.cone?Math.round(o.dir/(Math.PI/16)):null;
+  if(cx!==l.cx||cz!==l.cz||o.lv!==l.lv||o.r!==l.r||dq!==l.dq){l.cells=null;l.cx=cx;l.cz=cz;l.dq=dq;}
   if(!l.on||I!==l.I||o.col!==l.col||!!o.fl!==!!l.fl)L.ldirty=true;
-  l.on=true;l.x=o.x;l.z=o.z;l.lv=o.lv|0;l.r=o.r;l.col=o.col;l.I=I;l.fl=!!o.fl;l.dyn=!!o.dyn;};
+  l.on=true;l.x=o.x;l.z=o.z;l.lv=o.lv|0;l.r=o.r;l.col=o.col;l.I=I;l.fl=!!o.fl;l.dyn=!!o.dyn;l.cone=o.cone||0;l.near=o.near||0;l.dir=dq===null?0:dq*Math.PI/16;};
  const lightCells=l=>{const out=[],bl=l.lv<0?(x,z)=>L.solid(l.lv,x,z):(x,z)=>!!(KW.flags(l.lv,x,z)&KW.F.BLOCK_LIGHT);
-  fov(l.cx,l.cz,Math.ceil(l.r),bl,(x,z)=>{const d=Math.hypot(x+.5-l.x,z+.5-l.z);if(d<l.r){const a=(1-d/l.r)*(1-d/l.r);out.push(x,z,a);}});return out;};
+  fov(l.cx,l.cz,Math.ceil(l.r),bl,(x,z)=>{const dx=x+.5-l.x,dz=z+.5-l.z,d=Math.hypot(dx,dz);if(d>=l.r)return;
+   if(!l.cone){const a=(1-d/l.r)*(1-d/l.r);out.push(x,z,a);return;}
+   // kužel: plně do úhlu cone, pak do +0.4 rad dohasíná; lineární pokles se vzdáleností (dosvítí dál než kruhové světlo)
+   let da=Math.abs(Math.atan2(Math.sin(Math.atan2(dx,dz)-l.dir),Math.cos(Math.atan2(dx,dz)-l.dir)));if(d<.75)da=0;
+   const k=da<=l.cone?1:Math.max(0,1-(da-l.cone)/.4),a=Math.max(k*(1-d/l.r),d<l.near?.55*(1-d/l.near):0);if(a>.01)out.push(x,z,a);});return out;};
  // součet světel v buňce (0 = tma): stálé + blikající
  L.lightAt=(x,z,lv)=>{const v=LW[lv|0]&&LW[lv|0].get(key(Math.floor(x),Math.floor(z)));return v?Math.max(v[0],v[1],v[2])+v[3]:0;};
  const relight=()=>{let n=0;

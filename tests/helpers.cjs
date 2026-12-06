@@ -91,6 +91,23 @@ const track = (p, setup, until, ms) => p.pg.evaluate(async ([setup, until, ms]) 
   await A.pg.waitForFunction(n => __dbg.S.store.length > n, d0.store, { timeout: 60000 }).catch(() => {});
   ok(await A.pg.evaluate(n => __dbg.S.store.length > n, d0.store), 'výnos z kopání skončil ve skladu');
 
+  // brambory: pomocník sklidí zahrádku a donese úrodu do truhly na zemi (sklad na zemi), bez truhly na plošinu
+  const pt = await A.pg.evaluate(async () => {
+    const d = __dbg, h = d.HPS[0], np = () => d.S.store.filter(i => i === 'potato').length;
+    d.S.built.garden = 1; d.S.garden.n = 8; d.applyOp({ op: 'piece', t: 'chest', lv: 0, cx: -5, cz: 0, r: 0 });
+    h.rt = null; h.lv = 0; h.y = 0; h.x = 1; h.z = 9; h.s = 'find'; h.job = null; h.load = []; h.c = 0; h.it = null; h.n = null; h.dg = null;
+    const p0 = np(), seen = { harvest: 0, lvMax: 0 };
+    for (let i = 0; i < 400 && np() < p0 + 4; i++) { await new Promise(r => setTimeout(r, 100)); if (h.txt === 'Sklízím brambory') seen.harvest++; seen.lvMax = Math.max(seen.lvMax, h.lv | 0); }
+    const r1 = { got: np() - p0, garden: d.S.garden.n, near: Math.hypot(h.x + 4.5, h.z - .5) < 1.6, harvest: seen.harvest, lvMax: seen.lvMax };
+    // bez truhly nese nahoru do skladu na plošině
+    const ch = d.S.pcs.find(c => c.t === 'chest' && c.lv === 0); d.applyOp({ op: 'del', i: ch.i });
+    const p1 = np(); for (let i = 0; i < 500 && np() < p1 + 4; i++) { await new Promise(r => setTimeout(r, 100)); seen.lvMax = Math.max(seen.lvMax, h.lv | 0); }
+    return Object.assign(r1, { got2: np() - p1, up: seen.lvMax, garden2: d.S.garden.n, c: h.c, it: h.it });
+  });
+  ok(pt.got === 4 && pt.garden === 4 && pt.harvest > 0 && pt.near && pt.lvMax === 0, 'pomocník sklidí 4 brambory a donese je do truhly na zemi bez lezení (' + JSON.stringify(pt) + ')');
+  ok(pt.got2 === 4 && pt.up === 1 && pt.garden2 === 0, 'bez truhly nese brambory do skladu na plošině');
+  ok(!pt.c && pt.it !== 'potato', 'po donášce pomocník nic nenese');
+
   // nouzový teleport: v noci pod zemí bez šachty (žádná cesta) → rovnou do postele
   const em = await A.pg.evaluate(async () => {
     const d = __dbg, h = d.HPS[0], sh = d.S.pcs.find(p => p.t === 'shaft');
