@@ -217,6 +217,7 @@ const cR=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),cU=new THREE
 const LMT=new THREE.DataTexture(KL.data,KL.N,KL.N,THREE.RGBAFormat);LMT.magFilter=LMT.minFilter=THREE.LinearFilter;LMT.generateMipmaps=false;LMT.needsUpdate=true;
 // světla na mřížce (E4): LT0 pro patro 0, LT1 pro plošiny v patře 1
 const mkLT=a=>{const t=new THREE.DataTexture(a,KL.N,KL.N,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;},LT0=mkLT(KL.lt0),LT1=mkLT(KL.lt1),LT2=mkLT(KL.lt2);
+const CUT_AURA=false;// výřez (průhledný kruh) kolem hráče: true = zapnout
 const CUT={uLMlv:{value:0},uLM:{value:LMT},uLT0:{value:LT0},uLT1:{value:LT1},uLT2:{value:LT2},uFlick:{value:1},uLMR:{value:new THREE.Vector4(0,0,1/KL.N,0)},uPS:{value:new THREE.Vector2(-9999,-9999)},uPR:{value:60},uPY:{value:0},uPZ:{value:0},uLvView:{value:0},uLvFL:{value:99},uLvFade:{value:0},uLvDim:{value:.75}};
 const VWP='#include <begin_vertex>\nvec4 wpc=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nwpc=instanceMatrix*wpc;\n#endif\nvWPc=(modelMatrix*wpc).xyz;';
 // patra (E1): LVF = patro objektu (define u kopií materiálů v LVG[lv≠0], jinak 0). Patro uLvFL se při lezení rozpouští
@@ -1534,7 +1535,7 @@ function render(dt){
  sun.position.set(tgt.x+10,30,tgt.z+7);sun.target.position.set(tgt.x,0,tgt.z);
  if(sprDirty){for(const im of SIM)im.instanceMatrix.needsUpdate=true;STUMP.instanceMatrix.needsUpdate=true;sprDirty=false;}
  // výřez kolem hráče
- v3.set(P.x,P.y+1,P.z).project(cam);CUT.uPS.value.set((v3.x+1)/2*bufW,(v3.y+1)/2*bufH);CUT.uPZ.value=(v3.z*.5+.5)-.9/(FAR-NEAR);CUT.uPR.value=(P.lv?7.5:2.6)/pxW;CUT.uPY.value=P.y+.45;
+ v3.set(P.x,P.y+1,P.z).project(cam);CUT.uPS.value.set((v3.x+1)/2*bufW,(v3.y+1)/2*bufH);CUT.uPZ.value=(v3.z*.5+.5)-.9/(FAR-NEAR);CUT.uPR.value=CUT_AURA?(P.lv?7.5:2.6)/pxW:0;// průhledná aura kolem hráče je zatím vypnutá (Rich: dělá nepořádek)CUT.uPY.value=P.y+.45;
  // štítky
  let np=null,nd=5.5;for(const p of pads){const ok=p.mesh.visible&&p.lv===P.lv&&!P.climb&&!P.ride&&Math.abs(P.x-p.x)+Math.abs(P.z-p.z)<14;p.el.style.display=ok?'':'none';if(!ok)continue;const d=Math.hypot(P.x-p.x,P.z-p.z);if(d<nd){nd=d;np=p;}}
  for(const p of pads){if(p.el.style.display==='none')continue;const near=p===np,t=labTxt(p)+near;if(t!==p.txt){p.txt=t;p.el.innerHTML=labTxt(p);p.el.classList.toggle('small',!near);}const s=p.rail?scr(p.rail[0],DY+1.7,p.rail[1]):scr(p.x,p.lv?DY:0,p.z+.75);p.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translateX(-50%)';}
