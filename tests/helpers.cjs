@@ -91,6 +91,21 @@ const track = (p, setup, until, ms) => p.pg.evaluate(async ([setup, until, ms]) 
   await A.pg.waitForFunction(n => __dbg.S.store.length > n, d0.store, { timeout: 60000 }).catch(() => {});
   ok(await A.pg.evaluate(n => __dbg.S.store.length > n, d0.store), 'výnos z kopání skončil ve skladu');
 
+  // skryté waypointy: přes řeku jen po mostě (navTo i hGo), bez mostu cesta není
+  const nv = await A.pg.evaluate(() => {
+    const d = __dbg, h = d.HPS[0], sim = (tx, tz) => { let maxX = -1e9, n = 0; for (let i = 0; i < 1500 && Math.hypot(h.x - tx, h.z - tz) > .5; i++, n++) { d.navTo(h, tx, tz, 3.3, 1 / 30); maxX = Math.max(maxX, h.x); } return [Math.hypot(h.x - tx, h.z - tz) < .6, n]; };
+    const keep = { job: h.job, s: h.s }; h.job = 'test'; h.s = 'x'; h.rt = null; h.lv = 0; h.y = 0;
+    d.S.built.bridge = 1; h.x = 12; h.z = 16; const a = sim(34, 16);
+    const p1 = d.KW.navPath(12, 16, 34, 16), viaBridge = p1 && p1.some(q => q[0] > 18 && q[0] < 26 && Math.abs(q[1]) < 2.5);
+    delete d.S.built.bridge; d.navSync(); const p2 = d.KW.navPath(12, 16, 34, 16);
+    d.S.built.bridge = 1; d.navSync(); h.x = 12; h.z = 16; const r = d.hGo(h, 0, 34, -14, 'test', () => { });
+    const rt = r && h.rt.steps[0].pts.length > 1; h.rt = null; delete d.S.built.bridge; d.navSync(); Object.assign(h, keep);
+    return { arrived: a[0], frames: a[1], viaBridge, noBridge: p2, routeHasWaypoints: rt };
+  });
+  ok(nv.arrived && nv.viaBridge, 'pomocník dojde přes řeku po mostě po skrytých bodech (' + JSON.stringify(nv) + ')');
+  ok(nv.noBridge === null, 'bez mostu cesta přes řeku není');
+  ok(nv.routeHasWaypoints, 'hGo na zemi plánuje cestu přes waypointy');
+
   // brambory: pomocník sklidí zahrádku a donese úrodu do truhly na zemi (sklad na zemi), bez truhly na plošinu
   const pt = await A.pg.evaluate(async () => {
     const d = __dbg, h = d.HPS[0], np = () => d.S.store.filter(i => i === 'potato').length;

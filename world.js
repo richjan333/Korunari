@@ -80,10 +80,48 @@ function gridPath(lv,sx,sz,tx,tz,walk,cache){
 // Dijkstra přes konce spojnic: spojnice {typ,a:{lv,x,z},b:{lv,x,z},pts,cost(up)}; v patře 0 se chodí rovně,
 // jinde po buňkách (gridPath). Vrací kroky [{k:'walk',lv,pts},{k:'link',l,up},…] nebo null. Ceny jsou v sekundách.
 const WSP=3.3;
+/* ---------- navigace po zemi (skryté waypointy) ----------
+   Mřížka průchodnosti 1×1 m z překážek hry (obdélníky a kruhy, nafouknuté o pad). Volná úsečka = jde se rovně,
+   jinak A* (8 směrů) a vyhlazení na pár bodů (string pulling). Pomocníci tak obejdou řeku přes most, plot přes bránu. */
+let NAV=null,NAVN=0;
+function navSet(b,rects,circles,pad){const w=Math.ceil(b.x1-b.x0),h=Math.ceil(b.z1-b.z0),g=new Uint8Array(w*h);
+ for(const r of rects){const x0=r.x0-pad,x1=r.x1+pad,z0=r.z0-pad,z1=r.z1+pad;
+  for(let j=Math.max(0,Math.floor(z0-b.z0));j<Math.min(h,Math.ceil(z1-b.z0));j++)for(let i=Math.max(0,Math.floor(x0-b.x0));i<Math.min(w,Math.ceil(x1-b.x0));i++){const cx=b.x0+i+.5,cz=b.z0+j+.5;if(cx>x0&&cx<x1&&cz>z0&&cz<z1)g[j*w+i]=1;}}
+ for(const c of circles){const R=c.r+pad;
+  for(let j=Math.max(0,Math.floor(c.z-R-b.z0));j<Math.min(h,Math.ceil(c.z+R-b.z0));j++)for(let i=Math.max(0,Math.floor(c.x-R-b.x0));i<Math.min(w,Math.ceil(c.x+R-b.x0));i++){const cx=b.x0+i+.5,cz=b.z0+j+.5;if((cx-c.x)*(cx-c.x)+(cz-c.z)*(cz-c.z)<R*R)g[j*w+i]=1;}}
+ NAV={b,g,w,h};NAVN++;}
+const navCell=(x,z)=>{if(!NAV)return 0;const i=Math.floor(x-NAV.b.x0),j=Math.floor(z-NAV.b.z0);return i<0||j<0||i>=NAV.w||j>=NAV.h?1:NAV.g[j*NAV.w+i];};
+const navBlocked=(x,z)=>!!navCell(x,z);
+// volná úsečka: vzorky po 0.3 m, nikde zablokovaná buňka ani zeď na hraně
+function navClear(x0,z0,x1,z1){const d=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(d/.3));let px=Math.floor(x0),pz=Math.floor(z0);
+ for(let k=1;k<=n;k++){const x=x0+(x1-x0)*k/n,z=z0+(z1-z0)*k/n,cx=Math.floor(x),cz=Math.floor(z);if((cx!==px||cz!==pz)){if(navCell(x,z)&&k<n)return false;if(edgeBlocked(0,px,pz,cx,cz))return false;px=cx;pz=cz;}}return true;}
+function navPath(sx,sz,tx,tz){if(!NAV||navClear(sx,sz,tx,tz))return [[tx,tz]];
+ const {b,g,w,h}=NAV,idx=(i,j)=>j*w+i,free=(i,j)=>i>=0&&j>=0&&i<w&&j<h&&!g[idx(i,j)];
+ const near=(x,z)=>{const i0=Math.floor(x-b.x0),j0=Math.floor(z-b.z0);if(free(i0,j0))return [i0,j0];for(let r=1;r<=4;r++)for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++)if(Math.max(Math.abs(di),Math.abs(dj))===r&&free(i0+di,j0+dj))return [i0+di,j0+dj];return null;};
+ const S0=near(sx,sz),T=near(tx,tz);if(!S0||!T)return null;
+ const N=w*h,G=new Float32Array(N).fill(Infinity),P=new Int32Array(N).fill(-1),C=new Uint8Array(N),H=[];// halda [f,k]
+ const push=(f,k)=>{H.push([f,k]);let i=H.length-1;while(i>0){const q=(i-1)>>1;if(H[q][0]<=H[i][0])break;[H[q],H[i]]=[H[i],H[q]];i=q;}};
+ const pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){const a=2*i+1,c=a+1;let m=i;if(a<H.length&&H[a][0]<H[m][0])m=a;if(c<H.length&&H[c][0]<H[m][0])m=c;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m;}}return t;};
+ const hh=(i,j)=>{const dx=Math.abs(i-T[0]),dz=Math.abs(j-T[1]);return Math.max(dx,dz)+.414*Math.min(dx,dz);};
+ const s=idx(S0[0],S0[1]),t=idx(T[0],T[1]);G[s]=0;push(hh(S0[0],S0[1]),s);let it=0;
+ const D=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
+ while(H.length&&it++<120000){const k=pop()[1];if(k===t)break;if(C[k])continue;C[k]=1;const i=k%w,j=(k-i)/w,ax=b.x0+i,az=b.z0+j;
+  for(const [di,dj,c] of D){const ni=i+di,nj=j+dj;if(!free(ni,nj))continue;
+   if(di&&dj&&(!free(i+di,j)||!free(i,j+dj)))continue;// diagonála nesmí řezat roh
+   if(edgeBlocked(0,ax,az,ax+di,az+dj)||(di&&dj&&(edgeBlocked(0,ax,az,ax+di,az)||edgeBlocked(0,ax,az,ax,az+dj))))continue;
+   const nk=idx(ni,nj),ng=G[k]+c;if(ng<G[nk]){G[nk]=ng;P[nk]=k;push(ng+hh(ni,nj),nk);}}}
+ if(P[t]<0&&t!==s)return null;
+ const cells=[];for(let k=t;k>=0&&k!==s;k=P[k]){const i=k%w;cells.unshift([b.x0+i+.5,b.z0+(k-i)/w+.5]);}
+ cells.push([tx,tz]);
+ // vyhlazení: z aktuálního bodu nejdál viditelný bod
+ const out=[];let cx=sx,cz=sz,a=0;while(a<cells.length){let bj=a;for(let q=cells.length-1;q>a;q--)if(navClear(cx,cz,cells[q][0],cells[q][1])){bj=q;break;}out.push(cells[bj]);cx=cells[bj][0];cz=cells[bj][1];a=bj+1;}
+ return out;}
+const navLen=(sx,sz,p)=>{let L=0,x=sx,z=sz;for(const q of p){L+=Math.hypot(q[0]-x,q[1]-z);x=q[0];z=q[1];}return L;};
+
 function route(from,to,links,walk,cache){
  const N=[{lv:from.lv,x:from.x,z:from.z},{lv:to.lv,x:to.x,z:to.z}];
  for(const l of links){N.push({lv:l.a.lv,x:l.a.x,z:l.a.z,l,up:true});N.push({lv:l.b.lv,x:l.b.x,z:l.b.z,l,up:false});}
- const leg=(u,v)=>{if(u.lv!==v.lv)return null;if(u.lv===0)return {c:Math.hypot(u.x-v.x,u.z-v.z)/WSP,pts:[[v.x,v.z]]};
+ const leg=(u,v)=>{if(u.lv!==v.lv)return null;if(u.lv===0){const k='n'+NAVN+'|'+Math.round(u.x*4)+','+Math.round(u.z*4)+'>'+Math.round(v.x*4)+','+Math.round(v.z*4);let p=cache&&cache.get(k);if(p===undefined){p=navPath(u.x,u.z,v.x,v.z);if(cache)cache.set(k,p);}return p?{c:navLen(u.x,u.z,p)/WSP,pts:p}:null;}
   const p=gridPath(u.lv,u.x,u.z,v.x,v.z,walk,cache);return p?{c:(p.length+.5)/WSP,pts:p}:null;};
  const D=N.map(()=>Infinity),prev=N.map(()=>null),done=N.map(()=>false);D[0]=0;
  for(let it=0;it<N.length;it++){let u=-1;for(let i=0;i<N.length;i++)if(!done[i]&&D[i]<Infinity&&(u<0||D[i]<D[u]))u=i;if(u<0||u===1)break;done[u]=true;
@@ -126,7 +164,7 @@ function sweep(THREE,scene,LVG,onPut){const put=(o,lv)=>{LVG[lv].add(o);o.userDa
   else put(o,lvOfObj(THREE,o));}}
 
 const KW={DY,LMIN,LMAX,F,lvY,lvOfY,GRID,flags,setFlags,setRects,rebuild,walkable,markCircle,WALLE,setWalls,edgeBlocked,
- LINKS,addLink,link,climbPath,route,gridPath,FOREST:{bounds:FB,cnt:FCNT,build:forestBuild,tree:forestTree,at:forestAt},
+ LINKS,addLink,link,climbPath,route,gridPath,navSet,navPath,navClear,navBlocked,get NAVN(){return NAVN;},FOREST:{bounds:FB,cnt:FCNT,build:forestBuild,tree:forestTree,at:forestAt},
  mkLevels,lvOfObj,sweep};
 if(typeof module!=='undefined'&&module.exports)module.exports=KW;else root.KW=KW;
 })(typeof window!=='undefined'?window:globalThis);
