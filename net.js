@@ -43,11 +43,11 @@ function setCoop(v){try{if(v)sessionStorage.setItem('kor_coop',JSON.stringify(v)
 function reload(){location.reload();}
 const R={};// id -> vzdálený hráč
 
-function avatar(p){const g=K.person2(LOOK[p.slot%MAX]);g.scale.setScalar(.95);scene.add(g);
+function avatar(p){const g=K.person2(LOOK[p.slot%MAX]);g.scale.setScalar(.95);g.userData.dyn=1;scene.add(g);
  const el=document.createElement('div');el.className='bub net';el.style.setProperty('--nc',COL[p.slot%MAX]);labels.append(el);
  const st=new THREE.Group();st.position.set(0,1.2,-.42);g.add(st);
  return {id:p.id,name:p.name,slot:p.slot,g,el,st,stSig:'',x:P.x,y:0,z:P.z,tx:null,ty:0,tz:0,f:0,m:0,w:0,say:'',sayT:0,txt:null,seen:0};}
-function drop(id){const r=R[id];if(!r)return;scene.remove(r.g);r.el.remove();delete R[id];}
+function drop(id){const r=R[id];if(!r)return;if(r.g.parent)r.g.parent.remove(r.g);r.el.remove();delete R[id];}
 function dropAll(){for(const id in R)drop(id);}
 
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
@@ -113,7 +113,7 @@ const myEl=document.createElement('div');myEl.className='bub';myEl.style.display
 
 window.KOR_TICK=dt=>{
  if(room&&ws&&ws.readyState===1){sendT-=dt;if(sendT<=0){sendT=1/SEND_HZ;const mv=Math.hypot(P.x-lastX,P.z-lastZ)>.02;lastX=P.x;lastZ=P.z;
-  send({t:'st',x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),f:+P.face.toFixed(2),lv:P.lv?1:0,c:P.climb?1:0,r:P.ride?1:0,m:mv||P.climb?1:0,w:P.work>0||P.swing>0?1:0});}
+  send({t:'st',x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),f:+P.face.toFixed(2),lv:P.lv|0,c:P.climb?1:0,r:P.ride?1:0,m:mv||P.climb?1:0,w:P.work>0||P.swing>0?1:0});}
   if(isHost()&&K.hasGuests()){snapT-=dt;if(snapT<=0){snapT=1/SNAP_HZ;send(Object.assign({t:'ev'},K.snap()));}}}
  const t=K.time;
  for(const id in R){const r=R[id],ud=r.g.userData;r.seen+=dt;if(r.tx===null){r.g.visible=false;r.el.style.display='none';continue;}

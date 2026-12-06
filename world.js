@@ -1,0 +1,93 @@
+/* Korunáři – svět po patrech (etapa E0 z NAVRH_PATRA_SVETLA_STAVENI.md, kap. 1).
+   Čistý JS bez závislostí, načítá se před herním skriptem a hra ho používá jako window.KW:
+   - GRID[lv]: řídká mřížka 1×1 m po patrech (−2 … +2), buňka = bitové příznaky F,
+   - walkable(lv,x,z): dá se tu chodit? (nahradilo pevné onDeck),
+   - LINKS: spojnice pater (žebřík, později schody, lanovka, šachta) s body pro lezení,
+   - FOREST: hustota lesa na zemi (využije světelná mapa v E2),
+   - LVG: skupiny scény po patrech, sweep() do nich roztřídí statické objekty.
+   Jde načíst i v Node (module.exports) kvůli testům. */
+(function(root){
+'use strict';
+const DY=4.65,LMIN=-2,LMAX=2;
+const F={WALK:1,BLOCK_SIGHT:2,BLOCK_LIGHT:4,SUPPORT:8,SOLID:16,PART:32};
+const lvY=lv=>lv*DY;
+// patro podle výšky: hranice je půl metru pod podlahou patra (trámy pod podlahou patří k patru)
+// (koryto potoka a jiné věci kousek pod zemí patří k zemi, podzemí začíná až 2 m pod ní)
+const lvOfY=y=>Math.max(y<-2?LMIN:0,Math.min(LMAX,Math.floor((y+.5)/DY)));
+
+/* ---------- mřížka ---------- */
+const key=(cx,cz)=>cx*1024+cz;
+const GRID={},EDGE={},RECTS={};
+for(let lv=LMIN;lv<=LMAX;lv++){GRID[lv]=new Map();EDGE[lv]=new Map();RECTS[lv]=new Map();}
+function flags(lv,x,z){const g=GRID[lv];return g?(g.get(key(Math.floor(x),Math.floor(z)))|0):0;}
+function setFlags(lv,cx,cz,f){const g=GRID[lv],k=key(cx,cz);g.set(k,(g.get(k)|0)|f);}
+// obdélník podlahy (otevřený interval, stejně jako dřívější inR): plně pokryté buňky dostanou WALK,
+// okrajové jen PART a seznam obdélníků, takže walkable() vrací přesně totéž co staré obdélníky
+function fillRect(lv,r){const g=GRID[lv],e=EDGE[lv];
+ for(let cx=Math.floor(r.x0);cx<=Math.floor(r.x1);cx++)for(let cz=Math.floor(r.z0);cz<=Math.floor(r.z1);cz++){
+  if(cx>=r.x1||r.x0>=cx+1||cz>=r.z1||r.z0>=cz+1)continue;
+  const k=key(cx,cz);
+  if(r.x0<cx&&cx+1<=r.x1&&r.z0<cz&&cz+1<=r.z1)g.set(k,(g.get(k)|0)|F.WALK|r.f);
+  else{g.set(k,(g.get(k)|0)|F.PART);let a=e.get(k);if(!a)e.set(k,a=[]);a.push(r);}}}
+// WALK a PART vznikají jen z obdélníků; ostatní příznaky (kmeny apod.) přestavba nechá být
+function rebuild(lv){const g=GRID[lv];
+ for(const [k,v] of g){const n=v&~(F.WALK|F.PART);if(n)g.set(k,n);else g.delete(k);}
+ EDGE[lv].clear();for(const rs of RECTS[lv].values())for(const r of rs)fillRect(lv,r);}
+// stavba `id` zapíše (nebo smaže) své podlahy na patře lv: rects = [[x0,x1,z0,z1,(příznaky)],…]
+function setRects(lv,id,rects){
+ if(rects&&rects.length)RECTS[lv].set(id,rects.map(r=>({x0:r[0],x1:r[1],z0:r[2],z1:r[3],f:r[4]|0})));else RECTS[lv].delete(id);
+ rebuild(lv);}
+function walkable(lv,x,z){if(lv===0)return true;const g=GRID[lv];if(!g)return false;
+ const k=key(Math.floor(x),Math.floor(z)),f=g.get(k)|0;if(f&F.WALK)return true;if(!(f&F.PART))return false;
+ for(const r of EDGE[lv].get(k))if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1)return true;return false;}
+// kruh (kmen obřího smrku) na patrech lv0…lv1: buňky, jejichž střed je uvnitř
+function markCircle(x,z,r,lv0,lv1,f){for(let lv=lv0;lv<=lv1;lv++)
+ for(let cx=Math.floor(x-r);cx<=Math.floor(x+r);cx++)for(let cz=Math.floor(z-r);cz<=Math.floor(z+r);cz++)
+  if(Math.hypot(cx+.5-x,cz+.5-z)<=r)setFlags(lv,cx,cz,f);}
+
+/* ---------- spojnice pater ---------- */
+// {id, typ, a:{lv,x,z}, b:{lv,x,z}, pts:[[x,y,z],…]} – a je dole, b nahoře, pts jsou body cesty mezi nimi
+const LINKS=[];
+function addLink(l){const i=LINKS.findIndex(q=>q.id===l.id);if(i>=0)LINKS[i]=l;else LINKS.push(l);return l;}
+const link=id=>LINKS.find(l=>l.id===id)||null;
+// cesta lezení z polohy (x,z) na začátečním konci přes body spojnice na druhý konec
+function climbPath(l,up,x,z){const s=up?l.a:l.b,e=up?l.b:l.a,mid=up?l.pts:l.pts.slice().reverse();
+ return {pts:[[x,lvY(s.lv),z]].concat(mid.map(p=>p.slice()),[[e.x,lvY(e.lv),e.z]]),from:s.lv,to:e.lv};}
+
+/* ---------- hustota lesa ---------- */
+// počet stromů v okruhu 3 m pro každou buňku země; forestAt vrací 0–1 (6 a víc stromů = 1)
+const FB={x0:-58,z0:-60,w:84,h:120},FR=3,FN=6;
+const FCNT=new Uint8Array(FB.w*FB.h);
+function forestTree(x,z,d){const i0=Math.floor(x-FR)-FB.x0,i1=Math.floor(x+FR)-FB.x0,j0=Math.floor(z-FR)-FB.z0,j1=Math.floor(z+FR)-FB.z0;
+ for(let j=Math.max(0,j0);j<=Math.min(FB.h-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(FB.w-1,i1);i++){
+  const cx=i+FB.x0+.5,cz=j+FB.z0+.5;if((cx-x)*(cx-x)+(cz-z)*(cz-z)<=FR*FR){const k=j*FB.w+i;FCNT[k]=Math.max(0,Math.min(255,FCNT[k]+d));}}}
+function forestBuild(trees){FCNT.fill(0);for(const t of trees)forestTree(t.x,t.z,1);}
+function forestAt(x,z){const i=Math.floor(x)-FB.x0,j=Math.floor(z)-FB.z0;if(i<0||j<0||i>=FB.w||j>=FB.h)return 0;return Math.min(1,FCNT[j*FB.w+i]/FN);}
+
+/* ---------- skupiny scény po patrech ---------- */
+function mkLevels(THREE,scene){const LVG={};
+ for(let lv=LMIN;lv<=LMAX;lv++){const g=new THREE.Group();g.name='LVG'+lv;g.userData.lv=lv;g.userData.lvg=1;scene.add(g);LVG[lv]=g;}
+ return LVG;}
+let BOX=null;
+function lvOfObj(THREE,o){if(o.userData.lv!=null)return o.userData.lv;
+ BOX=BOX||new THREE.Box3();o.updateMatrixWorld(true);BOX.setFromObject(o);
+ return lvOfY(BOX.isEmpty()?o.getWorldPosition(new THREE.Vector3()).y:(BOX.min.y+BOX.max.y)/2);}
+const isId=o=>o.position.lengthSq()===0&&o.rotation.x===0&&o.rotation.y===0&&o.rotation.z===0&&o.scale.x===1&&o.scale.y===1&&o.scale.z===1;
+// Roztřídí přímé potomky scény do LVG[lv]. Přeskočí světla, skupiny pater a pohyblivé věci
+// (userData.dyn: postavy, nepřátelé, částice). Skupina v počátku s dílky na různých patrech
+// (plošina se žebříkem, chatrč…) se rozdělí po dílcích. onPut(obj,lv) dostane každý zařazený objekt.
+function sweep(THREE,scene,LVG,onPut){const put=(o,lv)=>{LVG[lv].add(o);o.userData.lv=lv;if(onPut)onPut(o,lv);};
+ for(const o of scene.children.slice()){
+  if(o.userData.lvg||o.userData.dyn||o.isLight||o.isCamera)continue;
+  if(!(o.isMesh||o.isGroup||o.isLine||o.isPoints||o.isSprite))continue;
+  if(o.userData.lv==null&&o.isGroup&&o.children.length>1&&isId(o)){
+   const lvs=o.children.map(c=>lvOfObj(THREE,c));
+   if(lvs.every(v=>v===lvs[0])){put(o,lvs[0]);continue;}
+   o.children.slice().forEach((c,i)=>put(c,lvs[i]));put(o,0);}
+  else put(o,lvOfObj(THREE,o));}}
+
+const KW={DY,LMIN,LMAX,F,lvY,lvOfY,GRID,flags,setFlags,setRects,rebuild,walkable,markCircle,
+ LINKS,addLink,link,climbPath,FOREST:{bounds:FB,cnt:FCNT,build:forestBuild,tree:forestTree,at:forestAt},
+ mkLevels,lvOfObj,sweep};
+if(typeof module!=='undefined'&&module.exports)module.exports=KW;else root.KW=KW;
+})(typeof window!=='undefined'?window:globalThis);

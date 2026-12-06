@@ -1,0 +1,108 @@
+// Test patra (etapy E0/E1): mřížka pater, walkable() místo onDeck, skupiny LVG, žebřík jako spojnice.
+// Spuštění: python3 server.py 18099 & ; node tests/world.cjs [url]
+const PW = process.env.PW || '/home/deck/.npm/_npx/45df0b9154053328/node_modules/playwright-core';
+const CHROME = process.env.CHROME || process.env.HOME + '/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome';
+const { chromium } = require(PW);
+const URL = process.argv[2] || 'http://127.0.0.1:18099/';
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
+
+// --- čistý world.js v Node ---
+{
+  const KW = require('../world.js');
+  KW.setRects(1, 't', [[-1.5, 2.25, 0, 1]]);
+  ok(KW.walkable(1, 0, .5) && KW.walkable(1, -1.4, .5) && KW.walkable(1, 2.2, .99), 'world.js: uvnitř obdélníku se dá chodit');
+  ok(!KW.walkable(1, -1.5, .5) && !KW.walkable(1, 2.25, .5) && !KW.walkable(1, 0, 0) && !KW.walkable(1, 0, 1), 'world.js: okraj je otevřený interval');
+  ok(KW.walkable(0, 99, 99) && !KW.walkable(2, 0, .5), 'world.js: zem chodná všude, patro 2 prázdné');
+  KW.setRects(1, 't', null);
+  ok(!KW.walkable(1, 0, .5), 'world.js: smazání podlahy');
+  KW.addLink({ id: 'l', a: { lv: 0, x: 1, z: 2 }, b: { lv: 1, x: 3, z: 4 }, pts: [[1, 0, 2.5], [1, KW.DY, 3.5]] });
+  const up = KW.climbPath(KW.link('l'), true, 0, 0), dn = KW.climbPath(KW.link('l'), false, 9, 9);
+  ok(JSON.stringify(up.pts) === JSON.stringify([[0, 0, 0], [1, 0, 2.5], [1, KW.DY, 3.5], [3, KW.DY, 4]]) && up.to === 1, 'world.js: cesta po žebříku nahoru');
+  ok(JSON.stringify(dn.pts) === JSON.stringify([[9, KW.DY, 9], [1, KW.DY, 3.5], [1, 0, 2.5], [1, 0, 2]]) && dn.to === 0, 'world.js: cesta po žebříku dolů');
+  KW.FOREST.build([{ x: 0, z: 0 }, { x: 1, z: 0 }]);
+  ok(KW.FOREST.at(0, 0) > 0 && KW.FOREST.at(30, 30) === 0, 'world.js: hustota lesa');
+  ok(KW.lvOfY(0) === 0 && KW.lvOfY(4.5) === 1 && KW.lvOfY(4.0) === 0 && KW.lvOfY(10) === 2 && KW.lvOfY(-.7) === 0 && KW.lvOfY(-4) === -1, 'world.js: patro podle výšky');
+}
+
+async function player(b, name, save) {
+  const ctx = await b.newContext({ viewport: { width: 800, height: 600 } });
+  await ctx.addInitScript(([name, save]) => {
+    if (sessionStorage.getItem('t_init')) return;
+    sessionStorage.setItem('t_init', '1');
+    const id = 'p' + name;
+    localStorage.setItem('kor_profiles', JSON.stringify([{ id, name }]));
+    localStorage.setItem('kor_' + id + '_1', JSON.stringify(save));
+    localStorage.setItem('kor_active', 'kor_' + id + '_1');
+  }, [name, save]);
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => { console.log('[' + name + '] pageerror', e.message); fails++; });
+  return { ctx, pg, name };
+}
+
+(async () => {
+  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const built = { fire: 1, plat: 1, exW: 1, exN: 1, walk: 1, hut: 1, lift: 1, mill: 1, kuse: 1 };
+  const A = await player(b, 'Adam', { v: 4, caps: 0, items: [], q: 20, built, px: 0, pz: 1.6, lv: 1 });
+  await A.pg.goto(URL);
+  await A.pg.click('#bPlay');
+  await A.pg.waitForTimeout(800);
+
+  // walkable(1,…) musí vracet přesně totéž co staré onDeck
+  const r = await A.pg.evaluate(() => {
+    const S = __dbg.S, KW = __dbg.KW;
+    const inR = (x, z, a, b) => x > a[0] && x < a[1] && z > b[0] && z < b[1];
+    const onDeck = (x, z) => (S.built.plat && Math.abs(x) < 4.3 && Math.abs(z) < 4.3) || (S.built.exW && (inR(x, z, [-7.3, -4.1], [-.72, .72]) || inR(x, z, [-12, -7.2], [-2.4, 2.4]))) || (S.built.exN && (inR(x, z, [-.72, .72], [-7.3, -4.1]) || inR(x, z, [-2.4, 2.4], [-12, -7.2]))) || (S.built.walk && ((x > 4.1 && x < 8.8 && Math.abs(z) < .72) || (x > 8.6 && x < 15.35 && Math.abs(z) < 3.35)));
+    let n = 0, bad = [], yes = 0;
+    const xs = [], zs = [];
+    for (let x = -14; x <= 17; x += .05) xs.push(+x.toFixed(2));
+    for (let z = -14; z <= 6; z += .05) zs.push(+z.toFixed(2));
+    for (const v of [-12, -7.3, -7.2, -4.3, -4.1, -2.4, -.72, .72, 2.4, 4.1, 4.3, 8.6, 8.8, 15.35, -3.35, 3.35]) { xs.push(v); zs.push(v); }
+    for (const x of xs) for (const z of zs) { n++; const o = !!onDeck(x, z), w = KW.walkable(1, x, z); if (o) yes++; if (o !== w && bad.length < 5) bad.push([x, z, o, w]); }
+    return { n, bad, yes };
+  });
+  ok(r.bad.length === 0 && r.yes > 1000, 'walkable(1,…) = staré onDeck v ' + r.n + ' bodech (' + r.yes + ' chodných)' + (r.bad.length ? ' ' + JSON.stringify(r.bad) : ''));
+
+  // skupiny pater
+  const lv = await A.pg.evaluate(() => {
+    const { LVG, KW } = __dbg, scene = LVG[0].parent;
+    const stray = scene.children.filter(o => !o.userData.lvg && !o.userData.dyn && !o.isLight && (o.isMesh || o.isGroup)).length;
+    const n = {}; for (const k in LVG) n[k] = LVG[k].children.length;
+    // podlaha plošiny (deska 9×0.3×9 ve výšce 4.5) je v patře 1
+    const floor = LVG[1].children.some(o => o.isMesh && o.geometry.parameters && o.geometry.parameters.width === 9 && o.geometry.parameters.depth === 9);
+    return { stray, n, floor, trunks: LVG[0].children.length > 50 && LVG[2].children.length >= 16 };
+  });
+  ok(lv.stray === 0, 've scéně nezůstaly neroztříděné statické objekty (' + lv.stray + ')');
+  ok(lv.floor, 'podlaha plošiny je ve skupině patra 1');
+  ok(lv.n[2] >= 16 && lv.n[1] >= 16, 'koruny obřích smrků v patře 2, kmeny i v patře 1 (' + JSON.stringify(lv.n) + ')');
+
+  // žebřík jako spojnice: dolů a zase nahoru
+  await A.pg.evaluate(() => { const P = __dbg.P; P.x = 0; P.z = 3.4; });
+  await A.pg.waitForFunction(() => __dbg.P.lv === 0 && !__dbg.P.climb, null, { timeout: 8000 }).catch(() => {});
+  ok(await A.pg.evaluate(() => __dbg.P.lv === 0 && Math.abs(__dbg.P.z - 7.1) < .01 && __dbg.P.y === 0), 'slezl po žebříku dolů na (0, 7.1)');
+  await A.pg.evaluate(() => { const P = __dbg.P; P.x = 3; P.z = 9; P.lock = false; });
+  await A.pg.waitForTimeout(400);
+  await A.pg.evaluate(() => { const P = __dbg.P; P.x = 0; P.z = 7.1; });
+  await A.pg.waitForFunction(() => __dbg.P.lv === 1 && !__dbg.P.climb, null, { timeout: 8000 }).catch(() => {});
+  ok(await A.pg.evaluate(() => __dbg.P.lv === 1 && Math.abs(__dbg.P.z - 3.4) < .01 && __dbg.P.y === __dbg.KW.DY), 'vylezl po žebříku nahoru na (0, 3.4)');
+
+  // bez postavené plošiny se v patře 1 chodit nedá
+  const B = await player(b, 'Bara', { v: 4, caps: 0, items: [], q: 0, built: {} });
+  await B.pg.goto(URL);
+  ok(await B.pg.evaluate(() => !__dbg.KW.walkable(1, 0, 0) && !__dbg.KW.walkable(1, 12, 0)), 'bez staveb je patro 1 prázdné');
+
+  // host ve světě zakladatele: buildAll ze snímku zapíše podlahy do mřížky
+  await A.pg.click('#bNet');
+  await A.pg.click('text=Založit místnost');
+  await A.pg.waitForSelector('#netCode');
+  const code = (await A.pg.textContent('#netCode')).trim();
+  await A.pg.click('#netBox >> text=Zavřít');
+  await B.pg.goto(URL + '?room=' + code);
+  await B.pg.click('text=Připojit');
+  await B.pg.waitForFunction(() => window.__dbg && __dbg.GUEST && __dbg.S.built.walk, null, { timeout: 15000 }).catch(() => {});
+  ok(await B.pg.evaluate(() => __dbg.GUEST && __dbg.KW.walkable(1, 0, 0) && __dbg.KW.walkable(1, 12, 0) && __dbg.KW.walkable(1, -9.6, 0) && !__dbg.KW.walkable(1, 0, 6)), 'host: podlahy zakladatele jsou v mřížce');
+
+  await b.close();
+  console.log(fails ? fails + ' chyb' : 'vše prošlo');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

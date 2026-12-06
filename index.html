@@ -139,6 +139,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
   <div class="row"><button class="btn alt" id="dNo">Nechat</button><button class="btn" id="dYes">Smazat</button></div>
 </div></div>
 <script src="vendor/three.min.js"></script>
+<script src="world.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -154,6 +155,8 @@ let R;
 try{R=new THREE.WebGLRenderer({canvas:cv,antialias:!PIXEL});}catch(e){$('#intro .box').innerHTML='<h1>Bez WebGL</h1><p>Tenhle prohlížeč neumí WebGL, hra nepoběží.</p>';throw e;}
 R.shadowMap.enabled=true;R.shadowMap.type=PIXEL?THREE.BasicShadowMap:THREE.PCFSoftShadowMap;if(RSTYLE==='real'||RSTYLE==='clay'){R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=RSTYLE==='real'?1.05:1.0;}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8ff);
+// patra (world.js): statické objekty se v render() roztřídí do LVG[lv]; pohyblivé věci (addDyn) zůstávají přímo ve scéně
+const LVG=KW.mkLevels(THREE,scene),addDyn=o=>{o.userData.dyn=1;scene.add(o);return o;},unadd=o=>{if(o&&o.parent)o.parent.remove(o);};
 const NEAR=.1,FAR=200;
 const cam=new THREE.OrthographicCamera(-10,10,10,-10,NEAR,FAR);
 const OFF=new THREE.Vector3(22,26,22);
@@ -254,9 +257,9 @@ let ACTIVE=LS.get('kor_active');let ACT_INFO=null;
 let S=S0();
 if(ACTIVE){if(!GUEST)try{const j=migrate(JSON.parse(LS.get(ACTIVE)));if(j){S=Object.assign(S0(),j);S.st=Object.assign(S0().st,j.st);S.dem=Object.assign(S0().dem,j.dem||{});}}catch(e){}
  const m=ACTIVE.match(/^kor_(.+)_(\d|t)$/);if(m){const pr=getProfiles().find(p=>p.id===m[1]);ACT_INFO={pid:m[1],name:pr?pr.name:'?',slot:m[2]};}}
-const P={x:S.px,z:S.pz,lv:S.lv||0,y:S.lv?DY:0,kx:0,kz:0,work:0,atk:0,face:0,swing:0,full:0,hp:5,regen:0,climb:null,lock:false,hurt:0};
+const P={x:S.px,z:S.pz,lv:S.lv||0,y:KW.lvY(S.lv||0),kx:0,kz:0,work:0,atk:0,face:0,swing:0,full:0,hp:5,regen:0,climb:null,lock:false,hurt:0};
 let resetting=false;
-function save(){if(resetting||!ACTIVE||GUEST||CUR)return;for(const id in G)(S.coop||(S.coop={}))[G[id].name]=G[id].items.slice();S.px=P.x;S.pz=P.z;S.lv=P.climb?(P.climb.up?1:0):P.lv;LS.set(ACTIVE,JSON.stringify(S));}
+function save(){if(resetting||!ACTIVE||GUEST||CUR)return;for(const id in G)(S.coop||(S.coop={}))[G[id].name]=G[id].items.slice();S.px=P.x;S.pz=P.z;S.lv=P.climb?P.climb.to:P.lv;LS.set(ACTIVE,JSON.stringify(S));}
 const capN=()=>8+(S.built.bag1?6:0)+(S.built.bag2?6:0);
 const spd=()=>S.built.boots?6.6:5;
 const cnt=t=>S.items.filter(i=>i===t).length;
@@ -321,10 +324,13 @@ function sprSet(i){const t=SPR[i];dm.position.set(t.x,0,t.z);dm.rotation.set(t.s
  for(const im of SIM)im.setMatrixAt(i,t.k<=0?ZM:dm.matrix);
  if(t.k<1){dm.rotation.set(0,t.ry,0);dm.scale.set(t.s,t.s,t.s);dm.updateMatrix();STUMP.setMatrixAt(i,dm.matrix);}else STUMP.setMatrixAt(i,ZM);sprDirty=true;}
 for(let i=0;i<SPR.length;i++)sprSet(i);
-function giant(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);CY(g,.7,1.0,13,0x6b3a24,0,6.5,0,8);
- for(const [r,h,y] of [[2.5,2.4,8.5],[2.2,2.3,10],[1.8,2.1,11.4],[1.3,1.8,12.7],[.7,1.4,13.9]])at(g,mk(new THREE.ConeGeometry(r,h,9),pick(DK)),0,y,0);
- for(let i=0;i<4;i++){const b=B3(g,1.6,.12,.12,0x5a3020,Math.cos(i*1.6)*.9,2+i*.7,Math.sin(i*1.6)*.9);b.rotation.y=-i*1.6;b.rotation.z=.3;}
- obs.push({x,z,r:.85,lv:'b'});}
+KW.FOREST.build(SPR);
+// obří smrk je rozdělený po patrech: kmen do výšky patra 1 → LVG[0], zbytek kmene → LVG[1], koruna → LVG[2]
+function giant(x,z){const part=lv=>{const g=new THREE.Group();g.position.set(x,0,z);g.userData.lv=lv;scene.add(g);return g;},g0=part(0),g1=part(1),g2=part(2),tr=y=>1-.3*y/13;
+ CY(g0,tr(DY),1.0,DY,0x6b3a24,0,DY/2,0,8);CY(g1,.7,tr(DY),13-DY,0x6b3a24,0,(13+DY)/2,0,8);
+ for(const [r,h,y] of [[2.5,2.4,8.5],[2.2,2.3,10],[1.8,2.1,11.4],[1.3,1.8,12.7],[.7,1.4,13.9]])at(g2,mk(new THREE.ConeGeometry(r,h,9),pick(DK)),0,y,0);
+ for(let i=0;i<4;i++){const b=B3(g0,1.6,.12,.12,0x5a3020,Math.cos(i*1.6)*.9,2+i*.7,Math.sin(i*1.6)*.9);b.rotation.y=-i*1.6;b.rotation.z=.3;}
+ obs.push({x,z,r:.85,lv:'b'});KW.markCircle(x,z,.85,0,2,KW.F.BLOCK_SIGHT|KW.F.BLOCK_LIGHT);KW.markCircle(x,z,.85,1,2,KW.F.SUPPORT);}
 for(const [x,z] of [[-3.8,-3.8],[3.8,-3.8],[-3.8,3.8],[3.8,3.8],[9.4,-2.9],[9.4,2.9],[14.6,-2.9],[14.6,2.9],[-7.3,-2.4],[-7.3,2.4],[-12,-2.4],[-12,2.4],[-2.4,-7.3],[2.4,-7.3],[-2.4,-12],[2.4,-12]])giant(x,z);
 function deadTree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);CY(g,.14,.24,2.6,0x7a6a6a,0,1.3,0,6);const b=B3(g,.1,.9,.1,0x7a6a6a,.3,2,0);b.rotation.z=-.8;const b2=B3(g,.1,.7,.1,0x7a6a6a,-.25,1.6,0);b2.rotation.z=.9;obs.push({x,z,r:.25});}
 for(let i=0;i<46;i++){const x=rr(24,80),z=(rnd()<.5?-1:1)*rr(14,44);if(Math.abs(z-31)<3)continue;deadTree(x,z);}
@@ -360,7 +366,7 @@ function person2(o){CHAR=true;const g=new THREE.Group(),sk=o.skin,pa=o.pants||dk
  g.userData={legL,legR,arm:arm(.38),armL:arm(-.38),head:hd};CHAR=false;return g;}
 const HATS=['cap','beanie','helmet','bandana','none'];
 function person(body,accent,head,hat,gog){const h=Math.abs((body*7+hat*3)%997)%HATS.length;return person2({body,accent,skin:head,hair:dk(hat,.9),hat:HATS[h],hatC:hat,acc:gog===false?[]:(h%2?['scarf']:['goggles']),accC:accent,gloves:h===2?0x5a3a22:null,beard:h===3});}
-const pg=person2({body:0x2f6fe0,accent:0xffd23a,pants:0x2a3a7a,skin:0xffc69a,hair:0x3a2418,vest:0x9a5a32,boots:0x4a2a1a,gloves:0x5a3a22,acc:['goggles','scarf'],accC:0xff3d5a});scene.add(pg);
+const pg=person2({body:0x2f6fe0,accent:0xffd23a,pants:0x2a3a7a,skin:0xffc69a,hair:0x3a2418,vest:0x9a5a32,boots:0x4a2a1a,gloves:0x5a3a22,acc:['goggles','scarf'],accC:0xff3d5a});addDyn(pg);
 CHAR=true;B3(pg,.52,.56,.24,0x8a6a3a,0,.85,-.33);B3(pg,.18,.22,.1,0x6a4a2a,-.2,.75,-.47,false);B3(pg,.18,.22,.1,0x6a4a2a,.2,.75,-.47,false);CY(pg,.06,.06,.6,0x9aa0aa,.28,1.05,-.34,6,false);B3(pg.userData.arm,.07,.07,.62,0x6b4a2b,0,-.42,.26);B3(pg.userData.arm,.06,.3,.22,0xd0d6e0,0,-.42,.56);CHAR=false;
 const stack=new THREE.Group();stack.position.set(0,1.2,-.42);pg.add(stack);
 let stackSig='';
@@ -536,7 +542,7 @@ function bSklad(){const g=new THREE.Group();g.position.set(-3.95,DY,2.35);scene.
  obs.push({x:-3.95,z:2.35,r:.55,lv:1});SKLAD=[];const cols=[0x6b8a3a,0xd2662a,0x9a6a3a,0x3a8ad0];for(let i=0;i<12;i++){const sh=Math.floor(i/4),k=i%4;const m=mk(bx(.3,.28,.26),cols[(i*7)%4],false);m.position.set(-3.95+(k%2?.18:-.18),DY+.62+sh*.6,2.35+(k<2?-.3:.3));m.visible=false;scene.add(m);SKLAD.push(m);}
  if(LIFT)LIFT.pile.forEach(m=>m.visible=false);return g;}
 function rail(g,x0,z0,x1,z1){const dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz);const m=B3(g,L,.1,.1,0xb57a40,(x0+x1)/2,DY+.85,(z0+z1)/2);m.rotation.y=-Math.atan2(dz,dx);const n=Math.max(1,Math.round(L/1.5));for(let k=0;k<=n;k++)B3(g,.13,.9,.13,0x8a5a32,x0+dx*k/n,DY+.45,z0+dz*k/n);}
-function bPlat(){const g=new THREE.Group();scene.add(g);
+function bPlat(){deckOn('plat');const g=new THREE.Group();scene.add(g);
  B3(g,9,.3,9,0xc8874a,0,4.5,0);for(let i=-4;i<=4;i++)B3(g,9,.02,.07,0x9a5a2a,0,4.66,i,false);
  B3(g,9,.35,.35,0x6b4224,0,4.2,3.6);B3(g,9,.35,.35,0x6b4224,0,4.2,-3.6);
  rail(g,-4.45,-4.45,-.85,-4.45);rail(g,.85,-4.45,4.45,-4.45);rail(g,-4.45,-4.45,-4.45,-.85);rail(g,-4.45,.85,-4.45,4.45);rail(g,4.45,-4.45,4.45,-.85);rail(g,4.45,.85,4.45,4.45);rail(g,-4.45,4.45,-.7,4.45);rail(g,.7,4.45,4.45,4.45);
@@ -562,7 +568,7 @@ function bMill(){const g=new THREE.Group();g.position.set(2.4,DY,-2.7);scene.add
  const saw=CY(g,.5,.5,.06,0xdfe6ee,.3,.95,0,16);saw.rotation.x=Math.PI/2;sign(g,'PILA','#ff5a3a','#fff3c0',1.1,.3,0,1.7,.86);
  obs.push({x:2.4,z:-2.7,r:1.15,lv:1});
  MILL={saw,lp:pile(-.9,DY,2.0,C.log,new THREE.CylinderGeometry(.13,.13,.9,7),true),pp:pile(4.0,DY,2.6,C.plank,bx(.3,.12,.9))};return g;}
-function bWalk(){const g=new THREE.Group();scene.add(g);
+function bWalk(){deckOn('walk');const g=new THREE.Group();scene.add(g);
  B3(g,4.4,.18,1.5,0xb57a40,6.55,4.55,0);for(let i=0;i<7;i++)B3(g,.08,.02,1.5,0x8a5a32,4.6+i*.65,4.65,0,false);
  rail(g,4.45,-.8,8.65,-.8);rail(g,4.45,.8,8.65,.8);
  B3(g,7,.3,7,0xc8874a,12,4.5,0);for(let i=-3;i<=3;i++)B3(g,7,.02,.07,0x9a5a2a,12,4.66,i,false);
@@ -584,7 +590,7 @@ function bSolar(){if(SOLAR||!S.built.hut)return;const g=new THREE.Group();g.posi
  const p=B3(g,2.2,.08,1.4,0x2a55ff,0,.3,0);p.rotation.x=-.45;for(let i=-1;i<=1;i++){const l=B3(g,.03,.09,1.42,0x9ab8ff,i*.55,.31,0,false);l.rotation.x=-.45;}
  B3(g,.1,.4,.1,0x555566,-.9,.1,.4);B3(g,.1,.4,.1,0x555566,.9,.1,.4);SOLAR=g;return g;}
 const TERR={exW:{cx:-9.6,cz:0,beds:[['bedW1',-8.5,-1.3],['bedW2',-10.7,-1.3]]},exN:{cx:0,cz:-9.6,beds:[['bedN1',-1.3,-8.5],['bedN2',-1.3,-10.7]]}};
-function bTerrace(id){const T=TERR[id],W=id==='exW',g=new THREE.Group();scene.add(g);const cx=T.cx,cz=T.cz;
+function bTerrace(id){deckOn(id);const T=TERR[id],W=id==='exW',g=new THREE.Group();scene.add(g);const cx=T.cx,cz=T.cz;
  B3(g,5.2,.3,5.2,0xc8874a,cx,4.5,cz);for(let i=-2;i<=2;i++)B3(g,W?5.2:.07,.02,W?.07:5.2,0x9a5a2a,cx+(W?0:i),4.66,cz+(W?i:0),false);
  const TR=W?[[-7.3,-2.4],[-7.3,2.4],[-12,-2.4],[-12,2.4]]:[[-2.4,-7.3],[2.4,-7.3],[-2.4,-12],[2.4,-12]];
  for(const d of [-2.4,2.4])B3(g,W?5.6:.35,.35,W?.35:5.6,0x6b4224,cx+(W?0:d),4.2,cz+(W?d:0));
@@ -600,8 +606,11 @@ function bBed(id,x,z,i){const g=new THREE.Group();g.position.set(x,DY,z);scene.a
  for(const dx of [-.55,.55])B3(g,.08,1.6,.08,0x6b4224,dx,.8,-.9);const tp=B3(g,1.3,.06,1.4,BEDC[(i+1)%4],0,1.55,-.35);tp.rotation.x=.35;return g;}
 function bBridge(){const g=new THREE.Group();g.position.set(21.9,0,0);scene.add(g);B3(g,3.8,.25,3,0xb57a40,0,.05,0);for(let i=-1;i<=1;i++)B3(g,3.8,.02,.06,0x8a5a32,0,.19,i*.9,false);
  for(const z of [-1.45,1.45]){B3(g,3.8,.1,.1,0x8a5a32,0,.85,z);for(const x of [-1.8,0,1.8])B3(g,.14,.9,.14,0x6b4224,x,.45,z);}}
-const inR=(x,z,a,b)=>x>a[0]&&x<a[1]&&z>b[0]&&z<b[1];
-const onDeck=(x,z)=>(S.built.plat&&Math.abs(x)<4.3&&Math.abs(z)<4.3)||(S.built.exW&&(inR(x,z,[-7.3,-4.1],[-.72,.72])||inR(x,z,[-12,-7.2],[-2.4,2.4])))||(S.built.exN&&(inR(x,z,[-.72,.72],[-7.3,-4.1])||inR(x,z,[-2.4,2.4],[-12,-7.2])))||(S.built.walk&&((x>4.1&&x<8.8&&Math.abs(z)<.72)||(x>8.6&&x<15.35&&Math.abs(z)<3.35)));
+// podlahy příběhových staveb v patře 1 (dřív natvrdo onDeck); stavba je po postavení zapíše do mřížky GRID[1]
+const DECK={plat:[[-4.3,4.3,-4.3,4.3]],exW:[[-7.3,-4.1,-.72,.72],[-12,-7.2,-2.4,2.4]],exN:[[-.72,.72,-7.3,-4.1],[-2.4,2.4,-12,-7.2]],walk:[[4.1,8.8,-.72,.72],[8.6,15.35,-3.35,3.35]]};
+const deckOn=id=>KW.setRects(1,id,DECK[id]);
+// žebřík pod plošinou jako spojnice pater
+KW.addLink({id:'ladder',typ:'ladder',a:{lv:0,x:0,z:7.1},b:{lv:1,x:0,z:3.4},pts:[[0,0,6.6],[0,DY,4.3]]});
 
 /* ---------- čtverce ---------- */
 const PC={hire:'#ff3d8b',build:'#ffd23a',sell:'#5dff8a',in:'#ff8a2a',out:'#46c8ff',climb:'#e9dcff',sleep:'#ff6fd0'},TEX={};
@@ -658,8 +667,8 @@ pad({id:'rideB',x:100,z:28.4,kind:'climb',name:'Drezínou domů',ride:-1,show:()
 const DLV=[['dlv1',114,13.2,'Kolonii: brambory',{potato:10}],['dlv2',116.3,13.2,'Kolonii: železo',{iron:6}],['dlv3',118.6,13.2,'Kolonii: prkna',{plank:15}]];for(const [id,x,z,n,c] of DLV)BLD(id,x,z,0,n,c,()=>QA('dlv'),null);
 BLD('signal',12,2.6,1,'Signální oheň',{stone:10,iron:4,log:10},()=>QA('signal')&&!!S.built.walk,bSignal);
 pad({id:'sleep',x:-1.7,z:-.5,lv:1,kind:'sleep',name:'Spát v chatrči',show:()=>!!S.built.hut});
-pad({id:'climbUp',x:0,z:7.1,kind:'climb',up:1,name:'Nahoru',show:()=>!!S.built.plat});
-pad({id:'climbDown',x:0,z:3.4,lv:1,kind:'climb',up:0,name:'Dolů',show:()=>!!S.built.plat});
+pad({id:'climbUp',x:0,z:7.1,kind:'climb',up:1,link:'ladder',name:'Nahoru',show:()=>!!S.built.plat});
+pad({id:'climbDown',x:0,z:3.4,lv:1,kind:'climb',up:0,link:'ladder',name:'Dolů',show:()=>!!S.built.plat});
 pad({id:'liftIn',x:-2.3,z:7.1,kind:'in',name:'Kladka nahoru',m:'lift',show:()=>!!S.built.lift});
 pad({id:'liftOut',x:-2,z:3.75,lv:1,rail:[-2,4.47,Math.PI],kind:'out',name:'Koš kladky',m:'store',show:()=>!!S.built.lift});
 pad({id:'millIn',x:.6,z:1.4,lv:1,kind:'in',name:'Pila ← klády',m:'mill',acc:'log',show:()=>!!S.built.mill});
@@ -789,8 +798,8 @@ const LIM={log:15,plank:25,scrap:20,part:30,potato:20,iron:15};
 function demReset(){const d=Math.floor(S.time/DAYL);if(S.dem.d!==d)S.dem={d,log:0,plank:0,scrap:0,part:0,potato:0,iron:0};}
 const BA=[],DUST=[],FLY=[],CAPG=new THREE.CylinderGeometry(.16,.16,.06,8);
 function animBuild(g){const ms=g.children.filter(o=>o.isMesh),n=ms.length;ms.forEach((m,i)=>{BA.push({m,ty:m.position.y,sc:m.scale.clone(),d:i*Math.min(.06,1.1/Math.max(1,n)),t:0});m.visible=false;});}
-function dust(x,y,z,n){for(let i=0;i<n;i++){const m=new THREE.Mesh(bx(.18,.18,.18),M0(pick([0xd9c9a8,0xb8a888,0xffe9b0])));m.position.set(x+rr(-.9,.9),y+.2,z+rr(-.9,.9));scene.add(m);DUST.push({m,vx:rr(-2,2),vy:rr(2,4.5),vz:rr(-2,2),t:0});}}
-function fly(type,a,b){const m=new THREE.Mesh(type==='caps'?CAPG:bx(.32,.16,.26),M0(type==='caps'?0xffd23a:C[type]));m.position.set(a[0],a[1],a[2]);scene.add(m);FLY.push({m,a,b,t:0});}
+function dust(x,y,z,n){for(let i=0;i<n;i++){const m=new THREE.Mesh(bx(.18,.18,.18),M0(pick([0xd9c9a8,0xb8a888,0xffe9b0])));m.position.set(x+rr(-.9,.9),y+.2,z+rr(-.9,.9));addDyn(m);DUST.push({m,vx:rr(-2,2),vy:rr(2,4.5),vz:rr(-2,2),t:0});}}
+function fly(type,a,b){const m=new THREE.Mesh(type==='caps'?CAPG:bx(.32,.16,.26),M0(type==='caps'?0xffd23a:C[type]));m.position.set(a[0],a[1],a[2]);addDyn(m);FLY.push({m,a,b,t:0});}
 const pp3=p=>[p.x,(p.lv?DY:0)+.25,p.z],me3=()=>[P.x,P.y+1.5,P.z];
 const toPad=(t,p)=>fly(t,me3(),pp3(p)),fromPad=(t,p)=>fly(t,pp3(p),me3());
 function act(p){
@@ -810,7 +819,7 @@ function act(p){
  }else if(p.kind==='in'){const m=S[p.m];if(m.i<40&&take(p.acc)){m.i++;toPad(p.acc,p);}
  }else{const m=S[p.m];if(m.o>0&&S.items.length<capN()){m.o--;S.items.push(p.out);fromPad(p.out,p);}}}
 const HPS=[],LOOKS=[[0xc04a8a,0xffd23a,0xffc69a,0x8a3a2a],[0x3a9a6a,0xff3d8b,0xd9a07a,0x2a2a35],[0xd2662a,0x46c8ff,0xc9a27a,0x5a3a2a],[0x6a5acd,0xffd23a,0xffc69a,0x3a2418]];
-function makeHelper(look,bed){const g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);scene.add(g);CHAR=true;B3(g,.45,.5,.2,0x8a6a3a,0,.85,-.3);CHAR=false;
+function makeHelper(look,bed){const g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);addDyn(g);CHAR=true;B3(g,.45,.5,.2,0x8a6a3a,0,.85,-.3);CHAR=false;
  const st=new THREE.Group();st.position.set(0,1.15,-.38);g.add(st);const el=document.createElement('div');el.className='bub';labels.appendChild(el);
  const h={x:rr(-1,2),z:8+rr(0,1),y:0,up:false,g,st,el,txt:'',s:'find',n:null,c:0,t:0,cs:-1,stuck:0,face:0,bed};HPS.push(h);return h;}
 // co má pomocník dělat: klády, dokud je kam dávat, pak šrot do dílny nebo kovárny
@@ -822,13 +831,13 @@ function hWalk(o,tx,tz,sp,dt){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d
 let SV=null,svT=6;
 const SVRUN=['Pomoc!','Vezměte mě k sobě!','Krysy jsou mi v patách!','Umím sekat dřevo!','Prosím, nahoru!'],SVWAIT=['Dáte mi postel?','Za 25 víček budu makat.','Nechte mě tu žít…'];
 function spawnSV(){const a=rnd()*6.283;const x=clamp(Math.cos(a)*17,-21,18),z=clamp(Math.sin(a)*17,-21,21),look=LOOKS[S.helpers%LOOKS.length];
- const g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);g.position.set(x,0,z);scene.add(g);const el=document.createElement('div');el.className='bub sos';labels.appendChild(el);
+ const g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);g.position.set(x,0,z);addDyn(g);const el=document.createElement('div');el.className='bub sos';labels.appendChild(el);
  SV={x,z,g,el,look,st:'run',t:0,face:0,stuck:0,ghost:0};toast('Z lesa někdo volá o pomoc!');
  for(let i=0;i<2;i++){spawnE('rat',x-Math.cos(a)*2.5+rr(-1.5,1.5),z-Math.sin(a)*2.5+rr(-1.5,1.5));E[E.length-1].chase=1;}}
 function hireSV(){delete S.built.hire;delete S.paid.hire;if(!SV)return null;S.helpers++;S.looks.push(SV.look);const h=makeHelper(SV.look,bedsBuilt()[S.helpers-1]);h.x=SV.x;h.z=SV.z;
- scene.remove(SV.g);SV.el.remove();fl('VÍTEJ V PARTĚ!',h.x,h.z,'#ff6fd0');SV=null;svT=25;toast('Nový člen party! Přes den seká, v noci spí na palandě.');save();return null;}
+ unadd(SV.g);SV.el.remove();fl('VÍTEJ V PARTĚ!',h.x,h.z,'#ff6fd0');SV=null;svT=25;toast('Nový člen party! Přes den seká, v noci spí na palandě.');save();return null;}
 const E=[],ARR=[],ZAP=[];
-function spawnE(type,x,z){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);if(type==='boss')g.scale.setScalar(1.9);scene.add(g);
+function spawnE(type,x,z){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);if(type==='boss')g.scale.setScalar(1.9);addDyn(g);
  const st={rat:[2,2.7],dog:[5,3.4],zombie:[3,2.1],boss:[26,1.7]}[type];E.push({id:++EID,sc:type==='boss'?1.9:1,city:x>81?1:0,type,x,z,hp:st[0],spd:st[1]*rr(.9,1.1),g,cd:0,dead:false,fl:0,hx:x,hz:z,wt:0,wx:x,wz:z,face:0});}
 let stoleMsg={};
 function hurtP(e){let k=-1;for(let i=S.items.length-1;i>=0;i--)if(PRICE[S.items[i]]){k=i;break;}const n=k>=0?1:0;if(k>=0)S.items.splice(k,1);const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz)||1;P.kx=dx/d*9;P.kz=dz/d*9;
@@ -839,13 +848,13 @@ function hurtP(e){let k=-1;for(let i=S.items.length-1;i>=0;i--)if(PRICE[S.items[
  if(P.hp<=0)faint();}
 function faint(){if(redNight)redFail=true;S.items.length=0;P.hp=3;P.kx=P.kz=0;P.climb=null;if(S.built.plat){P.lv=1;P.y=DY;P.x=0;P.z=1.6;}else{P.lv=0;P.y=0;P.x=0;P.z=9;}
  toast('Omdlel jsi. Někdo tě vytáhl do bezpečí, ale batoh je pryč.');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<6){e.x+=8;e.z+=8;}save();}
-function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;scene.remove(e.g);const r={rat:2,zombie:3,dog:5,boss:30}[e.type];if(e.type==='zombie'||e.type==='boss')S.st.kills=(S.st.kills||0)+1;if(e.type==='boss'){S.st.boss=1;toast('Obr padl! Lékárna v nemocnici je volná.');sfx('level');}S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
+function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;unadd(e.g);const r={rat:2,zombie:3,dog:5,boss:30}[e.type];if(e.type==='zombie'||e.type==='boss')S.st.kills=(S.st.kills||0)+1;if(e.type==='boss'){S.st.boss=1;toast('Obr padl! Lékárna v nemocnici je volná.');sfx('level');}S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
 // vis = jen obrázek u hosta (zásah počítá zakladatel); zakladatel posílá šípy a blesky hostům jako 'fx'
-function arrow(e,sx,sy,sz,vis){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));scene.add(m);const a={m,e,t:0,vis,sx:sx==null?KX:sx,sy:sy==null?DY+1.2:sy,sz:sz==null?KZ:sz};ARR.push(a);if(!vis&&!GUEST)netAll({k:'fx',a:'a',e:e.id,s:[r2(a.sx),r2(a.sy),r2(a.sz)]});}
+function arrow(e,sx,sy,sz,vis){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));addDyn(m);const a={m,e,t:0,vis,sx:sx==null?KX:sx,sy:sy==null?DY+1.2:sy,sz:sz==null?KZ:sz};ARR.push(a);if(!vis&&!GUEST)netAll({k:'fx',a:'a',e:e.id,s:[r2(a.sx),r2(a.sy),r2(a.sz)]});}
 function startRide(d){const fx=d>0?15:100,tx=d>0?100:15;P.ride={t:0,fx,tx};if(DREZ)DREZ.position.set(fx,0,31);P.kx=P.kz=0;sfx('build');}
 function zap(e,vis){if(!vis&&!GUEST)netAll({k:'fx',a:'z',e:e.id});const pts=[];const sx=KX,sy=DY+1.85,sz=KZ;for(let i=0;i<=6;i++){const k=i/6,j=i&&i<6;pts.push(new THREE.Vector3(sx+(e.x-sx)*k+(j?rr(-.4,.4):0),sy+(.8-sy)*k+(j?rr(-.3,.3):0),sz+(e.z-sz)*k+(j?rr(-.4,.4):0)));}
- const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8af0ff}));scene.add(l);ZAP.push({l,t:.14});}
-function startClimb(up){P.climb={pts:up?[[P.x,0,P.z],[0,0,6.6],[0,DY,4.3],[0,DY,3.4]]:[[P.x,DY,P.z],[0,DY,4.3],[0,0,6.6],[0,0,7.1]],t:0,up};P.kx=P.kz=0;}
+ const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8af0ff}));addDyn(l);ZAP.push({l,t:.14});}
+function startClimb(up,l){l=l||KW.link('ladder');const c=KW.climbPath(l,up,P.x,P.z);P.climb={pts:c.pts,t:0,up,from:c.from,to:c.to};P.kx=P.kz=0;}
 
 /* ---------- vstup ---------- */
 const keys={};addEventListener('keydown',e=>{keys[e.code]=1;});addEventListener('keyup',e=>{keys[e.code]=0;});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;});
@@ -862,7 +871,7 @@ for(const [id,x,z] of TRP)if(S.built[id])bTrap(id,x,z);
 {const bb=bedsBuilt();for(let i=0;i<S.helpers;i++)makeHelper(S.looks[i]||LOOKS[i%4],bb[i]);}}
 buildAll();
 if(P.lv&&!S.built.plat){P.lv=0;P.y=0;}
-const qArrow=at(scene,mk(new THREE.ConeGeometry(.32,.7,4),BM(0xffd23a)),0,-10,0);qArrow.rotation.x=Math.PI;
+const qArrow=addDyn(at(scene,mk(new THREE.ConeGeometry(.32,.7,4),BM(0xffd23a)),0,-10,0));qArrow.rotation.x=Math.PI;
 
 function interact(dt){
 P.regen+=dt;const rate=P.lv?2.5:(night?1e9:8);if(P.regen>rate){P.regen=0;if(P.hp<5){P.hp++;}}
@@ -889,7 +898,7 @@ function asG(g,fn){const sp=Object.assign({},P),si=S.items,ox=g.P.x,oz=g.P.z,ol=
 function coopJoin(id,name){if(G[id])return;const it=(S.coop&&S.coop[name])||[];
  G[id]={id,name,items:it.slice(),w:false,P:Object.assign({},P,{x:null,z:null,y:0,lv:0,hp:5,regen:0,work:0,atk:0,swing:0,full:0,xb:0,kx:0,kz:0,climb:null,ride:null,lock:false,hurt:0})};}
 function coopLeave(id){const g=G[id];if(!g)return;(S.coop||(S.coop={}))[g.name]=g.items.slice();delete G[id];save();}
-function coopSt(id,m){const g=G[id];if(!g)return;const q=g.P;q.x=m.x;q.y=m.y;q.z=m.z;q.lv=m.lv?1:0;q.face=m.f;q.climb=m.c?1:null;q.ride=m.r?1:null;}
+function coopSt(id,m){const g=G[id];if(!g)return;const q=g.P;q.x=m.x;q.y=m.y;q.z=m.z;q.lv=m.lv|0;q.face=m.f;q.climb=m.c?1:null;q.ride=m.r?1:null;}
 const r2=v=>Math.round(v*100)/100;
 function snap(){const nd=[];nodes.forEach((n,i)=>{if(!n.alive)nd.push([i,-1]);else if(n.hp<n.max)nd.push([i,n.hp]);});
  const s={};for(const k in S)if(k!=='items'&&k!=='px'&&k!=='pz'&&k!=='lv'&&k!=='coop')s[k]=S[k];
@@ -908,9 +917,9 @@ function applySnap(m){const ob=S.built,myIt=S.items;Object.assign(S,m.S);S.items
   else if(!n.alive&&al){n.alive=true;n.grow=0;if(n.type!=='tree')n.top.visible=true;}
   if(al&&hp<n.hp)n.shake=.3;n.hp=al?hp:0;});
  const seen={};for(const [id,type,x,z,f,fl1] of m.E){seen[id]=1;let e=E.find(q=>q.id===id);
-  if(!e){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);scene.add(g);e={id,type,x,z,g,sc:type==='boss'?1.9:1,remote:1,dead:false,hx:x,hz:z,face:f};E.push(e);}
+  if(!e){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);addDyn(g);e={id,type,x,z,g,sc:type==='boss'?1.9:1,remote:1,dead:false,hx:x,hz:z,face:f};E.push(e);}
   e.tx=x;e.tz=z;e.face=f;if(fl1)e.fl=.15;}
- for(let i=E.length-1;i>=0;i--)if(!seen[E[i].id]){scene.remove(E[i].g);E.splice(i,1);}
+ for(let i=E.length-1;i>=0;i--)if(!seen[E[i].id]){unadd(E[i].g);E.splice(i,1);}
  HSNAP=m.H;SVSNAP=m.SV;if(TUR&&m.tr!=null)TURT=m.tr;redNight=!!m.red;PL=m.pl;
  const me=NET&&m.pl[NET.id];if(me){S.items=me.it;if(me.hp<P.hp){P.hurt=.35;sfx('hurt');}P.hp=me.hp;GW=me.w;}}
 function coopEv(m){if(m.k==='snap'){if(GUEST)applySnap(m);return;}
@@ -927,8 +936,8 @@ function guestWorld(dt){const bb=bedsBuilt();while(HPS.length<HSNAP.length){cons
   if(txt!==h.txt){h.txt=txt;h.el.textContent=txt;h.el.style.display=txt?'':'none';}
   if(h.c+h.it!==h.cs){h.cs=h.c+h.it;fillStack(h.st,Array(h.c).fill(h.it));}});
  const v=SVSNAP;
- if(v&&!SV){const look=v[3],g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);g.position.set(v[0],0,v[1]);scene.add(g);const el=document.createElement('div');el.className='bub sos';labels.appendChild(el);SV={x:v[0],z:v[1],g,el,look,st:v[2],t:0,face:v[4]};}
- if(!v&&SV){scene.remove(SV.g);SV.el.remove();SV=null;}
+ if(v&&!SV){const look=v[3],g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);g.position.set(v[0],0,v[1]);addDyn(g);const el=document.createElement('div');el.className='bub sos';labels.appendChild(el);SV={x:v[0],z:v[1],g,el,look,st:v[2],t:0,face:v[4]};}
+ if(!v&&SV){unadd(SV.g);SV.el.remove();SV=null;}
  if(SV&&v){const ox=SV.x,k=Math.min(1,dt*10);SV.x+=(v[0]-SV.x)*k;SV.z+=(v[1]-SV.z)*k;SV.st=v[2];SV.t+=dt;const mv=Math.abs(SV.x-ox)>dt*.5,u=SV.g.userData;
   SV.g.position.set(SV.x,mv?Math.abs(Math.sin(time*16))*.1:0,SV.z);SV.g.rotation.y=v[4];u.legL.rotation.x=mv?Math.sin(time*16)*.9:0;u.legR.rotation.x=-u.legL.rotation.x;u.arm.rotation.x=-2.7+Math.sin(time*(mv?16:6))*.5;
   const L=SV.st==='run'?SVRUN:SVWAIT,t2=L[Math.floor(SV.t/1.8)%L.length];if(SV.el.textContent!==t2)SV.el.textContent=t2;}}
@@ -938,7 +947,7 @@ function guestEnemies(dt){for(const e of E){if(!e.remote)continue;const ox=e.x,o
  e.g.scale.setScalar((e.sc||1)*(e.fl>0?1.2:1));if(e.fl>0)e.fl-=dt;}}
 // zakladatel odešel a svět přebírá tenhle hráč
 function becomeHost(others){GUEST=false;try{sessionStorage.removeItem('kor_coop');}catch(e){}
- for(const e of E)scene.remove(e.g);E.length=0;if(SV){scene.remove(SV.g);SV.el.remove();SV=null;}
+ for(const e of E)unadd(e.g);E.length=0;if(SV){unadd(SV.g);SV.el.remove();SV=null;}
  for(const n of nodes)if(!n.alive)n.t=n.regrow*.5;
  HPS.forEach(h=>{h.s='find';h.n=null;h.c=0;h.stuck=0;h.deck=false;h.job=null;if(!h.up)h.y=0;});
  for(const o of others)coopJoin(o.id,o.name);
@@ -964,13 +973,13 @@ function update(dt){
  if(P.ride){const r=P.ride;r.t+=dt/7;const k=sm(0,1,r.t);P.x=r.fx+(r.tx-r.fx)*k;P.z=31;P.y=.55;if(DREZ){DREZ.position.set(P.x,0,31);DREZ.userData.lev.rotation.z=Math.sin(time*9)*.5;}P.face=r.tx>r.fx?Math.PI/2:-Math.PI/2;
   if(r.t>=1){P.ride=null;P.y=0;P.x=r.tx;P.z=27.2;P.lock=true;S.st.rode=1;}}
  else if(P.climb){const c=P.climb,seg=Math.min(2,Math.floor(c.t));c.t+=dt*(seg===1?1.5:4.5);
-  if(c.t>=3){P.lv=c.up?1:0;const e=c.pts[3];P.x=e[0];P.y=e[1];P.z=e[2];P.climb=null;P.lock=true;if(c.up&&!S.st.climbed){S.st.climbed=1;}}
+  if(c.t>=3){P.lv=c.to;const e=c.pts[3];P.x=e[0];P.y=e[1];P.z=e[2];P.climb=null;P.lock=true;if(c.up&&!S.st.climbed){S.st.climbed=1;}}
   else{const s=Math.min(2,Math.floor(c.t)),f=c.t-s,a=c.pts[s],b=c.pts[s+1];P.x=a[0]+(b[0]-a[0])*f;P.y=a[1]+(b[1]-a[1])*f;P.z=a[2]+(b[2]-a[2])*f;P.face=s===1?(c.up?Math.PI:0):Math.atan2(b[0]-a[0],b[2]-a[2]);moving=true;}}
  else{let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jx,iy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+jy;
   if(sleepT>0){ix=iy=0;}const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il;}
   const wx=(ix-iy)*.7071,wz=(-ix-iy)*.7071,sp=spd();moving=il>.12;const ox=P.x,oz=P.z;
   P.x+=(wx*sp+P.kx)*dt;P.z+=(wz*sp+P.kz)*dt;const kd=Math.exp(-8*dt);P.kx*=kd;P.kz*=kd;
-  if(P.lv){collide(P,.3,1);if(!onDeck(P.x,P.z)){if(onDeck(P.x,oz))P.z=oz;else if(onDeck(ox,P.z))P.x=ox;else{P.x=ox;P.z=oz;}}}else collide(P,.32,0);
+  if(P.lv){collide(P,.3,P.lv);const wk=(x,z)=>KW.walkable(P.lv,x,z);if(!wk(P.x,P.z)){if(wk(P.x,oz))P.z=oz;else if(wk(ox,P.z))P.x=ox;else{P.x=ox;P.z=oz;}}}else collide(P,.32,0);
   if(moving)P.face=Math.atan2(wx,wz);}
  let da=P.face-pg.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));pg.rotation.y+=da*Math.min(1,dt*14);
  pg.position.set(P.x,P.y+(moving&&!P.climb?Math.abs(Math.sin(time*12))*.08:0),P.z);
@@ -996,7 +1005,7 @@ function update(dt){
   p.mesh.material.opacity=.7+.3*Math.sin(time*4+p.x);
   if(p.kind==='build'){const pd=S.paid[p.id]||{};let a=0,b=0;for(const k in p.cost){a+=Math.min(pd[k]||0,p.cost[k]);b+=p.cost[k];}p.fill.scale.x=Math.max(.001,a/b);}
   const here=!P.climb&&!P.ride&&p.lv===P.lv&&Math.hypot(P.x-p.x,P.z-p.z)<.85;
-  if(p.kind==='climb'){if(here){onClimb=true;p.t+=dt;if(p.t>.2&&!P.lock&&!P.ride){if(p.ride)startRide(p.ride);else startClimb(p.up);}}else p.t=0;continue;}
+  if(p.kind==='climb'){if(here){onClimb=true;p.t+=dt;if(p.t>.2&&!P.lock&&!P.ride){if(p.ride)startRide(p.ride);else startClimb(p.up,KW.link(p.link));}}else p.t=0;continue;}
 }
  if(!onClimb&&!P.climb&&!P.ride)P.lock=false;
  // stroje
@@ -1047,11 +1056,11 @@ function update(dt){
  // den a noc
  if(sleepT>0){const pt=sleepT;sleepT-=dt;if(pt>2.4){pg.visible=false;if(Math.floor(pt*3)!==Math.floor(sleepT*3))fl('Z',-2.4+rr(-.3,.3),-2.4,'#e9dcff',DY+2);}
   if(pt>2.4&&sleepT<=2.4)$('#sleep').classList.add('on');
-  if(sleepT<1.3&&!slept){slept=true;S.time=(Math.floor(S.time/DAYL)+1)*DAYL+4;P.hp=5;S.st.slept=1;for(const e of E)if(e.type!=='dog'){e.dead=true;scene.remove(e.g);}save();}
+  if(sleepT<1.3&&!slept){slept=true;S.time=(Math.floor(S.time/DAYL)+1)*DAYL+4;P.hp=5;S.st.slept=1;for(const e of E)if(e.type!=='dog'){e.dead=true;unadd(e.g);}save();}
   if(pt>.6&&sleepT<=.6)$('#sleep').classList.remove('on');if(sleepT<=0){pg.visible=true;P.x=-1.7;P.z=-.3;}}
  const ph=(S.time%DAYL)/DAYL,nn=sm(.6,.68,ph)*(1-sm(.95,1,ph)),du=Math.max(0,1-Math.abs(ph-.63)/.06);night=nn>.5;phase=ph;
  if(!prevNight&&night&&S.built.signal&&!S.st.redmoon){redNight=true;redFail=false;banner('RUDÝ MĚSÍC','Vydrž do rána');sfx('level');}
- if(prevNight&&!night){S.st.nights++;if(redNight){redNight=false;for(const e of E)if(e.type==='boss'){e.dead=true;scene.remove(e.g);}if(!redFail){S.st.redmoon=1;}else toast('Rudou noc jsi nevydržel. Signální oheň hoří dál, zkus to příští noc.');}else toast('Svítá. Mrtvoláci se rozpadají, dole je zase bezpečněji.');}prevNight=night;
+ if(prevNight&&!night){S.st.nights++;if(redNight){redNight=false;for(const e of E)if(e.type==='boss'){e.dead=true;unadd(e.g);}if(!redFail){S.st.redmoon=1;}else toast('Rudou noc jsi nevydržel. Signální oheň hoří dál, zkus to příští noc.');}else toast('Svítá. Mrtvoláci se rozpadají, dole je zase bezpečněji.');}prevNight=night;
  const dayN=Math.floor(S.time/DAYL);if(ph>.54&&ph<.6&&warnDay!==dayN){warnDay=dayN;toast('Stmívá se. Než padne tma, vylez nahoru!');}
  scene.background.copy(cDay).lerp(cDusk,du*.7).lerp(redNight?cRed:cNight,nn);sun.intensity=(1.0-nn*.55)*LK;sun.color.copy(sDay).lerp(sNight,nn);hemi.intensity=(.55-nn*.12)*LK;if(scene.fog)scene.fog.color.copy(scene.background);hemi.color.copy(hDay).lerp(hNight,nn);
  $('#vig').style.opacity=.75+nn*.25;if(redNight){sun.color.setHex(0xff5a4a);hemi.color.setHex(0xff7a6a);}$('#vig').style.background=redNight?'radial-gradient(ellipse at 50% 55%,transparent 35%,rgba(120,10,20,.6) 100%)':'';
@@ -1070,9 +1079,9 @@ function update(dt){
   else if(!night&&!P.lv&&P.x<21&&far&&nr<2&&rnd()<.35)spawnE('rat',x,z);
   if(S.built.bridge&&nd<3){const x2=rr(30,62),z2=(rnd()<.5?-1:1)*rr(5,14);if(Math.hypot(x2-P.x,z2-P.z)>12)spawnE('dog',x2,z2);}}
  for(const e of E){if(e.dead)continue;let T=P,TG=null,dp=Math.hypot(P.x-e.x,P.z-e.z);for(const id in G){const q=G[id].P;if(q.x==null||q.lv)continue;const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<dp){dp=d;T=q;TG=G[id];}}const ground=!T.lv&&!T.climb&&!T.ride;
-  if(e.type==='zombie'&&!night&&!e.city){e.hp-=dt*.7;e.g.rotation.z=Math.min(1.4,(e.g.rotation.z||0)+dt);if(e.hp<=0){e.dead=true;scene.remove(e.g);}continue;}
+  if(e.type==='zombie'&&!night&&!e.city){e.hp-=dt*.7;e.g.rotation.z=Math.min(1.4,(e.g.rotation.z||0)+dt);if(e.hp<=0){e.dead=true;unadd(e.g);}continue;}
   if(e.chase&&!(SV&&SV.st==='run'))e.chase=0;
-  if(e.type==='rat'&&(night||(dp>14&&!e.chase))){e.dead=true;scene.remove(e.g);continue;}
+  if(e.type==='rat'&&(night||(dp>14&&!e.chase))){e.dead=true;unadd(e.g);continue;}
   let tx,tz,s=e.spd;if(e.chase){tx=SV.x;tz=SV.z;}else{const aggro=e.type==='rat'?10:e.type==='dog'?8.5:13;
   if(dp<aggro&&(ground||e.type==='zombie')){tx=T.x;tz=T.z;}else{e.wt-=dt;if(e.wt<=0){e.wt=rr(2,4);const bx0=e.type==='dog'?e.hx:e.x,bz0=e.type==='dog'?e.hz:e.z;e.wx=bx0+rr(-4,4);e.wz=bz0+rr(-4,4);}tx=e.wx;tz=e.wz;s*=.45;}}
   if(e.type==='dog'&&e.x<24){tx=e.hx;tz=e.hz;}
@@ -1087,10 +1096,10 @@ function update(dt){
   if(ORB)ORB.scale.setScalar(1+Math.sin(time*9)*.15);}
  else if(GUEST&&TUR){let da=TURT-TUR.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));TUR.rotation.y+=da*Math.min(1,dt*12);if(ORB)ORB.scale.setScalar(1+Math.sin(time*9)*.15);}
  for(let i=BA.length-1;i>=0;i--){const b=BA[i];b.t+=dt;const k=(b.t-b.d)/.45;if(k<0)continue;b.m.visible=true;if(k>=1){b.m.position.y=b.ty;b.m.scale.copy(b.sc);BA.splice(i,1);continue;}const e=1-(1-k)**3,sc=.4+.6*e;b.m.position.y=b.ty+(1-e)*3;b.m.scale.set(b.sc.x*sc,b.sc.y*sc,b.sc.z*sc);}
- for(let i=DUST.length-1;i>=0;i--){const d=DUST[i];d.t+=dt;d.vy-=12*dt;d.m.position.x+=d.vx*dt;d.m.position.y=Math.max(0,d.m.position.y+d.vy*dt);d.m.position.z+=d.vz*dt;d.m.scale.setScalar(Math.max(.01,1-d.t/.9));if(d.t>.9){scene.remove(d.m);DUST.splice(i,1);}}
- for(let i=FLY.length-1;i>=0;i--){const f=FLY[i];f.t+=dt/.32;const k=Math.min(1,f.t);f.m.position.set(f.a[0]+(f.b[0]-f.a[0])*k,f.a[1]+(f.b[1]-f.a[1])*k+Math.sin(k*Math.PI)*1.1,f.a[2]+(f.b[2]-f.a[2])*k);f.m.rotation.y+=dt*10;if(k>=1){scene.remove(f.m);FLY.splice(i,1);}}
- for(let i=ARR.length-1;i>=0;i--){const a=ARR[i];a.t+=dt*3.6;const k=Math.min(1,a.t);a.m.position.set(a.sx+(a.e.x-a.sx)*k,a.sy+(.7-a.sy)*k,a.sz+(a.e.z-a.sz)*k);a.m.lookAt(a.e.x,.7,a.e.z);if(k>=1){if(!a.vis)dmg(a.e,1);scene.remove(a.m);ARR.splice(i,1);}}
- for(let i=ZAP.length-1;i>=0;i--){ZAP[i].t-=dt;if(ZAP[i].t<=0){scene.remove(ZAP[i].l);ZAP[i].l.geometry.dispose();ZAP.splice(i,1);}}
+ for(let i=DUST.length-1;i>=0;i--){const d=DUST[i];d.t+=dt;d.vy-=12*dt;d.m.position.x+=d.vx*dt;d.m.position.y=Math.max(0,d.m.position.y+d.vy*dt);d.m.position.z+=d.vz*dt;d.m.scale.setScalar(Math.max(.01,1-d.t/.9));if(d.t>.9){unadd(d.m);DUST.splice(i,1);}}
+ for(let i=FLY.length-1;i>=0;i--){const f=FLY[i];f.t+=dt/.32;const k=Math.min(1,f.t);f.m.position.set(f.a[0]+(f.b[0]-f.a[0])*k,f.a[1]+(f.b[1]-f.a[1])*k+Math.sin(k*Math.PI)*1.1,f.a[2]+(f.b[2]-f.a[2])*k);f.m.rotation.y+=dt*10;if(k>=1){unadd(f.m);FLY.splice(i,1);}}
+ for(let i=ARR.length-1;i>=0;i--){const a=ARR[i];a.t+=dt*3.6;const k=Math.min(1,a.t);a.m.position.set(a.sx+(a.e.x-a.sx)*k,a.sy+(.7-a.sy)*k,a.sz+(a.e.z-a.sz)*k);a.m.lookAt(a.e.x,.7,a.e.z);if(k>=1){if(!a.vis)dmg(a.e,1);unadd(a.m);ARR.splice(i,1);}}
+ for(let i=ZAP.length-1;i>=0;i--){ZAP[i].t-=dt;if(ZAP[i].t<=0){unadd(ZAP[i].l);ZAP[i].l.geometry.dispose();ZAP.splice(i,1);}}
  // úkoly
  while(!GUEST&&S.q<Q.length&&Q[S.q].f()){const o=Q[S.q];S.q++;toast('Splněno: '+o.t);sfx('quest');if(o.id==='dlv'){S.caps+=150;toast('Kolonie děkuje: 150 víček a rada – zapal signální oheň, pošlou konvoj.');}if(S.q<Q.length&&Q[S.q].lv!==o.lv){const L=Q[S.q].lv;banner('LEVEL '+L+' · '+LVN[L],LVS[L]);sfx('level');}if(S.q===Q.length)banner('KONEC HRY','Konvoj kolonie dorazil. Les je zase váš.');save();}
  renderTerm();renderHud('Den '+(dayN+1)+' · '+(night?'noc':ph>.54?'soumrak':'den'));
@@ -1100,6 +1109,7 @@ const v3=new THREE.Vector3();
 function scr(x,y,z){v3.set(x,y,z).project(cam);return[(v3.x+1)/2*W,(1-v3.y)/2*H];}
 const ptr=$('#ptr');
 function render(dt){
+ KW.sweep(THREE,scene,LVG,null);
  const k=Math.min(1,dt*6);tgt.x+=(P.x-tgt.x)*k;tgt.z+=(P.z-tgt.z)*k;tgt.y+=(P.y*.8-tgt.y)*k;
  const cp=cam.position.copy(tgt).add(OFF);const a=cp.dot(cR),b=cp.dot(cU);if(PIXEL)cp.addScaledVector(cR,Math.round(a/pxW)*pxW-a).addScaledVector(cU,Math.round(b/pxW)*pxW-b);cam.updateMatrixWorld();
  sun.position.set(tgt.x+10,30,tgt.z+7);sun.target.position.set(tgt.x,0,tgt.z);
@@ -1186,7 +1196,7 @@ else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
+window.__dbg={KW,LVG,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
 }
 </script>
 <script src="net.js"></script>
