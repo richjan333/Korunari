@@ -128,5 +128,7 @@ window.KOR_TICK=dt=>{
   r.el.style.display=r.g.visible?'':'none';const s=K.scr(r.x,r.y+2.1,r.z);r.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}
  mySayT-=dt;if(mySayT>0){myEl.style.display='';myEl.textContent=mySay;const s=K.scr(P.x,P.y+2.3,P.z);myEl.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}else myEl.style.display='none';
 };
+// parťáci pro sjednocený výhled (E3)
+window.KOR_PEERS=()=>{const o=[];for(const id in R){const r=R[id];if(r.tx!==null&&r.seen<10)o.push({x:r.x,z:r.z,lv:r.lv|0});}return o;};
 window.KOR_MAP=dot=>{for(const id in R){const r=R[id];if(r.tx!==null&&r.seen<10)dot(r.x,r.z,2,COL[r.slot%MAX],'#1b1030');}};
 })();

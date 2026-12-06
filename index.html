@@ -208,16 +208,17 @@ const VWP='#include <begin_vertex>\nvec4 wpc=vec4(transformed,1.0);\n#ifdef USE_
 // patra (E1): LVF = patro objektu (define u kopií materiálů v LVG[lv≠0], jinak 0). Patro uLvFL se při lezení rozpouští
 // ditherem (uLvFade = podíl zahozených pixelů), patra pod uLvView se ztmaví na uLvDim.
 const LVSH='uniform float uLvView;\nuniform float uLvFL;\nuniform float uLvFade;\nuniform float uLvDim;\nfloat korB2(vec2 p){p=mod(floor(p),2.);return mod(p.x*2.+p.y*3.,4.);}\nfloat korBay(vec2 p){return (4.*korB2(p)+korB2(floor(p/2.)))/16.;}\n';
-// jas ze světelné mapy (bajt 128 = 1.0); BM materiály ho nemají, takže svítí do tmy samy
-const LMSH='uniform sampler2D uLM;\nuniform vec4 uLMR;\nvec3 korLM(vec3 p){return texture2D(uLM,(p.xz-uLMR.xy)*uLMR.z).rgb*1.9922;}\n';
+// jas ze světelné mapy (bajt 128 = 1.0) a viditelnost z alfy: vidím ×1, prozkoumáno ×0.35 a odbarvené, neprozkoumáno ×0.08.
+// BM materiály (pady, ukazatel úkolu, oheň, okna) ho nemají, takže zůstávají čitelné a svítí do tmy samy
+const LMSH='uniform sampler2D uLM;\nuniform vec4 uLMR;\nvec3 korLM(vec3 c,vec3 p){vec4 t=texture2D(uLM,(p.xz-uLMR.xy)*uLMR.z);float a=t.a,k=a<.5?mix(.08,.35,a*2.):mix(.35,1.,a*2.-1.),sa=a<.5?.35:mix(.35,1.,a*2.-1.);return mix(vec3(dot(c,vec3(.299,.587,.114))),c,sa)*k*t.rgb*1.9922;}\n';
 function cutFn(sh){Object.assign(sh.uniforms,CUT);
  sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
  sh.fragmentShader='uniform vec2 uPS;\nuniform float uPR;\nuniform float uPY;\nuniform float uPZ;\nvarying vec3 vWPc;\n#ifndef LVF\n#define LVF 0\n#endif\n'+LVSH+LMSH+sh.fragmentShader.replace('void main() {','void main() {\n{float dl=length(gl_FragCoord.xy-uPS);if(dl<uPR&&vWPc.y>uPY&&gl_FragCoord.z<uPZ){if(dl<uPR*.7||mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.0)<1.0)discard;}}\nif(float(LVF)==uLvFL&&korBay(gl_FragCoord.xy)<uLvFade)discard;')
-  .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-float(LVF),0.,1.));\n#if LVF==0\ngl_FragColor.rgb*=korLM(vWPc);\n#endif');}
+  .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-float(LVF),0.,1.));\n#if LVF==0\ngl_FragColor.rgb=korLM(gl_FragColor.rgb,vWPc);\n#endif');}
 // ztmavení nižších pater pro materiály bez výřezu (zem, postavy): patro podle výšky pixelu
 function dimFn(sh){sh.uniforms.uLvView=CUT.uLvView;sh.uniforms.uLvDim=CUT.uLvDim;sh.uniforms.uLM=CUT.uLM;sh.uniforms.uLMR=CUT.uLMR;
  sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
- sh.fragmentShader='uniform float uLvView;\nuniform float uLvDim;\nvarying vec3 vWPc;\n'+LMSH+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat korL=max(0.,floor((vWPc.y+.5)/4.65));gl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-korL,0.,1.));if(korL<.5)gl_FragColor.rgb*=korLM(vWPc);');}
+ sh.fragmentShader='uniform float uLvView;\nuniform float uLvDim;\nvarying vec3 vWPc;\n'+LMSH+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat korL=max(0.,floor((vWPc.y+.5)/4.65));gl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-korL,0.,1.));if(korL<.5)gl_FragColor.rgb=korLM(gl_FragColor.rgb,vWPc);');}
 
 /* ---------- materiály a pomocníci ---------- */
 const gm=new THREE.DataTexture(new Uint8Array([95,175,255]),3,1,THREE.LuminanceFormat);gm.minFilter=gm.magFilter=THREE.NearestFilter;gm.generateMipmaps=false;gm.needsUpdate=true;
@@ -275,10 +276,12 @@ function migrate(j){if(!j)return null;if(j.v===2){j.v=3;if(j.q>=7)j.q+=2;}
 let ACTIVE=LS.get('kor_active');let ACT_INFO=null;
 let S=S0();
 if(ACTIVE){if(!GUEST)try{const j=migrate(JSON.parse(LS.get(ACTIVE)));if(j){S=Object.assign(S0(),j);S.st=Object.assign(S0().st,j.st);S.dem=Object.assign(S0().dem,j.dem||{});}}catch(e){}
+ // prozkoumaná mapa (E3); starý save nebo nová hra: okolí základny je prozkoumané, ať start není černý
+ if(S.exp)KL.loadExp(S.exp);else KL.seed(0,0,2,26);
  const m=ACTIVE.match(/^kor_(.+)_(\d|t)$/);if(m){const pr=getProfiles().find(p=>p.id===m[1]);ACT_INFO={pid:m[1],name:pr?pr.name:'?',slot:m[2]};}}
 const P={x:S.px,z:S.pz,lv:S.lv||0,y:KW.lvY(S.lv||0),kx:0,kz:0,work:0,atk:0,face:0,swing:0,full:0,hp:5,regen:0,climb:null,lock:false,hurt:0};
 let resetting=false;
-function save(){if(resetting||!ACTIVE||GUEST||CUR)return;for(const id in G)(S.coop||(S.coop={}))[G[id].name]=G[id].items.slice();S.px=P.x;S.pz=P.z;S.lv=P.climb?P.climb.to:P.lv;LS.set(ACTIVE,JSON.stringify(S));}
+function save(){if(resetting||!ACTIVE||GUEST||CUR)return;for(const id in G)(S.coop||(S.coop={}))[G[id].name]=G[id].items.slice();S.px=P.x;S.pz=P.z;S.lv=P.climb?P.climb.to:P.lv;S.exp=KL.saveExp();LS.set(ACTIVE,JSON.stringify(S));}
 const capN=()=>8+(S.built.bag1?6:0)+(S.built.bag2?6:0);
 const spd=()=>S.built.boots?6.6:5;
 const cnt=t=>S.items.filter(i=>i===t).length;
@@ -891,6 +894,12 @@ for(const [id,x,z] of TRP)if(S.built[id])bTrap(id,x,z);
 {let i=0;for(const tk of ['exW','exN'])for(const [id,x,z] of TERR[tk].beds){if(S.built[id])bBed(id,x,z,i);i++;}}
 {const bb=bedsBuilt();for(let i=0;i<S.helpers;i++)makeHelper(S.looks[i]||LOOKS[i%4],bb[i]);}}
 buildAll();
+// překážky výhledu a světla na zemi (E3): domy, vagony, paneláky, auta, skály; kmeny obřích smrků zapisuje giant()
+{const B=KW.F.BLOCK_SIGHT|KW.F.BLOCK_LIGHT;
+ for(const b of boxes){const w=b.x1-b.x0,d=b.z1-b.z0;if(b.off||(Math.max(w,d)>15&&Math.min(w,d)<3))continue;// potok a plot ne
+  for(let cx=Math.floor(b.x0);cx<b.x1;cx++)for(let cz=Math.floor(b.z0);cz<b.z1;cz++)if(cx+.5>b.x0&&cx+.5<b.x1&&cz+.5>b.z0&&cz+.5<b.z1)KW.setFlags(b.lv||0,cx,cz,B);}
+ for(const n of nodes)if(n.type==='car')KW.markCircle(n.x,n.z,1.1,0,0,B);else if(n.item==='stone')KW.markCircle(n.x,n.z,.75,0,0,B);
+ KW.markCircle(15.8,10.3,2.2,0,0,B);}
 if(P.lv&&!S.built.plat){P.lv=0;P.y=0;}
 const qArrow=addDyn(at(scene,mk(new THREE.ConeGeometry(.32,.7,4),BM(0xffd23a)),0,-10,0));qArrow.rotation.x=Math.PI;
 
@@ -922,7 +931,7 @@ function coopLeave(id){const g=G[id];if(!g)return;(S.coop||(S.coop={}))[g.name]=
 function coopSt(id,m){const g=G[id];if(!g)return;const q=g.P;q.x=m.x;q.y=m.y;q.z=m.z;q.lv=m.lv|0;q.face=m.f;q.climb=m.c?1:null;q.ride=m.r?1:null;}
 const r2=v=>Math.round(v*100)/100;
 function snap(){const nd=[];nodes.forEach((n,i)=>{if(!n.alive)nd.push([i,-1]);else if(n.hp<n.max)nd.push([i,n.hp]);});
- const s={};for(const k in S)if(k!=='items'&&k!=='px'&&k!=='pz'&&k!=='lv'&&k!=='coop')s[k]=S[k];
+ const s={};for(const k in S)if(k!=='items'&&k!=='exp'&&k!=='px'&&k!=='pz'&&k!=='lv'&&k!=='coop')s[k]=S[k];
  const pl={};pl[NET.id]={it:S.items,hp:P.hp,w:HOSTW?1:0};for(const id in G)pl[id]={it:G[id].items,hp:G[id].P.hp,w:G[id].w?1:0};
  return {k:'snap',S:s,nd,red:redNight?1:0,pl,
   E:E.filter(e=>!e.dead).map(e=>[e.id,e.type,r2(e.x),r2(e.z),r2(e.face||0),e.fl>0?1:0]),
@@ -1139,7 +1148,12 @@ function render(dt){
   CUT.uLvView.value=lvShow;CUT.uLvFL.value=lf>.001?lb+1:99;CUT.uLvFade.value=1-lf;VIEWLV=Math.floor(lvShow+.5);
   for(const h of HPS){const v=KW.lvOfY(h.y+.1)<=VIEWLV;h.g.visible=v;h.el.style.visibility=v?'':'hidden';}}
  // světelná mapa: přepočet jen při posunu okna, skácení stromu nebo změně denní doby
- if(KL.update(P.x,P.z,nightK)){LMT.needsUpdate=true;CUT.uLMR.value.set(KL.x0,KL.z0,1/KL.N,0);}
+ // a viditelnost: výhled hráče a parťáků na stejném patře (sčítá se lokálně, nic se neposílá)
+ if(KL.update(P.x,P.z,nightK,P.lv,window.KOR_PEERS?KOR_PEERS().filter(q=>q.lv===P.lv):[])){LMT.needsUpdate=true;CUT.uLMR.value.set(KL.x0,KL.z0,1/KL.N,0);}
+ // nepřátelé, nálezy a přeživší mimo „vidím“ nejsou vidět (ve dne i v noci)
+ for(const e of E)e.g.visible=KL.visible(e.x,e.z);
+ for(const L of loots)L.mkr.visible=!!L.av&&KL.visible(L.x,L.z);
+ if(SV){const v=KL.visible(SV.x,SV.z);SV.g.visible=v;SV.el.style.visibility=v?'':'hidden';}
  const k=Math.min(1,dt*6);tgt.x+=(P.x-tgt.x)*k;tgt.z+=(P.z-tgt.z)*k;tgt.y+=(P.y*.8-tgt.y)*k;
  const cp=cam.position.copy(tgt).add(OFF);const a=cp.dot(cR),b=cp.dot(cU);if(PIXEL)cp.addScaledVector(cR,Math.round(a/pxW)*pxW-a).addScaledVector(cU,Math.round(b/pxW)*pxW-b);cam.updateMatrixWorld();
  sun.position.set(tgt.x+10,30,tgt.z+7);sun.target.position.set(tgt.x,0,tgt.z);
@@ -1174,8 +1188,8 @@ function drawMap(){mx.drawImage(mapBg,0,0);const dot=(x,z,r,c,o)=>{const p=m2(x,
  if(S.built.bridge){const a=m2(20.6,-1.4),b=m2(23.2,1.4);mx.fillStyle='#b57a40';mx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
  if(S.built.plat)dot(0,0,3,'#c8874a','#1b1030');dot(15.8,10.3,2,'#5dff8a','#1b1030');
  for(const L of loots)if(L.av)dot(L.x,L.z,2,'#ffe14a','#1b1030');
- for(const h of HPS)dot(h.x,h.z,1.5,'#ff8a1f');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<16)dot(e.x,e.z,1,e.type==='zombie'?'#ff3a3a':'#c9a0ff');
- if(SV)dot(SV.x,SV.z,2,'#ff3d8b');
+ for(const h of HPS)dot(h.x,h.z,1.5,'#ff8a1f');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<16&&KL.visible(e.x,e.z))dot(e.x,e.z,1,e.type==='zombie'?'#ff3a3a':'#c9a0ff');
+ if(SV&&KL.visible(SV.x,SV.z))dot(SV.x,SV.z,2,'#ff3d8b');
  const qt=qTarget();if(qt&&Math.sin(time*6)>-.3){const p=m2(qt[0],qt[1]);mx.strokeStyle='#ff3d8b';mx.lineWidth=2;mx.beginPath();mx.arc(p[0],p[1],5,0,7);mx.stroke();}
  if(window.KOR_MAP)KOR_MAP(dot);
  dot(P.x,P.z,2,'#ffffff','#1b1030');}
@@ -1226,7 +1240,7 @@ else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={KW,KL,LMT,LVG,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
+window.__dbg={KW,KL,LMT,LVG,loots,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
 }
 </script>
 <script src="net.js"></script>

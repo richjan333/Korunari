@@ -35,6 +35,25 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
   ok(L.cell(0, 0) > .8, 'light.js: po skácení stromů je světleji (' + L.cell(0, 0) + ')');
   L.update(30, 0, 1);
   ok(L.x0 === 30 - L.N / 2 && L.cell(0, 0) !== null, 'light.js: okno se posune za hráčem');
+  // viditelnost (E3)
+  {
+    const LA = require('../light.js');
+    for (let z = -1; z <= 1; z++) KW.setFlags(0, 3, z, KW.F.BLOCK_SIGHT);
+    const V = LA.make(KW); KW.FOREST.build([]);
+    V.update(.5, .5, 0, 0, []);
+    ok(V.visible(2.5, .5) && V.visible(3.5, .5) && !V.visible(6.5, .5) && V.visible(6.5, 8.5), 'fov: zeď blokuje výhled, vedle ní je vidět');
+    ok(V.visible(.5, 20.5) && !V.visible(.5, 23.5) && V.alpha(.5, 20.5) === 255, 'fov: ve dne dosah 22 m');
+    V.update(.5, .5, 1, 0, []);
+    ok(V.visible(.5, 6.5) && !V.visible(.5, 8.5) && V.alpha(.5, 15.5) === 128 && V.alpha(.5, 40.5) === 0, 'fov: v noci 7 m, dál prozkoumáno / neprozkoumáno');
+    V.update(.5, .5, 1, 0, [{ x: 30.5, z: .5 }]);
+    ok(V.visible(32.5, .5), 'fov: výhled parťáka se sčítá');
+    const sv = V.saveExp(), W = LA.make(KW); W.loadExp(sv);
+    ok(typeof sv[0] === 'string' && W.explored(0, .5, 15.5) && W.explored(0, 30.5, 5.5) && !W.explored(0, 60.5, 40.5), 'prozkoumáno: RLE + base64 tam a zpět (' + sv[0].length + ' znaků)');
+    const u = new Uint8Array(5000); for (let i = 0; i < 5000; i++) u[i] = (i * 7919 % 13) < 4 ? 1 : 0;
+    const d = LA.rleDec(LA.rleEnc(u), new Uint8Array(5000));
+    ok(u.every((v, i) => v === d[i]), 'RLE: náhodná bitmapa beze ztrát');
+    for (let z = -1; z <= 1; z++) KW.GRID[0].delete(3 * 1024 + z);
+  }
   ok(KW.lvOfY(0) === 0 && KW.lvOfY(4.5) === 1 && KW.lvOfY(4.0) === 0 && KW.lvOfY(10) === 2 && KW.lvOfY(-.7) === 0 && KW.lvOfY(-4) === -1, 'world.js: patro podle výšky');
 }
 
@@ -143,10 +162,29 @@ async function player(b, name, save) {
   });
   ok(!chop[0] && chop[2] > chop[1], 'po skácení stromu je místo světlejší (' + chop[1].toFixed(2) + ' → ' + chop[2].toFixed(2) + ')');
 
+  // E3: viditelnost ve hře
+  const e3 = await A.pg.evaluate(async () => {
+    const { KL, P } = __dbg, fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    P.x = 2; P.z = 9; await fr();
+    __dbg.spawnE('dog', 3.5, 9); const near = __dbg.E[__dbg.E.length - 1];
+    __dbg.spawnE('dog', 2, 40); const far = __dbg.E[__dbg.E.length - 1];
+    await fr();
+    const Ls = __dbg.loots, r = { me: KL.alpha(2, 9), nearV: near.g.visible, farV: far.g.visible };
+    r.lootHidden = Ls.some(L => L.av && !KL.visible(L.x, L.z)) && Ls.every(L => !L.mkr.visible || KL.visible(L.x, L.z));
+    near.dead = far.dead = true; near.g.parent.remove(near.g); far.g.parent.remove(far.g);
+    return r;
+  });
+  ok(e3.me === 255, 'hráč stojí ve viditelné buňce');
+  ok(e3.nearV === true && e3.farV === false, 'nepřítel blízko je vidět, daleko mimo výhled ne');
+  ok(e3.lootHidden === true, 'nálezy mimo výhled jsou skryté');
+  await A.pg.evaluate(() => dispatchEvent(new Event('beforeunload')));
+  ok(await A.pg.evaluate(() => { const j = JSON.parse(localStorage.getItem('kor_pAdam_1')); const W = { exp: j.exp }; return !!(W.exp && typeof W.exp[0] === 'string' && W.exp[0].length > 10); }), 'prozkoumaná mapa je v savu');
+
   // bez postavené plošiny se v patře 1 chodit nedá
   const B = await player(b, 'Bara', { v: 4, caps: 0, items: [], q: 0, built: {} });
   await B.pg.goto(URL);
   ok(await B.pg.evaluate(() => !__dbg.KW.walkable(1, 0, 0) && !__dbg.KW.walkable(1, 12, 0)), 'bez staveb je patro 1 prázdné');
+  ok(await B.pg.evaluate(() => __dbg.KL.explored(0, 0, 0) && __dbg.KL.explored(0, 2, 20) && !__dbg.KL.explored(0, -30, -30)), 'starý save bez mapy: okolí základny je prozkoumané');
 
   // host ve světě zakladatele: buildAll ze snímku zapíše podlahy do mřížky
   await A.pg.click('#bNet');
@@ -166,6 +204,10 @@ async function player(b, name, save) {
   await A.pg.evaluate(() => { const P = __dbg.P; P.lv = 0; P.y = 0; P.x = 2; P.z = 9; });
   await B.pg.waitForTimeout(1500);
   ok(hidUp === false && await lab() === true, 'host nevidí zakladatele na plošině, na zemi ano');
+  // sjednocený výhled: zakladatel vidí, kam se dívá host
+  await B.pg.evaluate(() => { const P = __dbg.P; P.x = -20; P.z = 0; });
+  await A.pg.waitForFunction(() => __dbg.KL.visible(-20, 0), null, { timeout: 5000 }).catch(() => {});
+  ok(await A.pg.evaluate(() => __dbg.KL.visible(-20, 0) && !__dbg.KL.visible(-20, 30)), 'zakladatel vidí okolí hosta (sjednocený výhled)');
 
   await b.close();
   console.log(fails ? fails + ' chyb' : 'vše prošlo');
