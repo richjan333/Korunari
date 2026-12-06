@@ -156,7 +156,12 @@ try{R=new THREE.WebGLRenderer({canvas:cv,antialias:!PIXEL});}catch(e){$('#intro 
 R.shadowMap.enabled=true;R.shadowMap.type=PIXEL?THREE.BasicShadowMap:THREE.PCFSoftShadowMap;if(RSTYLE==='real'||RSTYLE==='clay'){R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=RSTYLE==='real'?1.05:1.0;}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8ff);
 // patra (world.js): statické objekty se v render() roztřídí do LVG[lv]; pohyblivé věci (addDyn) zůstávají přímo ve scéně
-const LVG=KW.mkLevels(THREE,scene),addDyn=o=>{o.userData.dyn=1;scene.add(o);return o;},unadd=o=>{if(o&&o.parent)o.parent.remove(o);};
+const LVG=KW.mkLevels(THREE,scene),LVM=new Map(),OBC=THREE.Material.prototype.onBeforeCompile;let lvShow=0,VIEWLV=0;
+function lvPut(o,lv){o.traverse(m=>{const t=m.material;if(!t||Array.isArray(t))return;
+ if(t.onBeforeCompile===cutFn){if(lv===0||(t.defines&&t.defines.LVF!==undefined))return;const k=t.uuid+'|'+lv;let c=LVM.get(k);
+  if(!c){c=t.clone();c.onBeforeCompile=cutFn;c.defines=Object.assign({},t.defines,{LVF:lv});LVM.set(k,c);}m.material=c;}
+ else if(t.onBeforeCompile===OBC&&!t.isMeshBasicMaterial&&!t.isLineBasicMaterial&&!t.isShaderMaterial){t.onBeforeCompile=dimFn;t.needsUpdate=true;}});}
+const addDyn=o=>{o.userData.dyn=1;scene.add(o);return o;},unadd=o=>{if(o&&o.parent)o.parent.remove(o);};
 const NEAR=.1,FAR=200;
 const cam=new THREE.OrthographicCamera(-10,10,10,-10,NEAR,FAR);
 const OFF=new THREE.Vector3(22,26,22);
@@ -195,10 +200,19 @@ function setStyle(i){styI=(i+STY.length)%STY.length;const t=STY[styI],u=POST.uni
 const cR=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),cU=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
 
 /* ---------- výřez kolem hráče ---------- */
-const CUT={uPS:{value:new THREE.Vector2(-9999,-9999)},uPR:{value:60},uPY:{value:0},uPZ:{value:0}};
+const CUT={uPS:{value:new THREE.Vector2(-9999,-9999)},uPR:{value:60},uPY:{value:0},uPZ:{value:0},uLvView:{value:0},uLvFL:{value:99},uLvFade:{value:0},uLvDim:{value:.75}};
+const VWP='#include <begin_vertex>\nvec4 wpc=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nwpc=instanceMatrix*wpc;\n#endif\nvWPc=(modelMatrix*wpc).xyz;';
+// patra (E1): LVF = patro objektu (define u kopií materiálů v LVG[lv≠0], jinak 0). Patro uLvFL se při lezení rozpouští
+// ditherem (uLvFade = podíl zahozených pixelů), patra pod uLvView se ztmaví na uLvDim.
+const LVSH='uniform float uLvView;\nuniform float uLvFL;\nuniform float uLvFade;\nuniform float uLvDim;\nfloat korB2(vec2 p){p=mod(floor(p),2.);return mod(p.x*2.+p.y*3.,4.);}\nfloat korBay(vec2 p){return (4.*korB2(p)+korB2(floor(p/2.)))/16.;}\n';
 function cutFn(sh){Object.assign(sh.uniforms,CUT);
- sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wpc=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nwpc=instanceMatrix*wpc;\n#endif\nvWPc=(modelMatrix*wpc).xyz;');
- sh.fragmentShader='uniform vec2 uPS;\nuniform float uPR;\nuniform float uPY;\nuniform float uPZ;\nvarying vec3 vWPc;\n'+sh.fragmentShader.replace('void main() {','void main() {\n{float dl=length(gl_FragCoord.xy-uPS);if(dl<uPR&&vWPc.y>uPY&&gl_FragCoord.z<uPZ){if(dl<uPR*.7||mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.0)<1.0)discard;}}');}
+ sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
+ sh.fragmentShader='uniform vec2 uPS;\nuniform float uPR;\nuniform float uPY;\nuniform float uPZ;\nvarying vec3 vWPc;\n#ifndef LVF\n#define LVF 0\n#endif\n'+LVSH+sh.fragmentShader.replace('void main() {','void main() {\n{float dl=length(gl_FragCoord.xy-uPS);if(dl<uPR&&vWPc.y>uPY&&gl_FragCoord.z<uPZ){if(dl<uPR*.7||mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.0)<1.0)discard;}}\nif(float(LVF)==uLvFL&&korBay(gl_FragCoord.xy)<uLvFade)discard;')
+  .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-float(LVF),0.,1.));');}
+// ztmavení nižších pater pro materiály bez výřezu (zem, postavy): patro podle výšky pixelu
+function dimFn(sh){sh.uniforms.uLvView=CUT.uLvView;sh.uniforms.uLvDim=CUT.uLvDim;
+ sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
+ sh.fragmentShader='uniform float uLvView;\nuniform float uLvDim;\nvarying vec3 vWPc;\n'+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-max(0.,floor((vWPc.y+.5)/4.65)),0.,1.));');}
 
 /* ---------- materiály a pomocníci ---------- */
 const gm=new THREE.DataTexture(new Uint8Array([95,175,255]),3,1,THREE.LuminanceFormat);gm.minFilter=gm.magFilter=THREE.NearestFilter;gm.generateMipmaps=false;gm.needsUpdate=true;
@@ -215,10 +229,10 @@ function mkMat(c){if(TOON)return new THREE.MeshToonMaterial({color:c,gradientMap
  if(RSTYLE==='real'){o.roughness=.88;const l=col.r*.3+col.g*.59+col.b*.11;col.lerp(new THREE.Color(l,l,l),.32);col.multiplyScalar(.92);}
  return new THREE.MeshStandardMaterial(o);}
 const M=c=>{if(MC[c])return MC[c];const m=mkMat(c);m.onBeforeCompile=cutFn;return MC[c]=m;};
-const M0=c=>M0C[c]||(M0C[c]=mkMat(c));
+const M0=c=>{if(M0C[c])return M0C[c];const m=mkMat(c);m.onBeforeCompile=dimFn;return M0C[c]=m;};
 const BM=c=>BC[c]||(BC[c]=new THREE.MeshBasicMaterial({color:c}));
 const OLM=new THREE.MeshBasicMaterial({color:0x1b1030,side:THREE.BackSide});OLM.onBeforeCompile=cutFn;
-const OL0=new THREE.MeshBasicMaterial({color:0x1b1030,side:THREE.BackSide});
+const OL0=new THREE.MeshBasicMaterial({color:0x1b1030,side:THREE.BackSide});OL0.onBeforeCompile=dimFn;
 const GB={};const bx=(w,h,d)=>{const k=w+','+h+','+d;return GB[k]||(GB[k]=new THREE.BoxGeometry(w,h,d));};
 const tmpV=new THREE.Vector3();let CHAR=false;
 function addOL(m,t){if(!OUTL)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();g.boundingBox.getSize(tmpV);const o=new THREE.Mesh(g,CHAR?OL0:OLM);o.scale.set((tmpV.x+t)/Math.max(tmpV.x,.01),(tmpV.y+t)/Math.max(tmpV.y,.01),(tmpV.z+t)/Math.max(tmpV.z,.01));m.add(o);}
@@ -964,7 +978,7 @@ let phase=0,sleepT=0,slept=false,fullMsg=0,autoT=0,forgeT=0,gardT=0,redNight=fal
 const LVN=['','SMRKOVÝ LES','ROZPADLÁ VESNICE','SÍDLIŠTĚ','ZAHRÁDKA','STARÝ MLÝN','LOM A KOVÁRNA','OBRANA','DREZÍNA','KOLONIE','RUDÝ MĚSÍC'];
 const LVS=['','','Za potokem je vesnice','Za zátarasem čeká město','Kolonie radí: pěstuj','Voda roztočí kola','Kámen a železo','Ubraň základnu','Koleje do města','Lidé ve městě','Vydrž do rána'];
 let time=0,run=false,saveT=0,spT=2,millT=0,shopT=0,liftT=0,towT=0,night=false,prevNight=false,warnDay=-1;
-const tgt=new THREE.Vector3(P.x,P.y,P.z);
+const tgt=new THREE.Vector3(P.x,P.y,P.z);lvShow=VIEWLV=P.lv;
 function update(dt){
  time+=dt;S.time+=dt;
  const ud=pg.userData;
@@ -1109,7 +1123,14 @@ const v3=new THREE.Vector3();
 function scr(x,y,z){v3.set(x,y,z).project(cam);return[(v3.x+1)/2*W,(1-v3.y)/2*H];}
 const ptr=$('#ptr');
 function render(dt){
- KW.sweep(THREE,scene,LVG,null);
+ KW.sweep(THREE,scene,LVG,lvPut);
+ // patra nad hráčem jsou skrytá, patro pod ním ztmavené; při lezení se přechod 0,3 s rozpouští ditherem.
+ // Počítá si to každý klient sám podle svého P.lv, po síti se nic neposílá.
+ {const c=P.climb,lt=c&&c.pts?(c.t>=1.5?c.to:c.from):P.lv;lvShow+=clamp(lt-lvShow,-dt/.3,dt/.3);
+  const lb=Math.floor(lvShow+1e-4),lf=lvShow-lb;
+  for(let lv=KW.LMIN;lv<=KW.LMAX;lv++)LVG[lv].visible=(lv<=lb||(lv===lb+1&&lf>.001))&&!(lv<0&&lb>=0);
+  CUT.uLvView.value=lvShow;CUT.uLvFL.value=lf>.001?lb+1:99;CUT.uLvFade.value=1-lf;VIEWLV=Math.floor(lvShow+.5);
+  for(const h of HPS){const v=KW.lvOfY(h.y+.1)<=VIEWLV;h.g.visible=v;h.el.style.visibility=v?'':'hidden';}}
  const k=Math.min(1,dt*6);tgt.x+=(P.x-tgt.x)*k;tgt.z+=(P.z-tgt.z)*k;tgt.y+=(P.y*.8-tgt.y)*k;
  const cp=cam.position.copy(tgt).add(OFF);const a=cp.dot(cR),b=cp.dot(cU);if(PIXEL)cp.addScaledVector(cR,Math.round(a/pxW)*pxW-a).addScaledVector(cU,Math.round(b/pxW)*pxW-b);cam.updateMatrixWorld();
  sun.position.set(tgt.x+10,30,tgt.z+7);sun.target.position.set(tgt.x,0,tgt.z);
@@ -1195,8 +1216,8 @@ if(GUEST){$('#intro').classList.add('hide');toast('Připojuji se ke hře spolu�
 else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
-window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={KW,LVG,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
+window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
+window.__dbg={KW,LVG,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
 }
 </script>
 <script src="net.js"></script>

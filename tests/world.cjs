@@ -42,8 +42,8 @@ async function player(b, name, save) {
 
 (async () => {
   const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const built = { fire: 1, plat: 1, exW: 1, exN: 1, walk: 1, hut: 1, lift: 1, mill: 1, kuse: 1 };
-  const A = await player(b, 'Adam', { v: 4, caps: 0, items: [], q: 20, built, px: 0, pz: 1.6, lv: 1 });
+  const built = { fire: 1, plat: 1, exW: 1, exN: 1, walk: 1, hut: 1, lift: 1, mill: 1, kuse: 1, bedW1: 1 };
+  const A = await player(b, 'Adam', { v: 4, caps: 0, items: [], q: 20, built, px: 0, pz: 1.6, lv: 1, time: 20, helpers: 1, looks: [[0xff8a1f, 0xffffff, 0xd9a07a, 0xffd23a]] });
   await A.pg.goto(URL);
   await A.pg.click('#bPlay');
   await A.pg.waitForTimeout(800);
@@ -86,6 +86,28 @@ async function player(b, name, save) {
   await A.pg.waitForFunction(() => __dbg.P.lv === 1 && !__dbg.P.climb, null, { timeout: 8000 }).catch(() => {});
   ok(await A.pg.evaluate(() => __dbg.P.lv === 1 && Math.abs(__dbg.P.z - 3.4) < .01 && __dbg.P.y === __dbg.KW.DY), 'vylezl po žebříku nahoru na (0, 3.4)');
 
+  // E1: patra nad hráčem skrytá, pod ním ztmavená
+  const v1 = await A.pg.evaluate(() => ({ L: Object.fromEntries(Object.entries(__dbg.LVG).map(([k, g]) => [k, g.visible])), view: __dbg.CUT.uLvView.value }));
+  ok(v1.L[0] && v1.L[1] && !v1.L[2] && v1.view === 1, 'nahoře: patro 2 skryté, patro 0 ztmavené (' + JSON.stringify(v1) + ')');
+  // přesun dolů: patro 1 se během ~0,3 s rozpustí
+  const fade = await A.pg.evaluate(() => new Promise(res => {
+    const P = __dbg.P, rec = []; P.climb = null; P.lv = 0; P.y = 0; P.x = 2; P.z = 9;
+    const t0 = performance.now();
+    const f = () => { rec.push([performance.now() - t0, __dbg.lvShow, __dbg.LVG[1].visible, __dbg.CUT.uLvFL.value, __dbg.CUT.uLvFade.value]); if (performance.now() - t0 < 900) requestAnimationFrame(f); else res(rec); };
+    requestAnimationFrame(f);
+  }));
+  const mid = fade.filter(r => r[1] > .02 && r[1] < .98);
+  const end = fade[fade.length - 1];
+  ok(mid.length > 0 && mid.every(r => r[2] && r[3] === 1 && r[4] > 0 && r[4] < 1), 'dole: patro 1 se rozpouští ditherem (' + mid.length + ' snímků přechodu)');
+  ok(end[1] === 0 && !end[2] && fade.some(r => r[0] < 450 && r[1] === 0), 'dole: patro 1 je po přechodu skryté a přechod trvá ~0,3 s');
+  ok(await A.pg.evaluate(() => __dbg.CUT.uLvView.value === 0 && !__dbg.LVG[2].visible && __dbg.LVG[0].visible), 'dole: zem bez ztmavení');
+  // pomocník na plošině je ze země skrytý
+  const hv = await A.pg.evaluate(async () => {
+    const h = __dbg.HPS[0]; if (!h) return null; const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    h.y = __dbg.KW.DY; await fr(); const up = h.g.visible; h.y = 0; await fr(); return [up, h.g.visible];
+  });
+  ok(hv && hv[0] === false && hv[1] === true, 'pomocník na vyšším patře je skrytý, na zemi vidět (' + JSON.stringify(hv) + ')');
+
   // bez postavené plošiny se v patře 1 chodit nedá
   const B = await player(b, 'Bara', { v: 4, caps: 0, items: [], q: 0, built: {} });
   await B.pg.goto(URL);
@@ -101,6 +123,14 @@ async function player(b, name, save) {
   await B.pg.click('text=Připojit');
   await B.pg.waitForFunction(() => window.__dbg && __dbg.GUEST && __dbg.S.built.walk, null, { timeout: 15000 }).catch(() => {});
   ok(await B.pg.evaluate(() => __dbg.GUEST && __dbg.KW.walkable(1, 0, 0) && __dbg.KW.walkable(1, 12, 0) && __dbg.KW.walkable(1, -9.6, 0) && !__dbg.KW.walkable(1, 0, 6)), 'host: podlahy zakladatele jsou v mřížce');
+  // ostatní hráči na vyšším patře jsou skrytí (lokálně podle patra každého klienta)
+  const lab = () => B.pg.evaluate(() => { const e = [...document.querySelectorAll('.bub.net')].find(x => x.textContent.startsWith('Adam')); return e ? e.style.display !== 'none' : null; });
+  await A.pg.evaluate(() => { const P = __dbg.P; P.lv = 1; P.y = __dbg.KW.DY; P.x = 0; P.z = 1.6; });
+  await B.pg.waitForTimeout(1500);
+  const hidUp = await lab();
+  await A.pg.evaluate(() => { const P = __dbg.P; P.lv = 0; P.y = 0; P.x = 2; P.z = 9; });
+  await B.pg.waitForTimeout(1500);
+  ok(hidUp === false && await lab() === true, 'host nevidí zakladatele na plošině, na zemi ano');
 
   await b.close();
   console.log(fails ? fails + ' chyb' : 'vše prošlo');

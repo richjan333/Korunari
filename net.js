@@ -68,7 +68,7 @@ function connect(code){
   else if(m.t==='join'){R[m.p.id]=avatar(m.p);if(isHost())K.coopJoin(m.p.id,m.p.name);K.toast('Přidává se: '+m.p.name+'.');K.sfx('quest');draw();}
   else if(m.t==='leave'){const r=R[m.id];if(r)K.toast('Odchází: '+r.name+'.');if(isHost())K.coopLeave(m.id);drop(m.id);const was=host;host=m.host;
    if(was!==host&&isHost()&&K.GUEST){K.setNet({id:me,host:true,send});K.becomeHost(Object.values(R).map(q=>({id:q.id,name:q.name})));}draw();}
-  else if(m.t==='st'){const r=R[m.id];if(!r)return;if(r.tx===null){r.x=m.x;r.y=m.y;r.z=m.z;}r.tx=m.x;r.ty=m.y;r.tz=m.z;r.f=m.f;r.m=m.m;r.w=m.w;r.seen=0;if(isHost())K.coopSt(m.id,m);}
+  else if(m.t==='st'){const r=R[m.id];if(!r)return;if(r.tx===null){r.x=m.x;r.y=m.y;r.z=m.z;}r.tx=m.x;r.ty=m.y;r.tz=m.z;r.lv=m.lv|0;r.f=m.f;r.m=m.m;r.w=m.w;r.seen=0;if(isHost())K.coopSt(m.id,m);}
   else if(m.t==='ev'){if(m.id===host&&!isHost())K.coopEv(m);}
   else if(m.t==='say'){const r=R[m.id];if(!r)return;r.say=m.txt;r.sayT=6;K.sfx('coin');}};
  s.onclose=()=>{if(ws!==s)return;ws=null;me=null;dropAll();
@@ -117,7 +117,8 @@ window.KOR_TICK=dt=>{
   if(isHost()&&K.hasGuests()){snapT-=dt;if(snapT<=0){snapT=1/SNAP_HZ;send(Object.assign({t:'ev'},K.snap()));}}}
  const t=K.time;
  for(const id in R){const r=R[id],ud=r.g.userData;r.seen+=dt;if(r.tx===null){r.g.visible=false;r.el.style.display='none';continue;}
-  r.g.visible=r.seen<10;const k=Math.min(1,dt*10);r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;r.z+=(r.tz-r.z)*k;
+  r.g.visible=r.seen<10&&(r.lv|0)<=K.viewLv;// hráč na vyšším patře je skrytý (na minimapě zůstává)
+ const k=Math.min(1,dt*10);r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;r.z+=(r.tz-r.z)*k;
   let da=r.f-r.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));r.g.rotation.y+=da*Math.min(1,dt*12);
   r.g.position.set(r.x,r.y+(r.m?Math.abs(Math.sin(t*12))*.08:0),r.z);
   ud.legL.rotation.x=r.m?Math.sin(t*12)*.7:0;ud.legR.rotation.x=-ud.legL.rotation.x;
@@ -127,5 +128,5 @@ window.KOR_TICK=dt=>{
   r.el.style.display=r.g.visible?'':'none';const s=K.scr(r.x,r.y+2.1,r.z);r.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}
  mySayT-=dt;if(mySayT>0){myEl.style.display='';myEl.textContent=mySay;const s=K.scr(P.x,P.y+2.3,P.z);myEl.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}else myEl.style.display='none';
 };
-window.KOR_MAP=dot=>{for(const id in R){const r=R[id];if(r.tx!==null&&r.g.visible)dot(r.x,r.z,2,COL[r.slot%MAX],'#1b1030');}};
+window.KOR_MAP=dot=>{for(const id in R){const r=R[id];if(r.tx!==null&&r.seen<10)dot(r.x,r.z,2,COL[r.slot%MAX],'#1b1030');}};
 })();
