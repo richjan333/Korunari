@@ -268,8 +268,8 @@ const C={log:0x9a5530,plank:0xf0c27a,scrap:0xa7b0ba,wire:0xff7a1a,part:0xffd84a,
 const NM={log:'klády',plank:'prkna',scrap:'šrot',wire:'dráty',part:'součástky',panel:'solár',radio:'rádio',caps:'víčka',battery:'baterie',med:'léky',potato:'brambory',gear:'ozubená kola',stone:'kámen',iron:'železo'};
 const PRICE={log:2,plank:5,scrap:3,part:9,potato:4,iron:8};
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
-const DY=4.65,KX=2.0,KZ=4.35;
-const S0=()=>({v:4,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0,potato:0,iron:0},garden:{n:0,t:0},forge:{i:0,o:0}});
+const DY=4.65;
+const S0=()=>({v:5,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0,potato:0,iron:0},garden:{n:0,t:0},forge:{i:0,o:0}});
 const LS={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}},del:k=>{try{localStorage.removeItem(k);}catch(e){}}};
 let AC=null,MUTE=LS.get('kor_mute')==='1';
 function sfx(k){if(CUR){netTo(CUR.id,{k:'sfx',s:k});return;}if(!PERSONAL&&(k==='build'||k==='quest'||k==='level'))netAll({k:'sfx',s:k});if(MUTE)return;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
@@ -278,17 +278,25 @@ function sfx(k){if(CUR){netTo(CUR.id,{k:'sfx',s:k});return;}if(!PERSONAL&&(k==='
 const getProfiles=()=>{try{return JSON.parse(LS.get('kor_profiles'))||[];}catch(e){return [];}},setProfiles=a=>LS.set('kor_profiles',JSON.stringify(a));
 {const old=LS.get('korunari2');if(old&&!LS.get('kor_profiles')){const id='p'+Date.now().toString(36);setProfiles([{id,name:'Hráč'}]);LS.set('kor_'+id+'_1',old);LS.set('kor_active','kor_'+id+'_1');}if(old)LS.del('korunari2');}
 const V3IDS=['chop','plat','climb','caps','lift','mill','planks','hut','sleep','tower','helper','walk','bridge','scrap','shop','panel','solar','zap','radio'];
-const QIDS=['chop','fire','plat','climb','caps','lift','mill','planks','hut','sleep','kuse','terrace','bed','hire','walk','bridge','scrap','shop','panel','solar','zap','radio','gate','battery','axe','xbow','meds','station','call','garden','barrel','potato','sellfood','gears','wheel','stone','forge','iron','traps','palisade','kills','railbridge','drezina','ride','colony','dlv','signal','redmoon'];
+const QIDS=['chop','fire','plat','climb','caps','lift','mill','planks','hut','sleep','terrace','bed','hire','walk','bridge','scrap','shop','panel','solar','radio','gate','battery','axe','xbow','meds','station','call','garden','barrel','potato','sellfood','gears','wheel','stone','forge','iron','traps','palisade','kills','railbridge','drezina','ride','colony','dlv','signal','redmoon'];
 const QI={};QIDS.forEach((k,i)=>QI[k]=i);
+// úkoly do v4 (kuše na zábradlí 'kuse' a 'zap' z příběhu zmizely ve v5)
+const QIDS4=QIDS.slice(0,10).concat(['kuse'],QIDS.slice(10,19),['zap'],QIDS.slice(19)),QI4={};QIDS4.forEach((k,i)=>QI4[k]=i);
 function migrate(j){if(!j)return null;if(j.v===2){j.v=3;if(j.q>=7)j.q+=2;}
- if(j.v===3){j.v=4;let id=j.q<V3IDS.length?V3IDS[j.q]:null;id={tower:'kuse',helper:'terrace'}[id]||id;j.q=id?QI[id]:QIDS.length;const b=j.built||(j.built={});b.fire=1;if(b.tower){b.kuse=1;delete b.tower;}
-  j.helpers=0;j.looks=[];if(b.helper){delete b.helper;b.exW=1;b.bedW1=1;j.helpers=1;j.looks=[[0xff8a1f,0xffffff,0xd9a07a,0xffd23a]];if(j.q<QI.walk)j.q=QI.walk;}}
- return j.v===4?j:null;}
+ if(j.v===3){j.v=4;let id=j.q<V3IDS.length?V3IDS[j.q]:null;id={tower:'kuse',helper:'terrace'}[id]||id;j.q=id?QI4[id]:QIDS4.length;const b=j.built||(j.built={});b.fire=1;if(b.tower){b.kuse=1;delete b.tower;}
+  j.helpers=0;j.looks=[];if(b.helper){delete b.helper;b.exW=1;b.bedW1=1;j.helpers=1;j.looks=[[0xff8a1f,0xffffff,0xd9a07a,0xffd23a]];if(j.q<QI4.walk)j.q=QI4.walk;}}
+ // v5: kuše na zábradlí zmizela. Číslo úkolu se posune o vynechané úkoly před ním (kdo stál na kuši, pokračuje dalším úkolem);
+ // postavená/rozestavěná kuše zmizí a zaplacené suroviny se vrátí (víčka do peněženky, zbytek do skladu)
+ if(j.v===4){j.v=5;const q=j.q|0;j.q=q-['kuse','zap'].filter(k=>QI4[k]<q).length;const b=j.built||(j.built={}),pd=j.paid||{},st=j.store||(j.store=[]);let back=0;
+  for(const id of ['kuse','zap']){const was=b[id]||pd[id];delete b[id];const p=pd[id];delete pd[id];if(p)for(const k in p){const n=p[k]|0;if(k==='caps')j.caps=(j.caps|0)+n;else for(let i=0;i<n;i++)st.push(k);back+=n;}if(was)j.kuseGone=1;}
+  if(back)j.kuseBack=1;}
+ return j.v===5?j:null;}
 let ACTIVE=LS.get('kor_active');let ACT_INFO=null;
 let S=S0();
 if(ACTIVE){if(!GUEST)try{const j=migrate(JSON.parse(LS.get(ACTIVE)));if(j){S=Object.assign(S0(),j);S.st=Object.assign(S0().st,j.st);S.dem=Object.assign(S0().dem,j.dem||{});}}catch(e){}
  // prozkoumaná mapa (E3); starý save nebo nová hra: okolí základny je prozkoumané, ať start není černý
  if(S.exp)KL.loadExp(S.exp);else KL.seed(0,0,2,26);
+ if(S.kuseGone){delete S.kuseGone;setTimeout(()=>toast('Kuše na zábradlí zmizela. Automatická obrana přijde až s elektronikou.'+(S.kuseBack?' Suroviny máš zpátky (víčka a sklad).':'')),1500);delete S.kuseBack;}
  const m=ACTIVE.match(/^kor_(.+)_(\d|t)$/);if(m){const pr=getProfiles().find(p=>p.id===m[1]);ACT_INFO={pid:m[1],name:pr?pr.name:'?',slot:m[2]};}}
 const P={x:S.px,z:S.pz,lv:S.lv||0,y:KW.lvY(S.lv||0),kx:0,kz:0,work:0,atk:0,face:0,swing:0,full:0,hp:5,regen:0,climb:null,lock:false,hurt:0};
 let resetting=false;
@@ -569,7 +577,7 @@ function bTorch(){const g=new THREE.Group();g.position.set(TORCH[0],0,TORCH[1]);
 
 
 /* ---------- stavby ---------- */
-let MILL=null,SHOP=null,TUR=null,ORB=null,SOLAR=null,LIFT=null;
+let MILL=null,SHOP=null,SOLAR=null,LIFT=null;
 function pile(x,y,z,c,geo,rot){const arr=[];for(let i=0;i<12;i++){const m=mk(geo,c,false);m.position.set(x+(i%3)*.34-.34,y+.12+Math.floor(i/3)*.2,z);if(rot)m.rotation.x=Math.PI/2;m.visible=false;scene.add(m);arr.push(m);}return arr;}
 const showPile=(a,n)=>a.forEach((m,i)=>m.visible=i<n);
 const capStore=()=>S.built.sklad?100:10,LOGCAP=()=>S.built.sklad?50:10,cntS=t=>S.store.filter(i=>i===t).length;
@@ -621,10 +629,6 @@ function bShop(){const g=new THREE.Group();g.position.set(12.6,DY,-1.9);scene.ad
  CY(g,.06,.06,1.2,0x555566,1.1,2.8,-.5,6);const fan=B3(g,1,.08,.12,0xff3d8b,1.1,3.4,-.43);
  obs.push({x:12.6,z:-1.9,r:1.4,lv:1});
  SHOP={fan,spark:at(scene,mk(new THREE.IcosahedronGeometry(.12,0),BM(0xfff07a),false),11.4,DY+.9,-.5),sp:pile(9.8,DY,2.8,C.scrap,bx(.3,.2,.3)),pp:pile(14.6,DY,2.6,C.part,new THREE.CylinderGeometry(.16,.16,.12,8))};return g;}
-function bKuse(){const g=new THREE.Group();g.position.set(KX,DY,KZ);scene.add(g);B3(g,.5,.95,.5,0x6b4224,0,.48,0);B3(g,.7,.1,.7,0x8a5a32,0,.95,0);
- TUR=new THREE.Group();TUR.position.set(KX,DY+1.15,KZ);scene.add(TUR);B3(TUR,.26,.26,1,0x6b4224,0,0,0);B3(TUR,1.25,.08,.1,0x3a2a1a,0,0,.36);B3(TUR,.3,.3,.3,0xff3d8b,0,.12,-.42);
- obs.push({x:KX,z:KZ,r:.35,lv:1});if(S.built.zap)bZap();return g;}
-function bZap(){if(!TUR||ORB)return;CY(TUR,.2,.2,.42,0xff7a1a,0,.32,-.1,10);ORB=BALL(TUR,.17,BM(0x8af0ff),0,.68,-.1,false);return TUR;}
 function bSolar(){if(SOLAR||!S.built.hut)return;const g=new THREE.Group();g.position.set(-2.4,DY+2.3,-2.4);scene.add(g);
  const p=B3(g,2.2,.08,1.4,0x2a55ff,0,.3,0);p.rotation.x=-.45;for(let i=-1;i<=1;i++){const l=B3(g,.03,.09,1.42,0x9ab8ff,i*.55,.31,0,false);l.rotation.x=-.45;}
  B3(g,.1,.4,.1,0x555566,-.9,.1,.4);B3(g,.1,.4,.1,0x555566,.9,.1,.4);SOLAR=g;return g;}
@@ -658,7 +662,7 @@ for(const k in PC){const c=document.createElement('canvas');c.width=c.height=24;
 function pad(o){o.lv=o.lv||0;const y=o.lv?DY+.03:.045;o.mesh=new THREE.Mesh(new THREE.PlaneGeometry(o.rail?.9:1.5,o.rail?.9:1.5),new THREE.MeshBasicMaterial({map:TEX[o.kind],transparent:true,depthWrite:false,side:THREE.DoubleSide}));if(o.rail){o.mesh.position.set(o.rail[0],DY+1.05,o.rail[1]);o.mesh.rotation.y=o.rail[2];}else{o.mesh.rotation.x=-Math.PI/2;o.mesh.position.set(o.x,y,o.z);}scene.add(o.mesh);
  o.fill=new THREE.Mesh(new THREE.PlaneGeometry(o.rail?.75:1.25,o.rail?.75:1.25),new THREE.MeshBasicMaterial({color:PC[o.kind],transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide}));if(o.rail){o.fill.position.set(o.rail[0]+Math.sin(o.rail[2])*.01,DY+1.05,o.rail[1]+Math.cos(o.rail[2])*.01);o.fill.rotation.y=o.rail[2];const pst=mk(bx(.08,.9,.08),0x6b4224);pst.position.set(o.rail[0],DY+.5,o.rail[1]);scene.add(pst);o.post=pst;}else{o.fill.rotation.x=-Math.PI/2;o.fill.position.set(o.x,y+.005,o.z);}o.fill.scale.x=.001;scene.add(o.fill);
  o.el=document.createElement('div');o.el.className='lab';o.el.style.setProperty('--c',PC[o.kind]);labels.appendChild(o.el);o.t=0;o.txt='';o.warn=0;pads.push(o);return o;}
-const RAILP={kuse:[KX,4.47,Math.PI],zap:[KX+.6,4.47,Math.PI],exW:[-4.47,-.6,Math.PI/2],exN:[1.2,-4.47,0],walk:[4.47,-1.4,-Math.PI/2]};
+const RAILP={exW:[-4.47,-.6,Math.PI/2],exN:[1.2,-4.47,0],walk:[4.47,-1.4,-Math.PI/2]};
 const BLD=(id,x,z,lv,name,cost,show,build)=>pad({id,x,z,lv,kind:'build',name,cost,rail:RAILP[id],show:()=>!S.built[id]&&show(),build});
 const QA=k=>S.q>=QI[k];
 BLD('fire',4.2,6.2,0,'Ohniště',{log:4},()=>QA('fire'),bFire);
@@ -666,7 +670,6 @@ BLD('plat',0,0,0,'Plošina v korunách',{log:8},()=>QA('plat'),bPlat);
 BLD('lift',-2.3,7.1,0,'Kladka',{log:6,caps:10},()=>QA('lift')&&!!S.built.plat,bLift);
 BLD('mill',2.4,-2.7,1,'Pila',{log:10,caps:10},()=>QA('mill')&&!!S.built.plat,bMill);
 BLD('hut',-2.4,-2.4,1,'Chatrč',{plank:8,caps:15},()=>QA('hut')&&!!S.built.plat,bHut);
-BLD('kuse',KX,3.75,1,'Kuše na zábradlí',{plank:6,caps:20},()=>QA('kuse')&&!!S.built.plat,bKuse);
 BLD('exW',-3.6,-.6,1,'Lávka a západní terasa',{plank:10,caps:15},()=>QA('terrace'),()=>bTerrace('exW'));
 BLD('exN',1.2,-3.75,1,'Lávka a severní terasa',{plank:10,caps:15},()=>QA('terrace'),()=>bTerrace('exN'));
 let bedI=0;for(const tk of ['exW','exN'])for(const [id,x,z] of TERR[tk].beds){const i=bedI++;BLD(id,x,z,1,'Palanda pro pomocníka',{plank:6,caps:10},()=>QA('bed')&&!!S.built[tk],()=>bBed(id,x,z,i));}
@@ -682,7 +685,6 @@ pad({id:'storeIn',x:-2.9,z:1.4,lv:1,kind:'in',name:'Sklad',show:()=>!!S.built.sk
 BLD('boots',-4.4,8.8,0,'Boty z pneumatik',{caps:35},()=>!!S.built.mill,null);
 BLD('shop',12.6,-1.9,1,'Dílna',{plank:10,scrap:8},()=>QA('shop')&&!!S.built.walk,bShop);
 BLD('solar',.4,-.8,1,'Solár na střechu',{panel:1,wire:4,part:4},()=>QA('solar')&&!!S.built.hut,bSolar);
-BLD('zap',KX,3.75,1,'Elektrifikovat kuši',{part:6,wire:4,caps:60},()=>QA('zap')&&!!S.built.kuse,bZap);
 pad({id:'sell',x:13.2,z:8.2,kind:'sell',name:'Výkup',show:()=>true});
 BLD('gate',78.6,0,0,'Rozebrat zátaras',{caps:20},()=>QA('gate'),bGate);
 BLD('axe',14.8,0,1,'Dílna: ocelová sekera',{part:4,scrap:4},()=>QA('axe')&&!!S.built.shop,bCraft);
@@ -735,7 +737,6 @@ const Q=[
  {id:'planks',lv:1,t:'Vyvez klády nahoru, nařež prkna a prodej jich 5.',f:()=>S.st.sold_plank>=5,p:()=>Math.min(S.st.sold_plank,5)+'/5'},
  {id:'hut',lv:1,t:'Postav na plošině chatrč.',f:()=>!!S.built.hut},
  {id:'sleep',lv:1,t:'Vyspi se v chatrči. Spát jde od soumraku.',f:()=>!!S.st.slept},
- {id:'kuse',lv:1,t:'Postav kuši na zábradlí. Střílí po mrtvolácích pod základnou.',f:()=>!!S.built.kuse},
  {id:'terrace',lv:1,t:'Rozšiř základnu lávkou a terasou. Západní, nebo severní?',f:()=>!!(S.built.exW||S.built.exN)},
  {id:'bed',lv:1,t:'Postav na terase palandu pro pomocníka.',f:()=>bedsBuilt().length>0},
  {id:'hire',lv:1,t:'Přijmi přeživšího, který přiběhne z lesa.',f:()=>S.helpers>0},
@@ -745,7 +746,6 @@ const Q=[
  {id:'shop',lv:2,t:'Postav na východní plošině dílnu. Ze šrotu dělá součástky.',f:()=>!!S.built.shop},
  {id:'panel',lv:2,t:'Najdi solární panel (obchod POTRAVINY ve vesnici, nebo vagon na trati jižně od základny) a sežeň 4 dráty.',f:()=>(solHave('panel')>=1&&solHave('wire')>=4)||!!S.built.solar,p:()=>'panel '+Math.min(solHave('panel'),1)+'/1 · dráty '+Math.min(solHave('wire'),4)+'/4'},
  {id:'solar',lv:2,t:'Dej solár na střechu chatrče. V noci se rozsvítí.',f:()=>!!S.built.solar},
- {id:'zap',lv:2,t:'Elektrifikuj kuši.',f:()=>!!S.built.zap},
  {id:'radio',lv:2,t:'Prohledej poštu na konci silnice.',f:()=>!!S.st.radio},
  {id:'gate',lv:3,t:'Za pumpou je zátaras. Rozeber ho, za ním je město.',f:()=>!!S.built.gate},
  {id:'battery',lv:3,t:'Ve městě vytrhni z aut 3 baterie.',f:()=>S.st.bat>=3,p:()=>Math.min(S.st.bat||0,3)+'/3'},
@@ -793,7 +793,7 @@ function qTarget(){const id=S.q<Q.length?Q[S.q].id:null,pp=k=>{const p=padBy(k);
  else if(id==='colony')t=[120,15,0];
  else if(id==='dlv')t=DLV.map(r=>pp(r[0])).find(Boolean)||null;
  else if(id==='redmoon')t=P.lv?null:pp('climbUp');
- else if(id)t=pp({fire:'fire',plat:'plat',climb:'climbUp',lift:'lift',mill:'mill',hut:'hut',sleep:'sleep',kuse:'kuse',walk:'walk',bridge:'bridge',shop:'shop',solar:'solar',zap:'zap',gate:'gate',axe:'axe',xbow:'xbow',station:'station',call:'listen',garden:'garden',barrel:'barrel',wheel:'wheel',forge:'forge',palisade:'palisade',railbridge:'railbridge',drezina:'drezina',ride:'rideA',signal:'signal'}[id]);
+ else if(id)t=pp({fire:'fire',plat:'plat',climb:'climbUp',lift:'lift',mill:'mill',hut:'hut',sleep:'sleep',walk:'walk',bridge:'bridge',shop:'shop',solar:'solar',gate:'gate',axe:'axe',xbow:'xbow',station:'station',call:'listen',garden:'garden',barrel:'barrel',wheel:'wheel',forge:'forge',palisade:'palisade',railbridge:'railbridge',drezina:'drezina',ride:'rideA',signal:'signal'}[id]);
  if(t&&t[2]!==P.lv&&!P.climb){const c=pp(P.lv?'climbDown':'climbUp');if(c)return c;}return t;}
 
 /* ---------- UI ---------- */
@@ -919,10 +919,8 @@ function faint(){if(redNight)redFail=true;S.items.length=0;P.hp=3;P.kx=P.kz=0;P.
  toast('Omdlel jsi. Někdo tě vytáhl do bezpečí, ale batoh je pryč.');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<6){e.x+=8;e.z+=8;}save();}
 function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;unadd(e.g);const r={rat:2,zombie:3,dog:5,boss:30}[e.type];if(e.type==='zombie'||e.type==='boss')S.st.kills=(S.st.kills||0)+1;if(e.type==='boss'){S.st.boss=1;toast('Obr padl! Lékárna v nemocnici je volná.');sfx('level');}S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
 // vis = jen obrázek u hosta (zásah počítá zakladatel); zakladatel posílá šípy a blesky hostům jako 'fx'
-function arrow(e,sx,sy,sz,vis){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));addDyn(m);const a={m,e,t:0,vis,sx:sx==null?KX:sx,sy:sy==null?DY+1.2:sy,sz:sz==null?KZ:sz};ARR.push(a);if(!vis&&!GUEST)netAll({k:'fx',a:'a',e:e.id,s:[r2(a.sx),r2(a.sy),r2(a.sz)]});}
+function arrow(e,sx,sy,sz,vis){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));addDyn(m);const a={m,e,t:0,vis,sx,sy,sz};ARR.push(a);if(!vis&&!GUEST)netAll({k:'fx',a:'a',e:e.id,s:[r2(a.sx),r2(a.sy),r2(a.sz)]});}
 function startRide(d){const fx=d>0?15:100,tx=d>0?100:15;P.ride={t:0,fx,tx};if(DREZ)DREZ.position.set(fx,0,31);P.kx=P.kz=0;sfx('build');}
-function zap(e,vis){if(!vis&&!GUEST)netAll({k:'fx',a:'z',e:e.id});const pts=[];const sx=KX,sy=DY+1.85,sz=KZ;for(let i=0;i<=6;i++){const k=i/6,j=i&&i<6;pts.push(new THREE.Vector3(sx+(e.x-sx)*k+(j?rr(-.4,.4):0),sy+(.8-sy)*k+(j?rr(-.3,.3):0),sz+(e.z-sz)*k+(j?rr(-.4,.4):0)));}
- const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8af0ff}));addDyn(l);ZAP.push({l,t:.14});}
 function startClimb(up,l){l=l||KW.link('ladder');const c=KW.climbPath(l,up,P.x,P.z);P.climb={pts:c.pts,t:0,up,from:c.from,to:c.to};P.kx=P.kz=0;}
 
 /* ---------- vstup ---------- */
@@ -934,7 +932,7 @@ const pup=e=>{if(jo&&e.pointerId===jo.id){jo=null;jx=jy=0;joy.style.display='non
 
 /* ---------- načtení stavu ---------- */
 function buildAll(){
-for(const id of ['torch','fire','plat','hut','lift','sklad','mill','walk','kuse','exW','exN','bridge','shop','gate','garden','barrel','wheel','forge','palisade','railbridge','drezina','signal','station'])if(S.built[id])({gate:bGate,garden:bGarden,barrel:bBarrel,wheel:bWheel,forge:bForge,palisade:bPalisade,railbridge:bRailBridge,drezina:bDrez,signal:bSignal,station:bStation,torch:bTorch,sklad:bSklad,fire:bFire,plat:bPlat,hut:bHut,lift:bLift,mill:bMill,walk:bWalk,kuse:bKuse,exW:()=>bTerrace('exW'),exN:()=>bTerrace('exN'),bridge:bBridge,shop:bShop})[id]();
+for(const id of ['torch','fire','plat','hut','lift','sklad','mill','walk','exW','exN','bridge','shop','gate','garden','barrel','wheel','forge','palisade','railbridge','drezina','signal','station'])if(S.built[id])({gate:bGate,garden:bGarden,barrel:bBarrel,wheel:bWheel,forge:bForge,palisade:bPalisade,railbridge:bRailBridge,drezina:bDrez,signal:bSignal,station:bStation,torch:bTorch,sklad:bSklad,fire:bFire,plat:bPlat,hut:bHut,lift:bLift,mill:bMill,walk:bWalk,exW:()=>bTerrace('exW'),exN:()=>bTerrace('exN'),bridge:bBridge,shop:bShop})[id]();
 for(const [id,x,z] of TRP)if(S.built[id])bTrap(id,x,z);
 {let i=0;for(const tk of ['exW','exN'])for(const [id,x,z] of TERR[tk].beds){if(S.built[id])bBed(id,x,z,i);i++;}}
 {const bb=bedsBuilt();for(let i=0;i<S.helpers;i++)makeHelper(S.looks[i]||LOOKS[i%4],bb[i]);}}
@@ -981,8 +979,7 @@ function snap(){const nd=[];nodes.forEach((n,i)=>{if(!n.alive)nd.push([i,-1]);el
  return {k:'snap',S:s,nd,red:redNight?1:0,pl,
   E:E.filter(e=>!e.dead).map(e=>[e.id,e.type,r2(e.x),r2(e.z),r2(e.face||0),e.fl>0?1:0]),
   H:HPS.map(h=>[r2(h.x),r2(h.y),r2(h.z),r2(h.face||0),h.up?1:0,h.txt||'',h.c,h.it||'log']),
-  SV:SV?[r2(SV.x),r2(SV.z),SV.st,SV.look,r2(SV.face||0)]:null,tr:TUR?r2(TUR.rotation.y):null};}
-let TURT=0;
+  SV:SV?[r2(SV.x),r2(SV.z),SV.st,SV.look,r2(SV.face||0)]:null};}
 function applySnap(m){const ob=S.built,myIt=S.items;Object.assign(S,m.S);S.items=myIt;
  if(!SNAP0){SNAP0=true;buildAll();$('#intro').classList.add('hide');$('#menu').classList.add('hide');run=true;last=performance.now();toast('Jsi ve světě zakladatele. Víčka máte společná, batoh je tvůj.');}
  else for(const id in S.built)if(!ob[id]){const p=pads.find(q=>q.id===id&&q.kind==='build');if(p&&p.build&&id!=='hire'){const g=p.build();if(g&&g.isObject3D)animBuild(g);dust(p.x,p.lv?DY:0,p.z,16);}}
@@ -995,10 +992,10 @@ function applySnap(m){const ob=S.built,myIt=S.items;Object.assign(S,m.S);S.items
   if(!e){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);addDyn(g);e={id,type,x,z,g,sc:type==='boss'?1.9:1,remote:1,dead:false,hx:x,hz:z,face:f};E.push(e);}
   e.tx=x;e.tz=z;e.face=f;if(fl1)e.fl=.15;}
  for(let i=E.length-1;i>=0;i--)if(!seen[E[i].id]){unadd(E[i].g);E.splice(i,1);}
- HSNAP=m.H;SVSNAP=m.SV;if(TUR&&m.tr!=null)TURT=m.tr;redNight=!!m.red;PL=m.pl;
+ HSNAP=m.H;SVSNAP=m.SV;redNight=!!m.red;PL=m.pl;
  const me=NET&&m.pl[NET.id];if(me){S.items=me.it;if(me.hp<P.hp){P.hurt=.35;sfx('hurt');}P.hp=me.hp;GW=me.w;}}
 function coopEv(m){if(m.k==='snap'){if(GUEST)applySnap(m);return;}
- if(m.k==='fx'){if(!GUEST)return;const e=E.find(q=>q.id===m.e);if(e){if(m.a==='z')zap(e,1);else arrow(e,m.s[0],m.s[1],m.s[2],1);}return;}
+ if(m.k==='fx'){if(!GUEST)return;const e=E.find(q=>q.id===m.e);if(e){arrow(e,m.s[0],m.s[1],m.s[2],1);}return;}
  if(m.k==='toast')toast(m.m);else if(m.k==='ban')banner(m.h,m.p);else if(m.k==='fl')fl(m.txt,m.x,m.z,m.col,m.y);else if(m.k==='sfx')sfx(m.s);
  else if(m.k==='kb'){P.kx=m.kx;P.kz=m.kz;}
  else if(m.k==='tp'){P.climb=null;P.ride=null;P.x=m.x;P.y=m.y;P.z=m.z;P.lv=m.lv;tgt.set(P.x,P.y,P.z);}}
@@ -1038,7 +1035,7 @@ const cRed=new THREE.Color(0x5a1428),DAYL=160,cDay=new THREE.Color(0x8fd8ff),cDu
 let phase=0,sleepT=0,slept=false,fullMsg=0,autoT=0,forgeT=0,gardT=0,redNight=false,redFail=false,cityT=0;
 const LVN=['','SMRKOVÝ LES','ROZPADLÁ VESNICE','SÍDLIŠTĚ','ZAHRÁDKA','STARÝ MLÝN','LOM A KOVÁRNA','OBRANA','DREZÍNA','KOLONIE','RUDÝ MĚSÍC'];
 const LVS=['','','Za potokem je vesnice','Za zátarasem čeká město','Kolonie radí: pěstuj','Voda roztočí kola','Kámen a železo','Ubraň základnu','Koleje do města','Lidé ve městě','Vydrž do rána'];
-let time=0,run=false,saveT=0,spT=2,millT=0,shopT=0,liftT=0,towT=0,night=false,prevNight=false,warnDay=-1;
+let time=0,run=false,saveT=0,spT=2,millT=0,shopT=0,liftT=0,night=false,prevNight=false,warnDay=-1;
 const tgt=new THREE.Vector3(P.x,P.y,P.z);lvShow=VIEWLV=P.lv;
 function update(dt){
  time+=dt;S.time+=dt;
@@ -1149,7 +1146,7 @@ function update(dt){
   const cx=P.lv?0:P.x,cz=P.lv?0:P.z,a=rnd()*6.283,r=rr(12,16),x=clamp(cx+Math.cos(a)*r,-36,S.built.gate?125:S.built.bridge?78:19),z=clamp(cz+Math.sin(a)*r,-40,40),far=Math.hypot(x-P.x,z-P.z)>9&&Math.abs(x-21.9)>2;
   if(redNight){spT=1;const a2=rnd()*6.283,x2=Math.cos(a2)*rr(13,17),z2=Math.sin(a2)*rr(13,17);if(nz<18)spawnE('zombie',x2,z2);if(!E.some(e=>e.type==='boss')&&rnd()<.08)spawnE('boss',x2,z2);}
   else if(S.built.gate&&P.x>82&&!P.lv&&nz<7&&far)spawnE('zombie',clamp(x,83,125),z);
-  else if(night&&far&&nz<(S.built.kuse?7:5)+(S.q>=QI.scrap?2:0))spawnE('zombie',x,z);
+  else if(night&&far&&nz<5+(S.q>=QI.scrap?2:0))spawnE('zombie',x,z);
   if(S.built.gate&&!S.st.boss&&!E.some(e=>e.type==='boss')&&Math.hypot(P.x-104,P.z-13)<18)spawnE('boss',104,15.5);
   else if(!night&&!P.lv&&P.x<21&&far&&nr<2&&rnd()<.35)spawnE('rat',x,z);
   if(S.built.bridge&&nd<3){const x2=rr(30,62),z2=(rnd()<.5?-1:1)*rr(5,14);if(Math.hypot(x2-P.x,z2-P.z)>12)spawnE('dog',x2,z2);}}
@@ -1167,11 +1164,6 @@ function update(dt){
   if(e.cd>0)e.cd-=dt;if(ground&&dp<.9&&e.cd<=0){e.cd=1.3;if(TG)asG(TG,()=>hurtP(e));else{PERSONAL=true;hurtP(e);PERSONAL=false;}}
   e.g.scale.setScalar((e.sc||1)*(e.fl>0?1.2:1));if(e.fl>0)e.fl-=dt;}
  for(let i=E.length-1;i>=0;i--)if(E[i].dead)E.splice(i,1);}
- // věž
- if(S.built.kuse&&TUR&&!GUEST){towT-=dt;let be=null,bd=12;for(const e of E){if(e.type==='zombie'&&!night)continue;const d=Math.hypot(e.x-KX,e.z-KZ);if(d<bd){bd=d;be=e;}}
-  if(be){TUR.rotation.y=Math.atan2(be.x-KX,be.z-KZ);if(towT<=0){if(S.built.zap&&S.built.solar){towT=.45;zap(be);dmg(be,2);}else{towT=.8;arrow(be);}}}
-  if(ORB)ORB.scale.setScalar(1+Math.sin(time*9)*.15);}
- else if(GUEST&&TUR){let da=TURT-TUR.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));TUR.rotation.y+=da*Math.min(1,dt*12);if(ORB)ORB.scale.setScalar(1+Math.sin(time*9)*.15);}
  for(let i=BA.length-1;i>=0;i--){const b=BA[i];b.t+=dt;const k=(b.t-b.d)/.45;if(k<0)continue;b.m.visible=true;if(k>=1){b.m.position.y=b.ty;b.m.scale.copy(b.sc);BA.splice(i,1);continue;}const e=1-(1-k)**3,sc=.4+.6*e;b.m.position.y=b.ty+(1-e)*3;b.m.scale.set(b.sc.x*sc,b.sc.y*sc,b.sc.z*sc);}
  for(let i=DUST.length-1;i>=0;i--){const d=DUST[i];d.t+=dt;d.vy-=12*dt;d.m.position.x+=d.vx*dt;d.m.position.y=Math.max(0,d.m.position.y+d.vy*dt);d.m.position.z+=d.vz*dt;d.m.scale.setScalar(Math.max(.01,1-d.t/.9));if(d.t>.9){unadd(d.m);DUST.splice(i,1);}}
  for(let i=FLY.length-1;i>=0;i--){const f=FLY[i];f.t+=dt/.32;const k=Math.min(1,f.t);f.m.position.set(f.a[0]+(f.b[0]-f.a[0])*k,f.a[1]+(f.b[1]-f.a[1])*k+Math.sin(k*Math.PI)*1.1,f.a[2]+(f.b[2]-f.a[2])*k);f.m.rotation.y+=dt*10;if(k>=1){unadd(f.m);FLY.splice(i,1);}}
@@ -1296,7 +1288,7 @@ else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,coopReq,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
+window.__dbg={migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
 }
 </script>
 <script src="net.js"></script>

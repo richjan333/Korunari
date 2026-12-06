@@ -68,13 +68,13 @@ const toTree = pg => pg.evaluate(() => {
   await A.pg.evaluate(() => { __dbg.spawnE('dog', __dbg.P.x + 6, __dbg.P.z); });
   await B.pg.waitForFunction(() => __dbg.E.some(e => e.type === 'dog'), null, { timeout: 10000 }).catch(() => {});
   ok(await B.pg.evaluate(() => __dbg.E.some(e => e.type === 'dog')), 'host vidí psa ze snímku');
-  // počítadlo u hosta: zachytí šíp/blesk, i když zmizí dřív, než se stihneme podívat
-  await B.pg.evaluate(() => { window.__fx = [0, 0]; const a = __dbg.ARR, z = __dbg.ZAP, pa = a.push, pz = z.push;
-    a.push = function (...x) { __fx[0]++; return pa.apply(this, x); }; z.push = function (...x) { __fx[1]++; return pz.apply(this, x); }; });
-  await A.pg.evaluate(() => { const e = __dbg.E.find(q => q.type === 'dog'); __dbg.arrow(e, __dbg.P.x, 1.2, __dbg.P.z); __dbg.zap(e); });
-  await B.pg.waitForFunction(() => __fx[0] && __fx[1], null, { timeout: 5000 }).catch(() => {});
+  // počítadlo u hosta: zachytí šíp, i když zmizí dřív, než se stihneme podívat
+  await B.pg.evaluate(() => { window.__fx = [0]; const a = __dbg.ARR, pa = a.push;
+    a.push = function (...x) { __fx[0]++; return pa.apply(this, x); }; });
+  await A.pg.evaluate(() => { const e = __dbg.E.find(q => q.type === 'dog'); __dbg.arrow(e, __dbg.P.x, 1.2, __dbg.P.z); });
+  await B.pg.waitForFunction(() => __fx[0], null, { timeout: 5000 }).catch(() => {});
   const fx = await B.pg.evaluate(() => __fx);
-  ok(fx[0] > 0 && fx[1] > 0, 'host vidí šíp i blesk zakladatele (' + fx + ')');
+  ok(fx[0] > 0, 'host vidí šíp zakladatele (' + fx + ')');
   // host seká, výsledek počítá zakladatel a Bára ho dostane do svého batohu
   await B.pg.click('#bPlay').catch(() => {});
   await toTree(B.pg);
