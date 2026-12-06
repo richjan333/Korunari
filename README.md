@@ -41,6 +41,14 @@ Postup se ukládá do localStorage prohlížeče.
   Úsek mezi body max 4 m, cena 1 klubko drátů za 3 m. Nástroj zapne **detailní pohled** (ostré vykreslení,
   přiblížení; ručně klávesa V). C sníží všechny zdi před hráčem.
 
+## Textury povrchů (Vzhled)
+
+Post-apo textury v `textures/` (64×64, generuje `tools/gen_textures.py`) se skládají do jednoho atlasu 3×3 a násobí barvu materiálu.
+Druh textury vybírá shader podle výsledné barvy pixelu a tvaru plochy: hnědá vodorovná = prkna, hnědá hranatá svislá = prkenná zeď nebo trám,
+zaoblená svislá = kůra, zelená = tráva, šedá = plech nebo beton, rudá = rez, na zemi hnědá a písková = hlína.
+Mapuje se ve světových souřadnicích podle dominantní osy normály, jeden texel odpovídá zhruba jednomu pixelu (při 3×), takže textura nezrní.
+Textury mají stavby a stromy (define `KTEX`) a zem (`KGND`), postavy a předměty ne. Volba Vypnuté / Jemné / Výrazné se ukládá do `kor_tex`.
+
 ## Testy
 `tests/run-all.sh` spustí dočasný server na portu 18099 a všechny `tests/*.cjs` (Node + Playwright).
 Proměnné: `PW` (cesta k playwright-core), `CHROME` (binárka prohlížeče) a `CHROME_ARGS`. Bez GPU běží SwiftShader,

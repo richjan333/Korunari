@@ -147,7 +147,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
   <p class="muted" id="who"></p>
   <div class="row"><button class="btn" id="bPlay">Hrát</button><button class="btn alt" id="bProf">Profily a pozice</button></div>
 </div></div>
-<div class="ov hide" id="look"><div class="box"><h1 style="font-size:32px">Vzhled</h1><div class="sub">Styl světa (hra se znovu načte, postup zůstane)</div><div class="slots" id="lookW"></div><div class="sub">Popisky ve světě (klávesa L, podržený Alt ukáže všechny)</div><div class="slots" id="lookL"></div><div class="sub">Rozlišení pixel artu (menší pixel = jemnější obraz, víc práce pro grafiku)</div><div class="slots" id="lookP"></div><div class="sub">Barevný filtr (jen pro pixel art)</div><div class="slots" id="lookF"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="lookM">Zvuk</button><button class="btn alt" id="lookX">Zavřít</button></div></div></div>
+<div class="ov hide" id="look"><div class="box"><h1 style="font-size:32px">Vzhled</h1><div class="sub">Styl světa (hra se znovu načte, postup zůstane)</div><div class="slots" id="lookW"></div><div class="sub">Popisky ve světě (klávesa L, podržený Alt ukáže všechny)</div><div class="slots" id="lookL"></div><div class="sub">Rozlišení pixel artu (menší pixel = jemnější obraz, víc práce pro grafiku)</div><div class="slots" id="lookP"></div><div class="sub">Textury povrchů (dřevo, rez, beton, tráva)</div><div class="slots" id="lookT"></div><div class="sub">Barevný filtr (jen pro pixel art)</div><div class="slots" id="lookF"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="lookM">Zvuk</button><button class="btn alt" id="lookX">Zavřít</button></div></div></div>
 <div class="ov hide" id="menu"><div class="box" id="menuBox"></div></div>
 <div class="ov hide" id="dlg"><div class="box">
   <p id="dlgT">Smazat?</p>
@@ -223,7 +223,7 @@ const LMT=new THREE.DataTexture(KL.data,KL.N,KL.N,THREE.RGBAFormat);LMT.magFilte
 // světla na mřížce (E4): LT0 pro patro 0, LT1 pro plošiny v patře 1
 const mkLT=a=>{const t=new THREE.DataTexture(a,KL.N,KL.N,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;},LT0=mkLT(KL.lt0),LT1=mkLT(KL.lt1),LT2=mkLT(KL.lt2);
 const CUT_AURA=false;// výřez (průhledný kruh) kolem hráče: true = zapnout
-const CUT={uLMlv:{value:0},uLM:{value:LMT},uLT0:{value:LT0},uLT1:{value:LT1},uLT2:{value:LT2},uFlick:{value:1},uLMR:{value:new THREE.Vector4(0,0,1/KL.N,0)},uPS:{value:new THREE.Vector2(-9999,-9999)},uPR:{value:60},uPY:{value:0},uPZ:{value:0},uLvView:{value:0},uLvFL:{value:99},uLvFade:{value:0},uLvDim:{value:.75}};
+const CUT={uLMlv:{value:0},uLM:{value:LMT},uLT0:{value:LT0},uLT1:{value:LT1},uLT2:{value:LT2},uFlick:{value:1},uLMR:{value:new THREE.Vector4(0,0,1/KL.N,0)},uPS:{value:new THREE.Vector2(-9999,-9999)},uPR:{value:60},uPY:{value:0},uPZ:{value:0},uLvView:{value:0},uLvFL:{value:99},uLvFade:{value:0},uLvDim:{value:.75},uTexA:{value:null},uTexK:{value:0},uTexS:{value:.5},uTexM:{value:new Array(9).fill(1)}};
 const VWP='#include <begin_vertex>\nvec4 wpc=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nwpc=instanceMatrix*wpc;\n#endif\nvWPc=(modelMatrix*wpc).xyz;';
 // patra (E1): LVF = patro objektu (define u kopií materiálů v LVG[lv≠0], jinak 0). Patro uLvFL se při lezení rozpouští
 // ditherem (uLvFade = podíl zahozených pixelů), patra pod uLvView se ztmaví na uLvDim.
@@ -232,12 +232,49 @@ const LVSH='uniform float uLvView;\nuniform float uLvFL;\nuniform float uLvFade;
 // BM materiály (pady, ukazatel úkolu, oheň, okna) ho nemají, takže zůstávají čitelné a svítí do tmy samy
 // světla: RGB stálé světlo, A blikající oranžové (oheň, louč) × uFlick; přičtou se k okolnímu jasu
 const LMSH='uniform float uLMlv;\nuniform sampler2D uLM;\nuniform sampler2D uLT0;\nuniform sampler2D uLT1;\nuniform sampler2D uLT2;\nuniform vec4 uLMR;\nuniform float uFlick;\nvec3 korLt(sampler2D s,vec2 uv){vec4 l=texture2D(s,uv);return (l.rgb+vec3(1.,.55,.2)*l.a*uFlick)*1.9922;}\nvec3 korLM(vec3 c,vec3 p){vec2 uv=(p.xz-uLMR.xy)*uLMR.z;vec4 t=texture2D(uLM,uv);float a=t.a,k=a<.5?mix(.08,.35,a*2.):mix(.35,1.,a*2.-1.),sa=a<.5?.35:mix(.35,1.,a*2.-1.);return mix(vec3(dot(c,vec3(.299,.587,.114))),c,sa)*k*(t.rgb*1.9922+korLt(uLT0,uv));}\nvec3 korL1(vec3 c,vec3 p){return c*(1.+korLt(uLT1,(p.xz-uLMR.xy)*uLMR.z));}\nvec3 korL2(vec3 c,vec3 p){return c*(1.+korLt(uLT2,(p.xz-uLMR.xy)*uLMR.z));}\n';
-function cutFn(sh){Object.assign(sh.uniforms,CUT);
+// textury (post-apo, textures/*.png): atlas 3×3, vzorek podle světové pozice (dominantní osa normály),
+// druh podle výsledné barvy pixelu (hnědá = dřevo/kůra/hlína, zelená = tráva, šedá = plech/beton, rudá = rez).
+// KTEX = stavby a stromy (cutFn), KGND = zem (flat/disc). Postavy a předměty textury nemají.
+const TEXSH='uniform sampler2D uTexA;\nuniform float uTexK;\nuniform float uTexS;\nuniform float uTexM[9];\n'+
+ 'vec3 korTx(float t,vec2 p){vec2 u=(fract(p*uTexS)+vec2(mod(t,3.),floor(t/3.)))/3.;return texture2D(uTexA,u).rgb/uTexM[int(t)];}\n';
+const TEXFS=`#if defined(KTEX)||defined(KGND)
+if(uTexK>0.){vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz),an=abs(wn),c=diffuseColor.rgb;
+ float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=mx>.001?(mx-mn)/mx:0.,h=0.;
+ if(mx-mn>.001){if(mx==c.r)h=mod((c.g-c.b)/(mx-mn),6.);else if(mx==c.g)h=(c.b-c.r)/(mx-mn)+2.;else h=(c.r-c.g)/(mx-mn)+4.;h/=6.;}
+ bool up=an.y>.7;float t=-1.,k=1.;
+ if(sat<.16){if(mx>.12)
+#ifdef KGND
+  {t=7.;k=.7;}
+#else
+  {t=mx<.5?6.:7.;}
+#endif
+ }else if(h<.025||h>.95){if(sat<.75)t=6.;}
+ else if(h<.16){if(!(mx>.9&&sat>.6))
+#ifdef KGND
+  t=5.;
+#else
+  {if(up)t=mx<.35?2.:0.;else if(max(an.x,an.z)<.96)t=3.;else t=mx<.35?2.:1.;}
+#endif
+ }else if(h<.45){
+#ifdef KGND
+  t=4.;
+#else
+  t=4.;k=.6;
+#endif
+ }
+ if(t>=0.){vec3 q=vWPc;vec2 p=an.x>an.y&&an.x>an.z?q.zy:(an.y>an.z?q.xz:q.xy);
+  diffuseColor.rgb*=mix(vec3(1.),korTx(t,p),uTexK*k);}}
+#endif
+`;
+function texIn(sh){sh.uniforms.uTexA=CUT.uTexA;sh.uniforms.uTexK=CUT.uTexK;sh.uniforms.uTexS=CUT.uTexS;sh.uniforms.uTexM=CUT.uTexM;
+ if(!sh.fragmentShader.includes('#include <normal_fragment_maps>'))return;
+ sh.fragmentShader='#if defined(KTEX)||defined(KGND)\n'+TEXSH+'#endif\n'+sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+TEXFS);}
+function cutFn(sh){Object.assign(sh.uniforms,CUT);texIn(sh);
  sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
  sh.fragmentShader='uniform vec2 uPS;\nuniform float uPR;\nuniform float uPY;\nuniform float uPZ;\nvarying vec3 vWPc;\n#ifndef LVF\n#define LVF 0\n#endif\n'+LVSH+LMSH+sh.fragmentShader.replace('void main() {','void main() {\n{float dl=length(gl_FragCoord.xy-uPS);if(dl<uPR&&vWPc.y>uPY&&gl_FragCoord.z<uPZ){if(dl<uPR*.7||mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.0)<1.0)discard;}}\nif(float(LVF)==uLvFL&&korBay(gl_FragCoord.xy)<uLvFade)discard;')
   .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-float(LVF),0.,1.));\n#if LVF==1\ngl_FragColor.rgb=korL1(gl_FragColor.rgb,vWPc);\n#elif LVF==2\ngl_FragColor.rgb=korL2(gl_FragColor.rgb,vWPc);\n#else\nif(abs(float(LVF)-uLMlv)<.5)gl_FragColor.rgb=korLM(gl_FragColor.rgb,vWPc);\n#endif');}
 // ztmavení nižších pater pro materiály bez výřezu (zem, postavy): patro podle výšky pixelu
-function dimFn(sh){sh.uniforms.uLvView=CUT.uLvView;sh.uniforms.uLvDim=CUT.uLvDim;sh.uniforms.uLMlv=CUT.uLMlv;sh.uniforms.uLM=CUT.uLM;sh.uniforms.uLMR=CUT.uLMR;sh.uniforms.uLT0=CUT.uLT0;sh.uniforms.uLT1=CUT.uLT1;sh.uniforms.uLT2=CUT.uLT2;sh.uniforms.uFlick=CUT.uFlick;
+function dimFn(sh){texIn(sh);sh.uniforms.uLvView=CUT.uLvView;sh.uniforms.uLvDim=CUT.uLvDim;sh.uniforms.uLMlv=CUT.uLMlv;sh.uniforms.uLM=CUT.uLM;sh.uniforms.uLMR=CUT.uLMR;sh.uniforms.uLT0=CUT.uLT0;sh.uniforms.uLT1=CUT.uLT1;sh.uniforms.uLT2=CUT.uLT2;sh.uniforms.uFlick=CUT.uFlick;
  sh.vertexShader='varying vec3 vWPc;\n'+sh.vertexShader.replace('#include <begin_vertex>',VWP);
  sh.fragmentShader='uniform float uLvView;\nuniform float uLvDim;\nvarying vec3 vWPc;\n'+LMSH+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat korL=vWPc.y<-2.?floor((vWPc.y+.5)/4.65):max(0.,floor((vWPc.y+.5)/4.65));gl_FragColor.rgb*=mix(1.,uLvDim,clamp(uLvView-korL,0.,1.));if(abs(korL-uLMlv)<.5)gl_FragColor.rgb=korLM(gl_FragColor.rgb,vWPc);else if(korL<.5){}else if(korL<1.5)gl_FragColor.rgb=korL1(gl_FragColor.rgb,vWPc);else gl_FragColor.rgb=korL2(gl_FragColor.rgb,vWPc);');}
 
@@ -255,8 +292,9 @@ function mkMat(c){if(TOON)return new THREE.MeshToonMaterial({color:c,gradientMap
  if(RSTYLE==='paper'){o.bumpMap=BUMP;o.bumpScale=.025;col.lerp(new THREE.Color(1,.97,.9),.18);}
  if(RSTYLE==='real'){o.roughness=.88;const l=col.r*.3+col.g*.59+col.b*.11;col.lerp(new THREE.Color(l,l,l),.32);col.multiplyScalar(.92);}
  return new THREE.MeshStandardMaterial(o);}
-const M=c=>{if(MC[c])return MC[c];const m=mkMat(c);m.onBeforeCompile=cutFn;return MC[c]=m;};
+const M=c=>{if(MC[c])return MC[c];const m=mkMat(c);m.onBeforeCompile=cutFn;m.defines={KTEX:1};return MC[c]=m;};
 const M0=c=>{if(M0C[c])return M0C[c];const m=mkMat(c);m.onBeforeCompile=dimFn;return M0C[c]=m;};
+const MGC={},MG=c=>{if(MGC[c])return MGC[c];const m=mkMat(c);m.onBeforeCompile=dimFn;m.defines={KGND:1};return MGC[c]=m;};
 const BM=c=>BC[c]||(BC[c]=new THREE.MeshBasicMaterial({color:c}));
 const OLM=new THREE.MeshBasicMaterial({color:0x1b1030,side:THREE.BackSide});OLM.onBeforeCompile=cutFn;
 const OL0=new THREE.MeshBasicMaterial({color:0x1b1030,side:THREE.BackSide});OL0.onBeforeCompile=dimFn;
@@ -331,8 +369,8 @@ const pLamp=new THREE.PointLight(0xffe0a0,0,10);scene.add(pLamp);
 const bulbM=new THREE.MeshBasicMaterial({color:0x4a4060}),winM=new THREE.MeshBasicMaterial({color:0x3a3550});
 
 /* ---------- terén ---------- */
-function flat(w,d,c,x,z,y){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),typeof c==='number'?M0(c):c);m.rotation.x=-Math.PI/2;m.position.set(x,y||0,z);m.receiveShadow=true;scene.add(m);return m;}
-function disc(r,c,x,z,y){const m=new THREE.Mesh(new THREE.CircleGeometry(r,14),M0(c));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m;}
+function flat(w,d,c,x,z,y){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),typeof c==='number'?MG(c):c);m.rotation.x=-Math.PI/2;m.position.set(x,y||0,z);m.receiveShadow=true;scene.add(m);return m;}
+function disc(r,c,x,z,y){const m=new THREE.Mesh(new THREE.CircleGeometry(r,14),MG(c));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m;}
 flat(70,110,0x3a8a3c,-14.4,0);
 flat(67,110,0xdcb56e,56.7,0);
 flat(3,110,0x2a3a5a,21.9,0,-.7);
@@ -369,7 +407,7 @@ const SIM=[];let STUMP;
 {const N=SPR.length,parts=[{g:new THREE.CylinderGeometry(.16,.26,1.4,6),y:.7,c:0x6b3a24},{g:new THREE.ConeGeometry(1.15,1.5,8),y:1.55,ci:0},{g:new THREE.ConeGeometry(.92,1.35,8),y:2.3,ci:1},{g:new THREE.ConeGeometry(.66,1.2,8),y:3.0,ci:2}];
  const sz=new THREE.Vector3(),col=new THREE.Color();
  for(const p of parts){const g=p.g;g.computeBoundingBox();g.boundingBox.getSize(sz);const og=g.clone();og.scale((sz.x+.13)/sz.x,(sz.y+.13)/sz.y,(sz.z+.13)/sz.z);g.translate(0,p.y,0);og.translate(0,p.y,0);
-  const mat=mkMat(0xffffff);mat.onBeforeCompile=cutFn;
+  const mat=mkMat(0xffffff);mat.onBeforeCompile=cutFn;mat.defines={KTEX:1};
   const im=new THREE.InstancedMesh(g,mat,N);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;
   for(let i=0;i<N;i++)im.setColorAt(i,col.setHex(p.c!==undefined?p.c:SPR[i].c[p.ci]));scene.add(im);SIM.push(im);if(OUTL){const om=new THREE.InstancedMesh(og,OLM,N);om.frustumCulled=false;scene.add(om);SIM.push(om);}}
  const sg=new THREE.CylinderGeometry(.24,.28,.3,6);sg.translate(0,.15,0);const smat=mkMat(0x8a4a2a);STUMP=new THREE.InstancedMesh(sg,smat,N);STUMP.frustumCulled=false;STUMP.castShadow=true;scene.add(STUMP);}
@@ -1811,11 +1849,23 @@ const LBLS=[['near','U hráče'],['all','Všechny'],['off','Vypnuté']];let LBL=
 function setLbl(v){LBL=v;LS.set('kor_lbl',v);}
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Alt')e.preventDefault();if(e.code==='KeyL'&&!e.repeat){const i=LBLS.findIndex(l=>l[0]===LBL),n=LBLS[(i+1)%LBLS.length];setLbl(n[0]);toast('Popisky: '+n[1].toLowerCase()+(n[0]==='near'?' (podrž Alt pro všechny)':''));}});
 function setPix(v){PIXS=v;LS.set('kor_pix',String(v));resize();}
+const TEXN=['wood_planks','wood_wall','wood_beam','bark','ground_grass','ground_dirt','metal_rust','concrete','stone'];
+const TEXL=[['off','Vypnuté',0],['soft','Jemné',.55],['full','Výrazné',1]];
+let TEXV=(v=>TEXL.some(l=>l[0]===v)?v:'soft')(LS.get('kor_tex')),TEXOK=false;
+function setTex(v){TEXV=v;LS.set('kor_tex',v);CUT.uTexK.value=TEXOK?TEXL.find(l=>l[0]===v)[2]:0;}
+(function texLoad(){let n=0;const im=TEXN.map(f=>{const i=new Image();i.onload=()=>{if(++n===TEXN.length)done();};i.onerror=()=>console.warn('textura chybí',f);i.src='textures/'+f+'.png';return i;});
+ function done(){const N=im[0].naturalWidth,c=document.createElement('canvas');c.width=c.height=N*3;const x=c.getContext('2d');
+  im.forEach((i,k)=>x.drawImage(i,(k%3)*N,Math.floor(k/3)*N,N,N));
+  const d=x.getImageData(0,0,N*3,N*3).data;for(let k=0;k<9;k++){let a=0;const ox=(k%3)*N,oy=Math.floor(k/3)*N;
+   for(let y=0;y<N;y++)for(let q=0;q<N;q++){const o=((oy+y)*N*3+ox+q)*4;a+=d[o]*.3+d[o+1]*.59+d[o+2]*.11;}CUT.uTexM.value[k]=a/(N*N)/255;}
+  const t=new THREE.CanvasTexture(c);t.flipY=false;t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+  CUT.uTexA.value=t;CUT.uTexS.value=10/N;TEXOK=true;setTex(TEXV);}})();
 function openLook(){const wasRun=run;run=false;$('#look').classList.remove('hide');const w=$('#lookW'),f=$('#lookF');w.innerHTML='';f.innerHTML='';
  for(const [id,n,d] of WORLDS){const c=document.createElement('div');c.className='slot';const i=document.createElement('div');i.className='info';const b=document.createElement('b');b.textContent=n+(id===RSTYLE?' · zapnuto':'');const sm=document.createElement('small');sm.textContent=d;i.append(b,sm);
   const bt=document.createElement('button');bt.className='btn'+(id===RSTYLE?' alt':'');bt.textContent=id===RSTYLE?'Aktivní':'Použít';bt.disabled=id===RSTYLE;bt.onclick=()=>{save();LS.set('kor_render',id);resetting=true;location.reload();};c.append(i,bt);w.append(c);}
  {const ll=$('#lookL');ll.innerHTML='';for(const [v,n] of LBLS){const bt=document.createElement('button');bt.className='btn'+(v===LBL?'':' alt');bt.textContent=n;bt.onclick=()=>{setLbl(v);openLook();};ll.append(bt);}}
  {const lp=$('#lookP');lp.innerHTML='';for(const [v,n] of [[4,'Retro 4×'],[3,'Výchozí 3×'],[2,'Jemný 2×'],[1,'HD pixel 1×']]){const bt=document.createElement('button');bt.className='btn'+(v===PIXS?'':' alt');bt.textContent=n;bt.disabled=!PIXEL;bt.onclick=()=>{setPix(v);openLook();};lp.append(bt);}}
+ {const lt=$('#lookT');lt.innerHTML='';for(const [v,n] of TEXL){const bt=document.createElement('button');bt.className='btn'+(v===TEXV?'':' alt');bt.textContent=n;bt.onclick=()=>{setTex(v);openLook();};lt.append(bt);}}
  STY.forEach((t,k)=>{const bt=document.createElement('button');bt.className='btn'+(k===styI?'':' alt');bt.textContent=t.n;bt.disabled=!PIXEL;bt.onclick=()=>{setStyle(k);LS.set('kor_style',String(k));openLook();};f.append(bt);});
  $('#lookM').textContent=MUTE?'Zvuk: vypnutý':'Zvuk: zapnutý';$('#lookM').onclick=()=>{MUTE=!MUTE;LS.set('kor_mute',MUTE?'1':'0');openLook();};
  $('#lookX').onclick=()=>{$('#look').classList.add('hide');run=wasRun||$('#intro').classList.contains('hide')&&$('#menu').classList.contains('hide');last=performance.now();};}
@@ -1828,7 +1878,7 @@ addEventListener('beforeunload',save);
 {let base=null,told=false;const chk=()=>fetch('index.html',{cache:'no-store'}).then(r=>r.text()).then(t=>{if(base==null)base=t.length;else if(t.length!==base&&!told){told=true;toast('Je tu nová verze hry. Načti stránku znovu (F5), postup se uloží.');}}).catch(()=>{});
  if(location.protocol.startsWith('http')){chk();setInterval(chk,120000);}}
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,coopReq,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={setLbl,get LBL(){return LBL;},setPix,get PIXS(){return PIXS;},get bufW(){return bufW;},KP,power,elecTarget,wireSnap,wallHit,SOLT,get DETAIL(){return DETAIL;},toScreen:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return {x:(v.x+1)/2*W,y:(1-v.y)/2*H};},get WALLS(){return WALLS;},get WALLIM(){return WALLIM;},wallCollide,nearEdge,get ANCM(){return ANCM;},bLvStep,GIANTP,SPR,hGo,routeLinks,digPick,DUG,UGT,ugSupported,digTarget,ugYield,stairAt,atStore,capStore,get BLV(){return BLV;},set BLV(v){BLV=v;},buildOp,applyOp,opWhy,FLOOR,BW,BUI,bMode,bTarget,bDo,scr,GIANTS,get pcsVer(){return pcsVer;},migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
+window.__dbg={scene,cam,setTex,get TEXV(){return TEXV;},get TEXOK(){return TEXOK;},setLbl,get LBL(){return LBL;},setPix,get PIXS(){return PIXS;},get bufW(){return bufW;},KP,power,elecTarget,wireSnap,wallHit,SOLT,get DETAIL(){return DETAIL;},toScreen:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return {x:(v.x+1)/2*W,y:(1-v.y)/2*H};},get WALLS(){return WALLS;},get WALLIM(){return WALLIM;},wallCollide,nearEdge,get ANCM(){return ANCM;},bLvStep,GIANTP,SPR,hGo,routeLinks,digPick,DUG,UGT,ugSupported,digTarget,ugYield,stairAt,atStore,capStore,get BLV(){return BLV;},set BLV(v){BLV=v;},buildOp,applyOp,opWhy,FLOOR,BW,BUI,bMode,bTarget,bDo,scr,GIANTS,get pcsVer(){return pcsVer;},migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
 }
 </script>
 <script src="net.js"></script>
