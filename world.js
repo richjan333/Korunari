@@ -54,6 +54,37 @@ const link=id=>LINKS.find(l=>l.id===id)||null;
 function climbPath(l,up,x,z){const s=up?l.a:l.b,e=up?l.b:l.a,mid=up?l.pts:l.pts.slice().reverse();
  return {pts:[[x,lvY(s.lv),z]].concat(mid.map(p=>p.slice()),[[e.x,lvY(e.lv),e.z]]),from:s.lv,to:e.lv};}
 
+/* ---------- cesty přes patra (E8) ---------- */
+// A* po buňkách jednoho patra (lv≠0) přes chodné buňky; vrací body [[x,z],…] až do cíle, nebo null
+function gridPath(lv,sx,sz,tx,tz,walk,cache){
+ const s0=[Math.floor(sx),Math.floor(sz)],t0=[Math.floor(tx),Math.floor(tz)],ck=cache&&(lv+':'+s0+'>'+t0);
+ if(cache&&cache.has(ck)){const c=cache.get(ck);return c?c.map(p=>p.slice()).concat([[tx,tz]]):null;}
+ const ok=(x,z)=>walk(lv,x+.5,z+.5),K=(x,z)=>x*1024+z;
+ if(!ok(t0[0],t0[1])&&!walk(lv,tx,tz)){if(cache)cache.set(ck,null);return null;}
+ const open=[[Math.abs(t0[0]-s0[0])+Math.abs(t0[1]-s0[1]),0,s0[0],s0[1]]],g=new Map([[K(s0[0],s0[1]),0]]),from=new Map();let n=0,found=false;
+ while(open.length&&n++<6000){let bi=0;for(let i=1;i<open.length;i++)if(open[i][0]<open[bi][0])bi=i;const [,gc,x,z]=open.splice(bi,1)[0];
+  if(x===t0[0]&&z===t0[1]){found=true;break;}if(gc>g.get(K(x,z)))continue;
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,nz=z+dz;if(!ok(nx,nz)&&!(nx===t0[0]&&nz===t0[1]))continue;const ng=gc+1,k=K(nx,nz);
+   if(g.has(k)&&g.get(k)<=ng)continue;g.set(k,ng);from.set(k,[x,z]);open.push([ng+Math.abs(t0[0]-nx)+Math.abs(t0[1]-nz),ng,nx,nz]);}}
+ if(!found){if(cache)cache.set(ck,null);return null;}
+ const pts=[];let c=t0;while(c[0]!==s0[0]||c[1]!==s0[1]){pts.unshift([c[0]+.5,c[1]+.5]);c=from.get(K(c[0],c[1]));}
+ if(pts.length)pts.pop();if(cache)cache.set(ck,pts.map(p=>p.slice()));pts.push([tx,tz]);return pts;}
+// Dijkstra přes konce spojnic: spojnice {typ,a:{lv,x,z},b:{lv,x,z},pts,cost(up)}; v patře 0 se chodí rovně,
+// jinde po buňkách (gridPath). Vrací kroky [{k:'walk',lv,pts},{k:'link',l,up},…] nebo null. Ceny jsou v sekundách.
+const WSP=3.3;
+function route(from,to,links,walk,cache){
+ const N=[{lv:from.lv,x:from.x,z:from.z},{lv:to.lv,x:to.x,z:to.z}];
+ for(const l of links){N.push({lv:l.a.lv,x:l.a.x,z:l.a.z,l,up:true});N.push({lv:l.b.lv,x:l.b.x,z:l.b.z,l,up:false});}
+ const leg=(u,v)=>{if(u.lv!==v.lv)return null;if(u.lv===0)return {c:Math.hypot(u.x-v.x,u.z-v.z)/WSP,pts:[[v.x,v.z]]};
+  const p=gridPath(u.lv,u.x,u.z,v.x,v.z,walk,cache);return p?{c:(p.length+.5)/WSP,pts:p}:null;};
+ const D=N.map(()=>Infinity),prev=N.map(()=>null),done=N.map(()=>false);D[0]=0;
+ for(let it=0;it<N.length;it++){let u=-1;for(let i=0;i<N.length;i++)if(!done[i]&&D[i]<Infinity&&(u<0||D[i]<D[u]))u=i;if(u<0||u===1)break;done[u]=true;
+  for(let v=0;v<N.length;v++){if(done[v]||v===u)continue;const L=leg(N[u],N[v]);if(L&&D[u]+L.c<D[v]){D[v]=D[u]+L.c;prev[v]={u,k:'walk',lv:N[u].lv,pts:L.pts};}}
+  const n=N[u];if(n.l){const v=N.findIndex(m=>m.l===n.l&&m.up!==n.up),c=n.l.cost?n.l.cost(n.up):6;if(!done[v]&&D[u]+c<D[v]){D[v]=D[u]+c;prev[v]={u,k:'link',l:n.l,up:n.up};}}}
+ if(D[1]===Infinity)return null;
+ const steps=[];let v=1;while(v!==0){const p=prev[v];steps.unshift(p.k==='walk'?{k:'walk',lv:p.lv,pts:p.pts}:{k:'link',l:p.l,up:p.up});v=p.u;}
+ return steps;}
+
 /* ---------- hustota lesa ---------- */
 // počet stromů v okruhu 3 m pro každou buňku země; forestAt vrací 0–1 (4 a víc stromů = 1)
 const FB={x0:-58,z0:-60,w:84,h:120},FR=3,FN=4;
@@ -87,7 +118,7 @@ function sweep(THREE,scene,LVG,onPut){const put=(o,lv)=>{LVG[lv].add(o);o.userDa
   else put(o,lvOfObj(THREE,o));}}
 
 const KW={DY,LMIN,LMAX,F,lvY,lvOfY,GRID,flags,setFlags,setRects,rebuild,walkable,markCircle,
- LINKS,addLink,link,climbPath,FOREST:{bounds:FB,cnt:FCNT,build:forestBuild,tree:forestTree,at:forestAt},
+ LINKS,addLink,link,climbPath,route,gridPath,FOREST:{bounds:FB,cnt:FCNT,build:forestBuild,tree:forestTree,at:forestAt},
  mkLevels,lvOfObj,sweep};
 if(typeof module!=='undefined'&&module.exports)module.exports=KW;else root.KW=KW;
 })(typeof window!=='undefined'?window:globalThis);
