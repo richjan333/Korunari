@@ -32,6 +32,14 @@ Postup se ukládá do localStorage prohlížeče.
 - **Zdi (E9):** Zeď, Okno a Dveře po metrech na hranách buněk. Zeď se kreslí z rohu do rohu (max 8 m) a pokračuje
   z konce, Esc kreslení ukončí. V patrech potřebuje podlahu aspoň z jedné strany, jinak spadne. Dveřmi se dá projít,
   zdí ani oknem ne (hráč, nepřátelé i cesty pomocníků). Zdi mezi kamerou a hráčem se zkrátí na sokl.
+- **Elektřina (E10, `power.js`):** zdroj je solár, jeho svorka je na rozvodnici na východní stěně chatrče.
+  Spotřebiče jsou Žárovka (svorka u paty) a Svítidlo na zeď. Tlačítko *Elektřina* přepíná režim světa:
+  - *základní*: se solárem svítí všechno, dráty nejsou potřeba,
+  - *pokročilá*: spotřebič jede, jen když k němu vede drát od rozvodnice (pod proudem modrý, jinak šedý).
+- **Drát:** kliká se bod po bodu na líc zdi (mřížka 12,5 cm), horní hranu zdi (přehození na druhou stranu),
+  podlahu, svorky nebo jiný drát (odbočka). Klik na svorku či drát spojí a ukončí, Enter ukončí, Esc zahodí.
+  Úsek mezi body max 4 m, cena 1 klubko drátů za 3 m. Nástroj zapne **detailní pohled** (ostré vykreslení,
+  přiblížení; ručně klávesa V). C sníží všechny zdi před hráčem.
 
 ## Testy
 `tests/run-all.sh` spustí dočasný server na portu 18099 a všechny `tests/*.cjs` (Node + Playwright).

@@ -27,6 +27,9 @@ const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
 // zdi (E9): cena podle druhu, okno potřebuje šrot na sklo, dveře železné panty
 const WALL={w:{plank:2},win:{plank:2,scrap:1},door:{plank:3,iron:1}},WALL_MAX=8,WALL_H=2.4;
 COST.wall=k=>Object.assign({},WALL[k]||WALL.w);
+// elektřina (E10): svítidlo na zeď {i,t:'wlamp',lv,x,z,d,s,u} visí na metru zdi (x,z,d), na straně s (0/1), ve výšce
+// 1.9 m, posunuté o u (0.25/0.5/0.75) po délce zdi; drát {i,t:'wire',lv,pts} počítá cenu power.js
+COST.wlamp=()=>({part:1,wire:1});
 const wk=(lv,x,z,d)=>lv+':'+x+','+z+':'+d;
 // buňky po obou stranách metru zdi
 const wallCells=w=>w.d?[[w.x-1,w.z],[w.x,w.z]]:[[w.x,w.z-1],[w.x,w.z]];
@@ -37,7 +40,7 @@ function wallSegs(x0,z0,x1,z1){x0=Math.round(x0);z0=Math.round(z0);x1=Math.round
 // vzdálenost bodu od metru zdi (pro výběr při bourání)
 const wallDist=(px,pz,w)=>segDist(px,pz,w.x,w.z,w.x+(w.d?0:1),w.z+(w.d?1:0));
 // buňky, které díl zabírá: [[cx,cz,lv],…] (trámy a sloupy žádné)
-function cells(p){if(p.t==='beam'||p.t==='post'||p.t==='wall')return [];const r=p.r|0,d=DIRS[r&3];
+function cells(p){if(p.t==='beam'||p.t==='post'||p.t==='wall'||p.t==='wire'||p.t==='wlamp')return [];const r=p.r|0,d=DIRS[r&3];
  if(p.t==='stairs')return [0,1,2,3,4].map(k=>[p.cx+d[0]*k,p.cz+d[1]*k,p.lv]);
  if(p.t==='table')return [[p.cx,p.cz,p.lv],[p.cx+d[0],p.cz+d[1],p.lv]];
  if(p.t==='zip')return [[p.cx,p.cz,p.lv],[p.cx2,p.cz2,p.lv2]];
@@ -121,8 +124,10 @@ function make(trees,deck){
     for(const k of lost){floor[lv].delete(k);lostS.add(lv+':'+k);(out.cells[lv]||(out.cells[lv]=[])).push(k);ch=true;}}
    // zeď bez podlahy po obou stranách spadne
    for(const p of st.pcs)if(p.t==='wall'&&p.lv>=1&&!removed.has(p.i)&&!W.wallOn(floor,p.lv,p)){removed.add(p.i);out.pcs.push(p.i);ch=true;}
+   // svítidlo spadne se zdí, na které visí
+   for(const p of st.pcs)if(p.t==='wlamp'&&!removed.has(p.i)&&!st.pcs.some(w=>w.t==='wall'&&w.k!=='door'&&!removed.has(w.i)&&w.lv===p.lv&&w.x===p.x&&w.z===p.z&&w.d===p.d)){removed.add(p.i);out.pcs.push(p.i);ch=true;}
    // díly na podlaze spadnou s ní; lucerna bez podlahy visí na trámu a spadne s ním
-   for(const p of st.pcs){if(removed.has(p.i)||p.t==='beam'||p.t==='post'||p.t==='wall')continue;const cs=cells(p).filter(c=>c[2]>=1);
+   for(const p of st.pcs){if(removed.has(p.i)||p.t==='beam'||p.t==='post'||p.t==='wall'||p.t==='wire'||p.t==='wlamp')continue;const cs=cells(p).filter(c=>c[2]>=1);
     const onFloor=c=>W.deck(c[2],c[0],c[1])||(floor[c[2]]&&floor[c[2]].has(ck(c[0],c[1])));
     let falls=cs.some(c=>lostS.has(c[2]+':'+ck(c[0],c[1])));
     if(!falls&&p.t==='lantern'&&p.lv>=1&&!onFloor([p.cx,p.cz,p.lv]))falls=!st.pcs.some(b=>b.t==='beam'&&!removed.has(b.i)&&b.lv===p.lv&&ok.has(b.i)&&segDist(p.cx+.5,p.cz+.5,b.x0,b.z0,b.x1,b.z1)<=.6);

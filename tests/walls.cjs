@@ -106,12 +106,13 @@ const fr = (p, n = 2) => p.pg.evaluate(n => new Promise(r => { let k = 0; const 
   });
   ok(r5.back === 1 && r5.left === nW - 1, 'zbouraný metr zdi vrátí 1 prkno');
   // kreslení myší: roh, roh → zeď; pokračuje z konce; Esc ukončí
-  await A.pg.evaluate(() => { const d = __dbg; d.bMode(true); d.BLV = 1; d.BUI.tool = 'wall'; d.BUI.a = null; });
+  await A.pg.evaluate(() => { const d = __dbg; d.P.x = 1; d.P.z = .5; d.bMode(true); d.BLV = 1; d.BUI.tool = 'wall'; d.BUI.a = null; });
+  await fr(A, 40);
   const pt = async (x, z) => { const s = await A.pg.evaluate(([x, z]) => __dbg.toScreen(x, 4.65, z), [x, z]); await A.pg.mouse.move(s.x, s.y); await fr(A); await A.pg.mouse.down(); await A.pg.mouse.up(); await fr(A); };
   const before = await A.pg.evaluate(() => __dbg.S.pcs.filter(p => p.t === 'wall').length);
   await pt(-2.1, -2.1); await pt(-2.0, 1.1); await pt(0, 1.1);
-  const r6 = await A.pg.evaluate(() => ({ n: __dbg.S.pcs.filter(p => p.t === 'wall').length, a: __dbg.BUI.a }));
-  ok(r6.n === before + 5 && r6.a && r6.a.x === 0 && r6.a.z === 1, 'myší: roh → roh postaví zeď a kreslí se dál z konce (' + (r6.n - before) + ' m)');
+  const r6 = await A.pg.evaluate(() => ({ why: __dbg.BUI.why, op: JSON.stringify(__dbg.BUI.op), planks: __dbg.S.store.filter(i => i === 'plank').length + __dbg.S.items.filter(i => i === 'plank').length, n: __dbg.S.pcs.filter(p => p.t === 'wall').length, a: __dbg.BUI.a }));
+  ok(r6.n === before + 5 && r6.a && r6.a.x === 0 && r6.a.z === 1, 'myší: roh → roh postaví zeď a kreslí se dál z konce (' + (r6.n - before) + ' m)' + (r6.n === before + 5 ? '' : ' ' + JSON.stringify(r6)));
   await A.pg.keyboard.press('Escape');
   ok(await A.pg.evaluate(() => __dbg.BUI.a === null && __dbg.BUI.on), 'Esc ukončí kreslení zdi, návrhář zůstane otevřený');
   await A.ctx.close(); await b.close();
