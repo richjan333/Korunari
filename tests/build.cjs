@@ -138,6 +138,11 @@ const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() =>
   await A.pg.evaluate(() => { const d = __dbg, P = d.P; P.lv = 1; P.y = d.KW.DY; P.x = 0; P.z = 1.6; d.applyOp({ op: 'beam', lv: 1, x0: -3.8, z0: 3.8, x1: -7.3, z1: 2.4 }); });
   await A.pg.keyboard.press('b');
   ok(await A.pg.isVisible('#bpal'), 'klávesa B otevře paletu stavění');
+  await A.pg.click('#bpal [data-c=svetlo]');
+  ok(await A.pg.evaluate(() => __dbg.BUI.tool === 'lantern' && getComputedStyle(document.querySelector('#bpal [data-t=floor]')).display === 'none' && getComputedStyle(document.querySelector('#bElec')).display !== 'none'),
+    'záložka Světlo vybere Lucernu, ukáže světla a elektřinu, schová nástroje stavby');
+  await A.pg.click('#bpal [data-c=stavba]');
+  ok(await A.pg.evaluate(() => __dbg.BUI.tool === 'beam' && getComputedStyle(document.querySelector('#bElec')).display === 'none'), 'záložka Stavba vybere Trám');
   await A.pg.click('#bpal >> text=Podlaha');
   await A.pg.waitForTimeout(1500); // kamera dojede za hráčem
   const sp = await A.pg.evaluate(() => __dbg.scr(-4.5, __dbg.KW.DY, 3.5));
@@ -147,6 +152,7 @@ const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() =>
   ok(await A.pg.evaluate(() => __dbg.FLOOR[1].has('-5,3')), 'klik myší položí podlahu');
   await A.pg.keyboard.press('b');
   ok(!(await A.pg.isVisible('#bpal')), 'B zavře paletu');
+  ok(await A.pg.evaluate(() => !document.body.classList.contains('bld')), 'po zavření palety se rozhraní vrátí');
 
   // save a znovunačtení
   await A.pg.evaluate(() => dispatchEvent(new Event('beforeunload')));
