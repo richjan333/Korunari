@@ -137,7 +137,12 @@ async def ws_session(r, w, key):
                 if t == 'say':
                     m['txt'] = str(m.get('txt', ''))[:80]
                 m['id'] = p.id
-                await broadcast(p.room, m, skip=p)
+                if 'to' in m:  # zpráva jen pro jednoho hráče
+                    to = rooms[p.room].get(str(m.pop('to')))
+                    if to:
+                        await to.send(m)
+                else:
+                    await broadcast(p.room, m, skip=p)
     except (asyncio.IncompleteReadError, asyncio.TimeoutError, ConnectionError, ValueError):
         pass
     finally:

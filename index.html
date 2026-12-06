@@ -143,6 +143,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
 {
 const $=s=>document.querySelector(s);
 const cv=$('#c'),labels=$('#labels');
+// hra spolu: G = ostatní hráči u hosta, CUR = za koho host právě počítá, PERSONAL = hláška jen pro hosta
+const COOP=(()=>{try{return JSON.parse(sessionStorage.getItem('kor_coop'));}catch(e){return null;}})();
+let GUEST=!!(COOP&&COOP.guest),NET=null,CUR=null,PERSONAL=false,EID=0;const G={};
+const netTo=(id,o)=>{if(NET&&NET.host)NET.send(Object.assign({t:'ev',to:id},o));};
+const netAll=o=>{if(NET&&NET.host&&Object.keys(G).length)NET.send(Object.assign({t:'ev'},o));};
 const RSTYLE=(()=>{try{return localStorage.getItem('kor_render')||'pixel';}catch(e){return 'pixel';}})(),PIXEL=RSTYLE==='pixel',OUTL=PIXEL||RSTYLE==='cel',TOON=OUTL;
 if(!PIXEL)cv.style.imageRendering='auto';
 let R;
@@ -233,7 +238,7 @@ const DY=4.65,KX=2.0,KZ=4.35;
 const S0=()=>({v:4,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0,potato:0,iron:0},garden:{n:0,t:0},forge:{i:0,o:0}});
 const LS={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}},del:k=>{try{localStorage.removeItem(k);}catch(e){}}};
 let AC=null,MUTE=LS.get('kor_mute')==='1';
-function sfx(k){if(MUTE)return;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+function sfx(k){if(CUR){netTo(CUR.id,{k:'sfx',s:k});return;}if(!PERSONAL&&(k==='build'||k==='quest'||k==='level'))netAll({k:'sfx',s:k});if(MUTE)return;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
  const q={chop:['square',150,70,.07,.05],coin:['square',880,1320,.08,.035],build:['triangle',330,660,.25,.06],hurt:['sawtooth',170,60,.2,.06],quest:['triangle',523,784,.3,.06],level:['triangle',392,988,.7,.07]}[k];if(!q)return;
  o.type=q[0];o.frequency.setValueAtTime(q[1],t);o.frequency.exponentialRampToValueAtTime(q[2],t+q[3]);g.gain.setValueAtTime(q[4],t);g.gain.exponentialRampToValueAtTime(.0001,t+q[3]);o.start(t);o.stop(t+q[3]+.03);}catch(e){}}
 const getProfiles=()=>{try{return JSON.parse(LS.get('kor_profiles'))||[];}catch(e){return [];}},setProfiles=a=>LS.set('kor_profiles',JSON.stringify(a));
@@ -245,13 +250,13 @@ function migrate(j){if(!j)return null;if(j.v===2){j.v=3;if(j.q>=7)j.q+=2;}
  if(j.v===3){j.v=4;let id=j.q<V3IDS.length?V3IDS[j.q]:null;id={tower:'kuse',helper:'terrace'}[id]||id;j.q=id?QI[id]:QIDS.length;const b=j.built||(j.built={});b.fire=1;if(b.tower){b.kuse=1;delete b.tower;}
   j.helpers=0;j.looks=[];if(b.helper){delete b.helper;b.exW=1;b.bedW1=1;j.helpers=1;j.looks=[[0xff8a1f,0xffffff,0xd9a07a,0xffd23a]];if(j.q<QI.walk)j.q=QI.walk;}}
  return j.v===4?j:null;}
-const ACTIVE=LS.get('kor_active');let ACT_INFO=null;
+let ACTIVE=LS.get('kor_active');let ACT_INFO=null;
 let S=S0();
-if(ACTIVE){try{const j=migrate(JSON.parse(LS.get(ACTIVE)));if(j){S=Object.assign(S0(),j);S.st=Object.assign(S0().st,j.st);S.dem=Object.assign(S0().dem,j.dem||{});}}catch(e){}
- const m=ACTIVE.match(/^kor_(.+)_(\d)$/);if(m){const pr=getProfiles().find(p=>p.id===m[1]);ACT_INFO={name:pr?pr.name:'?',slot:m[2]};}}
+if(ACTIVE){if(!GUEST)try{const j=migrate(JSON.parse(LS.get(ACTIVE)));if(j){S=Object.assign(S0(),j);S.st=Object.assign(S0().st,j.st);S.dem=Object.assign(S0().dem,j.dem||{});}}catch(e){}
+ const m=ACTIVE.match(/^kor_(.+)_(\d|t)$/);if(m){const pr=getProfiles().find(p=>p.id===m[1]);ACT_INFO={pid:m[1],name:pr?pr.name:'?',slot:m[2]};}}
 const P={x:S.px,z:S.pz,lv:S.lv||0,y:S.lv?DY:0,kx:0,kz:0,work:0,atk:0,face:0,swing:0,full:0,hp:5,regen:0,climb:null,lock:false,hurt:0};
 let resetting=false;
-function save(){if(resetting||!ACTIVE)return;S.px=P.x;S.pz=P.z;S.lv=P.climb?(P.climb.up?1:0):P.lv;LS.set(ACTIVE,JSON.stringify(S));}
+function save(){if(resetting||!ACTIVE||GUEST||CUR)return;for(const id in G)(S.coop||(S.coop={}))[G[id].name]=G[id].items.slice();S.px=P.x;S.pz=P.z;S.lv=P.climb?(P.climb.up?1:0):P.lv;LS.set(ACTIVE,JSON.stringify(S));}
 const capN=()=>8+(S.built.bag1?6:0)+(S.built.bag2?6:0);
 const spd=()=>S.built.boots?6.6:5;
 const cnt=t=>S.items.filter(i=>i===t).length;
@@ -359,8 +364,8 @@ const pg=person2({body:0x2f6fe0,accent:0xffd23a,pants:0x2a3a7a,skin:0xffc69a,hai
 CHAR=true;B3(pg,.52,.56,.24,0x8a6a3a,0,.85,-.33);B3(pg,.18,.22,.1,0x6a4a2a,-.2,.75,-.47,false);B3(pg,.18,.22,.1,0x6a4a2a,.2,.75,-.47,false);CY(pg,.06,.06,.6,0x9aa0aa,.28,1.05,-.34,6,false);B3(pg.userData.arm,.07,.07,.62,0x6b4a2b,0,-.42,.26);B3(pg.userData.arm,.06,.3,.22,0xd0d6e0,0,-.42,.56);CHAR=false;
 const stack=new THREE.Group();stack.position.set(0,1.2,-.42);pg.add(stack);
 let stackSig='';
-function renderStack(){const sig=S.items.join(',');if(sig===stackSig)return;stackSig=sig;while(stack.children.length)stack.remove(stack.children[0]);
- S.items.forEach((it,i)=>{if(i>=22)return;const m=new THREE.Mesh(bx(.46,.15,.32),M0(C[it]));m.position.y=i*.16;m.castShadow=true;stack.add(m);});}
+function fillStack(grp,items){while(grp.children.length)grp.remove(grp.children[0]);items.forEach((it,i)=>{if(i>=22||!C[it])return;const m=new THREE.Mesh(bx(.46,.15,.32),M0(C[it]));m.position.y=i*.16;m.castShadow=true;grp.add(m);});}
+function renderStack(){const sig=S.items.join(',');if(sig===stackSig)return;stackSig=sig;fillStack(stack,S.items);}
 function ratMesh(){CHAR=true;const g=new THREE.Group();B3(g,.42,.34,.75,0x9a7ab8,0,.22,0);B3(g,.32,.28,.32,0xb08ccc,0,.3,.48);
  B3(g,.07,.07,.05,BM(0xff2a2a),.09,.36,.64,false);B3(g,.07,.07,.05,BM(0xff2a2a),-.09,.36,.64,false);
  B3(g,.1,.14,.06,0xff9ac0,.11,.5,.42);B3(g,.1,.14,.06,0xff9ac0,-.11,.5,.42);B3(g,.06,.06,.7,0xff9ac0,0,.18,-.7,false);CHAR=false;return g;}
@@ -743,9 +748,9 @@ function qTarget(){const id=S.q<Q.length?Q[S.q].id:null,pp=k=>{const p=padBy(k);
  if(t&&t[2]!==P.lv&&!P.climb){const c=pp(P.lv?'climbDown':'climbUp');if(c)return c;}return t;}
 
 /* ---------- UI ---------- */
-let toastT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');toastT=3;}
-let banT=0;function banner(h,p){$('#bnH').textContent=h;$('#bnP').textContent=p;$('#banner').classList.add('on');banT=4;}
-const FL=[];function fl(txt,x,z,col,y){const e=document.createElement('div');e.className='fl';e.textContent=txt;e.style.color=col||'#fff6e0';labels.appendChild(e);FL.push({e,x,y:(y||0)+1.9,z,t:0});}
+let toastT=0;function toast(m){if(CUR){netTo(CUR.id,{k:'toast',m});return;}if(!PERSONAL)netAll({k:'toast',m});const t=$('#toast');t.textContent=m;t.classList.add('on');toastT=3;}
+let banT=0;function banner(h,p){netAll({k:'ban',h,p});$('#bnH').textContent=h;$('#bnP').textContent=p;$('#banner').classList.add('on');banT=4;}
+const FL=[];function fl(txt,x,z,col,y){if(CUR)netTo(CUR.id,{k:'fl',txt,x,z,col,y});const e=document.createElement('div');e.className='fl';e.textContent=txt;e.style.color=col||'#fff6e0';labels.appendChild(e);FL.push({e,x,y:(y||0)+1.9,z,t:0});}
 let tSig='';
 function renderTerm(){const lv=S.q<Q.length?Q[S.q].lv:2;const sig=S.q+'|'+(S.q<Q.length&&Q[S.q].p?Q[S.q].p():'');if(sig===tSig)return;tSig=sig;
  $('#tLv').textContent=S.q>=Q.length?'KONEC HRY · DÍK ZA HRU':'LEVEL '+lv+' · '+LVN[lv];
@@ -798,7 +803,7 @@ function act(p){
   if(capped&&!p.warn){p.warn=1;toast(capped==='log'?'Obchodník: „Polena už dneska nechci, mám jich plnej vůz. Přines prkna, nebo přijď zítra.“':'Obchodník: „'+NM[capped]+' už dneska neberu. Zítra zase.“');}
  }else if(p.id==='listen'){if(S.st.call)return;if(!night){if(!p.warn){p.warn=1;toast('Rádio jen šumí. V noci je signál lepší.');}return;}S.st.call=1;sfx('level');toast('Rádio: „Tady kolonie ze sídliště. Slyšíme vás! Naučíme vás pěstovat a kovat. Vydržte.“');
  }else if(p.id==='harvest'){if(S.garden.n>0&&S.items.length<capN()){S.garden.n--;S.items.push('potato');S.st.potato=(S.st.potato||0)+1;fromPad('potato',p);}
- }else if(p.kind==='sleep'){if(redNight){if(!p.warn){p.warn=1;toast('Rudý měsíc! Teď se spát nedá.');}return;}if(sleepT>0)return;if(!(phase>.54||night)){if(!p.warn){p.warn=1;toast('Ještě je den. Spát jde až od soumraku.');}return;}sleepT=3.4;slept=false;
+ }else if(p.kind==='sleep'){if(CUR){if(!p.warn){p.warn=1;toast('Spát chodí zakladatel místnosti. Ty zatím hlídej.');}return;}if(redNight){if(!p.warn){p.warn=1;toast('Rudý měsíc! Teď se spát nedá.');}return;}if(sleepT>0)return;if(!(phase>.54||night)){if(!p.warn){p.warn=1;toast('Ještě je den. Spát jde až od soumraku.');}return;}sleepT=3.4;slept=false;
  }else if(p.id==='storeIn'){if(!S.items.length)return;if(S.store.length<capStore()){const t=S.items.pop();S.store.push(t);toPad(t,p);}else if(!p.warn){p.warn=1;toast('Sklad je plný ('+S.store.length+'/'+capStore()+'). Vyber z něj něco, nebo nech pilu zpracovat klády.');}
  }else if(p.id==='liftIn'){if(S.lift.length<40&&S.items.length){const t=S.items.pop();S.lift.push(t);toPad(t,p);}
  }else if(p.id==='liftOut'){if(S.store.length&&S.items.length<capN()){const t=S.store.splice(pickOut(),1)[0];S.items.push(t);fromPad(t,p);}
@@ -824,7 +829,7 @@ function hireSV(){delete S.built.hire;delete S.paid.hire;if(!SV)return null;S.he
  scene.remove(SV.g);SV.el.remove();fl('VÍTEJ V PARTĚ!',h.x,h.z,'#ff6fd0');SV=null;svT=25;toast('Nový člen party! Přes den seká, v noci spí na palandě.');save();return null;}
 const E=[],ARR=[],ZAP=[];
 function spawnE(type,x,z){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);if(type==='boss')g.scale.setScalar(1.9);scene.add(g);
- const st={rat:[2,2.7],dog:[5,3.4],zombie:[3,2.1],boss:[26,1.7]}[type];E.push({sc:type==='boss'?1.9:1,city:x>81?1:0,type,x,z,hp:st[0],spd:st[1]*rr(.9,1.1),g,cd:0,dead:false,fl:0,hx:x,hz:z,wt:0,wx:x,wz:z,face:0});}
+ const st={rat:[2,2.7],dog:[5,3.4],zombie:[3,2.1],boss:[26,1.7]}[type];E.push({id:++EID,sc:type==='boss'?1.9:1,city:x>81?1:0,type,x,z,hp:st[0],spd:st[1]*rr(.9,1.1),g,cd:0,dead:false,fl:0,hx:x,hz:z,wt:0,wx:x,wz:z,face:0});}
 let stoleMsg={};
 function hurtP(e){let k=-1;for(let i=S.items.length-1;i>=0;i--)if(PRICE[S.items[i]]){k=i;break;}const n=k>=0?1:0;if(k>=0)S.items.splice(k,1);const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz)||1;P.kx=dx/d*9;P.kz=dz/d*9;
  const dmgv=e.type==='rat'?0:e.type==='boss'?2:1;P.hp-=dmgv;if(dmgv){P.hurt=.35;P.regen=0;sfx('hurt');}
@@ -835,9 +840,10 @@ function hurtP(e){let k=-1;for(let i=S.items.length-1;i>=0;i--)if(PRICE[S.items[
 function faint(){if(redNight)redFail=true;S.items.length=0;P.hp=3;P.kx=P.kz=0;P.climb=null;if(S.built.plat){P.lv=1;P.y=DY;P.x=0;P.z=1.6;}else{P.lv=0;P.y=0;P.x=0;P.z=9;}
  toast('Omdlel jsi. Někdo tě vytáhl do bezpečí, ale batoh je pryč.');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<6){e.x+=8;e.z+=8;}save();}
 function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;scene.remove(e.g);const r={rat:2,zombie:3,dog:5,boss:30}[e.type];if(e.type==='zombie'||e.type==='boss')S.st.kills=(S.st.kills||0)+1;if(e.type==='boss'){S.st.boss=1;toast('Obr padl! Lékárna v nemocnici je volná.');sfx('level');}S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
-function arrow(e,sx,sy,sz){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));scene.add(m);ARR.push({m,e,t:0,sx:sx==null?KX:sx,sy:sy==null?DY+1.2:sy,sz:sz==null?KZ:sz});}
+// vis = jen obrázek u hosta (zásah počítá zakladatel); zakladatel posílá šípy a blesky hostům jako 'fx'
+function arrow(e,sx,sy,sz,vis){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));scene.add(m);const a={m,e,t:0,vis,sx:sx==null?KX:sx,sy:sy==null?DY+1.2:sy,sz:sz==null?KZ:sz};ARR.push(a);if(!vis&&!GUEST)netAll({k:'fx',a:'a',e:e.id,s:[r2(a.sx),r2(a.sy),r2(a.sz)]});}
 function startRide(d){const fx=d>0?15:100,tx=d>0?100:15;P.ride={t:0,fx,tx};if(DREZ)DREZ.position.set(fx,0,31);P.kx=P.kz=0;sfx('build');}
-function zap(e){const pts=[];const sx=KX,sy=DY+1.85,sz=KZ;for(let i=0;i<=6;i++){const k=i/6,j=i&&i<6;pts.push(new THREE.Vector3(sx+(e.x-sx)*k+(j?rr(-.4,.4):0),sy+(.8-sy)*k+(j?rr(-.3,.3):0),sz+(e.z-sz)*k+(j?rr(-.4,.4):0)));}
+function zap(e,vis){if(!vis&&!GUEST)netAll({k:'fx',a:'z',e:e.id});const pts=[];const sx=KX,sy=DY+1.85,sz=KZ;for(let i=0;i<=6;i++){const k=i/6,j=i&&i<6;pts.push(new THREE.Vector3(sx+(e.x-sx)*k+(j?rr(-.4,.4):0),sy+(.8-sy)*k+(j?rr(-.3,.3):0),sz+(e.z-sz)*k+(j?rr(-.4,.4):0)));}
  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8af0ff}));scene.add(l);ZAP.push({l,t:.14});}
 function startClimb(up){P.climb={pts:up?[[P.x,0,P.z],[0,0,6.6],[0,DY,4.3],[0,DY,3.4]]:[[P.x,DY,P.z],[0,DY,4.3],[0,0,6.6],[0,0,7.1]],t:0,up};P.kx=P.kz=0;}
 
@@ -849,13 +855,100 @@ cv.addEventListener('pointermove',e=>{if(!jo||e.pointerId!==jo.id)return;let dx=
 const pup=e=>{if(jo&&e.pointerId===jo.id){jo=null;jx=jy=0;joy.style.display='none';}};cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
 
 /* ---------- načtení stavu ---------- */
+function buildAll(){
 for(const id of ['fire','plat','hut','lift','sklad','mill','walk','kuse','exW','exN','bridge','shop','gate','garden','barrel','wheel','forge','palisade','railbridge','drezina','signal','station'])if(S.built[id])({gate:bGate,garden:bGarden,barrel:bBarrel,wheel:bWheel,forge:bForge,palisade:bPalisade,railbridge:bRailBridge,drezina:bDrez,signal:bSignal,station:bStation,sklad:bSklad,fire:bFire,plat:bPlat,hut:bHut,lift:bLift,mill:bMill,walk:bWalk,kuse:bKuse,exW:()=>bTerrace('exW'),exN:()=>bTerrace('exN'),bridge:bBridge,shop:bShop})[id]();
 for(const [id,x,z] of TRP)if(S.built[id])bTrap(id,x,z);
 {let i=0;for(const tk of ['exW','exN'])for(const [id,x,z] of TERR[tk].beds){if(S.built[id])bBed(id,x,z,i);i++;}}
-{const bb=bedsBuilt();for(let i=0;i<S.helpers;i++)makeHelper(S.looks[i]||LOOKS[i%4],bb[i]);}
+{const bb=bedsBuilt();for(let i=0;i<S.helpers;i++)makeHelper(S.looks[i]||LOOKS[i%4],bb[i]);}}
+buildAll();
 if(P.lv&&!S.built.plat){P.lv=0;P.y=0;}
 const qArrow=at(scene,mk(new THREE.ConeGeometry(.32,.7,4),BM(0xffd23a)),0,-10,0);qArrow.rotation.x=Math.PI;
 
+function interact(dt){
+P.regen+=dt;const rate=P.lv?2.5:(night?1e9:8);if(P.regen>rate){P.regen=0;if(P.hp<5){P.hp++;}}
+let working=false;
+if(!P.lv&&!P.climb){const n=nearNode(P,.95);
+  if(n){if(S.items.length>=capN()){P.work=0;if(P.full<=0){P.full=3;toast('Batoh je plný. Dej to do kladky, nebo prodej.');}}else{working=true;P.work+=dt;if(P.work>=(S.built.axe?.27:.42)){P.work=0;hitNode(n,'p');}}}else P.work=0;}
+P.full-=dt;
+if(S.built.xbow&&!P.lv&&!P.climb&&!P.ride){P.xb=(P.xb||0)-dt;if(P.xb<=0){let be=null,bd=7.5;for(const e of E){if(e.dead||e.type==='rat')continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd&&d>1.6){bd=d;be=e;}}if(be){P.xb=1.1;arrow(be,P.x,P.y+1.2,P.z);}}}
+P.atk-=dt;if(P.atk<=0&&!P.lv&&!P.climb&&!P.ride){let be=null,bd=1.8;for(const e of E){if(e.dead)continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;be=e;}}if(be){P.atk=.5;P.swing=.25;dmg(be,1);P.face=Math.atan2(be.x-P.x,be.z-P.z);}}
+P.swing-=dt;
+const k=CUR?CUR.id:'_';
+for(const p of pads){if(p.kind==='climb'||!p.show())continue;const tt=p.tt||(p.tt={}),wn=p.wn||(p.wn={});const here=!P.climb&&!P.ride&&p.lv===P.lv&&Math.hypot(P.x-p.x,P.z-p.z)<.85;
+ if(here){tt[k]=(tt[k]||0)+dt;p.warn=wn[k]||0;while(tt[k]>.09){tt[k]-=.09;act(p);}wn[k]=p.warn;}else{tt[k]=0;wn[k]=0;}}
+for(const L of loots){if(!L.av)continue;const lt=L.tt||(L.tt={});if(!P.lv&&Math.hypot(L.x-P.x,L.z-P.z)<1.5){lt[k]=(lt[k]||0)+dt;if(lt[k]>1.1){lt[k]=0;if(L.item==='med')S.st.med=1;sfx('coin');S.loot[L.id]=dayNow();L.av=null;for(let i=0;i<L.n;i++)S.items.push(L.item);L.mkr.visible=false;L.lid.position.set(.5,.35,0);L.lid.rotation.z=-1;fl('+'+L.n+' '+NM[L.item],L.x,L.z,hex(C[L.item]));toast(L.msg);if(L.item==='radio')S.st.radio=1;save();}}else lt[k]=0;}
+if(!S.st.colony&&!P.lv&&Math.hypot(P.x-120,P.z-19)<6.5){S.st.colony=1;toast('Vůdce kolonie: „Vítej, korunáři! Potřebujeme brambory, železo a prkna. Na oplátku máme víčka a radu.“');}
+return working;}
+/* ---------- spolu: host simuluje svět, ostatní ho jen kreslí ---------- */
+let SNAP0=false,GW=0,HOSTW=false,HSNAP=[],SVSNAP=null,PL={};
+// host dočasně „převtělí“ P a batoh do jiného hráče a spustí za něj stejnou logiku
+function asG(g,fn){const sp=Object.assign({},P),si=S.items,ox=g.P.x,oz=g.P.z,ol=g.P.lv;Object.assign(P,g.P);S.items=g.items;CUR=g;
+ try{fn();}finally{g.P=Object.assign({},P);g.items=S.items;Object.assign(P,sp);S.items=si;CUR=null;}
+ const q=g.P;if(Math.abs(q.kx)+Math.abs(q.kz)>.01){netTo(g.id,{k:'kb',kx:+q.kx.toFixed(2),kz:+q.kz.toFixed(2)});q.kx=q.kz=0;}
+ if(q.lv!==ol||Math.hypot(q.x-ox,q.z-oz)>1.5)netTo(g.id,{k:'tp',x:q.x,y:q.y,z:q.z,lv:q.lv});}
+function coopJoin(id,name){if(G[id])return;const it=(S.coop&&S.coop[name])||[];
+ G[id]={id,name,items:it.slice(),w:false,P:Object.assign({},P,{x:null,z:null,y:0,lv:0,hp:5,regen:0,work:0,atk:0,swing:0,full:0,xb:0,kx:0,kz:0,climb:null,ride:null,lock:false,hurt:0})};}
+function coopLeave(id){const g=G[id];if(!g)return;(S.coop||(S.coop={}))[g.name]=g.items.slice();delete G[id];save();}
+function coopSt(id,m){const g=G[id];if(!g)return;const q=g.P;q.x=m.x;q.y=m.y;q.z=m.z;q.lv=m.lv?1:0;q.face=m.f;q.climb=m.c?1:null;q.ride=m.r?1:null;}
+const r2=v=>Math.round(v*100)/100;
+function snap(){const nd=[];nodes.forEach((n,i)=>{if(!n.alive)nd.push([i,-1]);else if(n.hp<n.max)nd.push([i,n.hp]);});
+ const s={};for(const k in S)if(k!=='items'&&k!=='px'&&k!=='pz'&&k!=='lv'&&k!=='coop')s[k]=S[k];
+ const pl={};pl[NET.id]={it:S.items,hp:P.hp,w:HOSTW?1:0};for(const id in G)pl[id]={it:G[id].items,hp:G[id].P.hp,w:G[id].w?1:0};
+ return {k:'snap',S:s,nd,red:redNight?1:0,pl,
+  E:E.filter(e=>!e.dead).map(e=>[e.id,e.type,r2(e.x),r2(e.z),r2(e.face||0),e.fl>0?1:0]),
+  H:HPS.map(h=>[r2(h.x),r2(h.y),r2(h.z),r2(h.face||0),h.up?1:0,h.txt||'',h.c,h.it||'log']),
+  SV:SV?[r2(SV.x),r2(SV.z),SV.st,SV.look,r2(SV.face||0)]:null,tr:TUR?r2(TUR.rotation.y):null};}
+let TURT=0;
+function applySnap(m){const ob=S.built,myIt=S.items;Object.assign(S,m.S);S.items=myIt;
+ if(!SNAP0){SNAP0=true;buildAll();$('#intro').classList.add('hide');$('#menu').classList.add('hide');run=true;last=performance.now();toast('Jsi ve světě zakladatele. Víčka máte společná, batoh je tvůj.');}
+ else for(const id in S.built)if(!ob[id]){const p=pads.find(q=>q.id===id&&q.kind==='build');if(p&&p.build&&id!=='hire'){const g=p.build();if(g&&g.isObject3D)animBuild(g);dust(p.x,p.lv?DY:0,p.z,16);}}
+ const st={};for(const [i,hp] of m.nd)st[i]=hp;
+ nodes.forEach((n,i)=>{const hp=i in st?st[i]:n.max,al=hp>=0;
+  if(n.alive&&!al){n.alive=false;if(n.type==='tree'){SPR[n.ti].k=0;SPR[n.ti].sh=0;sprSet(n.ti);}else if(n.type==='scrap')n.top.scale.set(1,.35,1);else n.top.visible=false;}
+  else if(!n.alive&&al){n.alive=true;n.grow=0;if(n.type!=='tree')n.top.visible=true;}
+  if(al&&hp<n.hp)n.shake=.3;n.hp=al?hp:0;});
+ const seen={};for(const [id,type,x,z,f,fl1] of m.E){seen[id]=1;let e=E.find(q=>q.id===id);
+  if(!e){const g=type==='rat'?ratMesh():type==='dog'?dogMesh():zombieMesh();g.position.set(x,0,z);scene.add(g);e={id,type,x,z,g,sc:type==='boss'?1.9:1,remote:1,dead:false,hx:x,hz:z,face:f};E.push(e);}
+  e.tx=x;e.tz=z;e.face=f;if(fl1)e.fl=.15;}
+ for(let i=E.length-1;i>=0;i--)if(!seen[E[i].id]){scene.remove(E[i].g);E.splice(i,1);}
+ HSNAP=m.H;SVSNAP=m.SV;if(TUR&&m.tr!=null)TURT=m.tr;redNight=!!m.red;PL=m.pl;
+ const me=NET&&m.pl[NET.id];if(me){S.items=me.it;if(me.hp<P.hp){P.hurt=.35;sfx('hurt');}P.hp=me.hp;GW=me.w;}}
+function coopEv(m){if(m.k==='snap'){if(GUEST)applySnap(m);return;}
+ if(m.k==='fx'){if(!GUEST)return;const e=E.find(q=>q.id===m.e);if(e){if(m.a==='z')zap(e,1);else arrow(e,m.s[0],m.s[1],m.s[2],1);}return;}
+ if(m.k==='toast')toast(m.m);else if(m.k==='ban')banner(m.h,m.p);else if(m.k==='fl')fl(m.txt,m.x,m.z,m.col,m.y);else if(m.k==='sfx')sfx(m.s);
+ else if(m.k==='kb'){P.kx=m.kx;P.kz=m.kz;}
+ else if(m.k==='tp'){P.climb=null;P.ride=null;P.x=m.x;P.y=m.y;P.z=m.z;P.lv=m.lv;tgt.set(P.x,P.y,P.z);}}
+// u hostů: pomocníci a přeživší podle snímku
+function guestWorld(dt){const bb=bedsBuilt();while(HPS.length<HSNAP.length){const i=HPS.length;makeHelper(S.looks[i]||LOOKS[i%4],bb[i]);}
+ HPS.forEach((h,i)=>{const d=HSNAP[i];if(!d)return;const ox=h.x,oz=h.z,k=Math.min(1,dt*10);h.x+=(d[0]-h.x)*k;h.z+=(d[2]-h.z)*k;if(Math.abs(d[0]-h.x)+Math.abs(d[2]-h.z)>3){h.x=d[0];h.z=d[2];}h.y=d[1];h.up=!!d[4];
+  const mv=!h.up&&Math.hypot(h.x-ox,h.z-oz)>dt*.5,txt=d[5];h.c=d[6];h.it=d[7];
+  h.g.position.set(h.x,h.y+(mv?Math.abs(Math.sin(time*12))*.07:0),h.z);if(h.up)h.g.rotation.set(-Math.PI/2,0,0);else h.g.rotation.set(0,d[3],0);
+  const hu=h.g.userData;hu.legL.rotation.x=mv?Math.sin(time*12)*.7:0;hu.legR.rotation.x=-hu.legL.rotation.x;hu.arm.rotation.x=txt==='Sekám!'?-1.2+Math.sin(time*18)*1.1:0;
+  if(txt!==h.txt){h.txt=txt;h.el.textContent=txt;h.el.style.display=txt?'':'none';}
+  if(h.c+h.it!==h.cs){h.cs=h.c+h.it;fillStack(h.st,Array(h.c).fill(h.it));}});
+ const v=SVSNAP;
+ if(v&&!SV){const look=v[3],g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);g.position.set(v[0],0,v[1]);scene.add(g);const el=document.createElement('div');el.className='bub sos';labels.appendChild(el);SV={x:v[0],z:v[1],g,el,look,st:v[2],t:0,face:v[4]};}
+ if(!v&&SV){scene.remove(SV.g);SV.el.remove();SV=null;}
+ if(SV&&v){const ox=SV.x,k=Math.min(1,dt*10);SV.x+=(v[0]-SV.x)*k;SV.z+=(v[1]-SV.z)*k;SV.st=v[2];SV.t+=dt;const mv=Math.abs(SV.x-ox)>dt*.5,u=SV.g.userData;
+  SV.g.position.set(SV.x,mv?Math.abs(Math.sin(time*16))*.1:0,SV.z);SV.g.rotation.y=v[4];u.legL.rotation.x=mv?Math.sin(time*16)*.9:0;u.legR.rotation.x=-u.legL.rotation.x;u.arm.rotation.x=-2.7+Math.sin(time*(mv?16:6))*.5;
+  const L=SV.st==='run'?SVRUN:SVWAIT,t2=L[Math.floor(SV.t/1.8)%L.length];if(SV.el.textContent!==t2)SV.el.textContent=t2;}}
+function guestEnemies(dt){for(const e of E){if(!e.remote)continue;const ox=e.x,oz=e.z,k=Math.min(1,dt*10);e.x+=(e.tx-e.x)*k;e.z+=(e.tz-e.z)*k;const mv=Math.hypot(e.x-ox,e.z-oz)>dt*.3;
+ e.g.position.set(e.x,mv?Math.abs(Math.sin(time*16))*.06:0,e.z);e.g.rotation.y=e.face;
+ if(e.type==='zombie'||e.type==='boss'){const zu=e.g.userData;zu.legL.rotation.x=mv?Math.sin(time*7+e.hx)*.5:0;zu.legR.rotation.x=-zu.legL.rotation.x;}
+ e.g.scale.setScalar((e.sc||1)*(e.fl>0?1.2:1));if(e.fl>0)e.fl-=dt;}}
+// zakladatel odešel a svět přebírá tenhle hráč
+function becomeHost(others){GUEST=false;try{sessionStorage.removeItem('kor_coop');}catch(e){}
+ for(const e of E)scene.remove(e.g);E.length=0;if(SV){scene.remove(SV.g);SV.el.remove();SV=null;}
+ for(const n of nodes)if(!n.alive)n.t=n.regrow*.5;
+ HPS.forEach(h=>{h.s='find';h.n=null;h.c=0;h.stuck=0;h.deck=false;h.job=null;if(!h.up)h.y=0;});
+ for(const o of others)coopJoin(o.id,o.name);
+ // Převzatý svět nikdy nepřepíše existující pozici: první prázdná 1–3, jinak samostatný klíč kor_<profil>_t
+ // (ten drží jen poslední převzatý svět). kor_active se nemění, takže po návratu do menu hráč hraje dál svou hru.
+ const pid=ACT_INFO&&ACT_INFO.pid;let key=null;if(pid){for(let i=1;i<=3;i++)if(!LS.get('kor_'+pid+'_'+i)){key='kor_'+pid+'_'+i;break;}if(!key)key='kor_'+pid+'_t';}
+ PERSONAL=true;ACTIVE=key;if(key){save();ACT_INFO.slot=key.slice(-1);toast('Zakladatel odešel a svět teď držíš ty. Ukládá se '+(key.endsWith('_t')?'v menu jako „Převzatý svět“.':'jako tvoje pozice '+key.slice(-1)+'.'));}
+ else toast('Zakladatel odešel a svět teď držíš ty. Nemáš profil, takže se neuloží.');PERSONAL=false;}
+function coopW(id){if(GUEST)return PL[id]?PL[id].w:undefined;if(NET&&id===NET.id)return HOSTW;return G[id]?G[id].w:undefined;}
+function coopItems(id){if(GUEST)return PL[id]?PL[id].it:null;return G[id]?G[id].items:null;}
 /* ---------- smyčka ---------- */
 const cRed=new THREE.Color(0x5a1428),DAYL=160,cDay=new THREE.Color(0x8fd8ff),cDusk=new THREE.Color(0xff8a6a),cNight=new THREE.Color(0x2a2d6a),sDay=new THREE.Color(0xfff0d0),sNight=new THREE.Color(0xa0b0ff),hDay=new THREE.Color(0xcff0ff),hNight=new THREE.Color(0x6a6aff);
 let phase=0,sleepT=0,slept=false,fullMsg=0,autoT=0,forgeT=0,gardT=0,redNight=false,redFail=false,cityT=0;
@@ -882,27 +975,21 @@ function update(dt){
  let da=P.face-pg.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));pg.rotation.y+=da*Math.min(1,dt*14);
  pg.position.set(P.x,P.y+(moving&&!P.climb?Math.abs(Math.sin(time*12))*.08:0),P.z);
  ud.legL.rotation.x=moving?Math.sin(time*12)*.7:0;ud.legR.rotation.x=-ud.legL.rotation.x;
- // zdraví
- P.regen+=dt;const rate=P.lv?2.5:(night?1e9:8);if(P.regen>rate){P.regen=0;if(P.hp<5){P.hp++;}}
- P.hurt-=dt;$('#hurt').style.opacity=P.hurt>0?1:(P.hp<=1&&!P.lv?.45:0);
- // práce
+ // zdraví, práce, boj a čtverce (host počítá i za ostatní hráče)
  let working=false;
- if(!P.lv&&!P.climb){const n=nearNode(P,.95);
-  if(n){if(S.items.length>=capN()){P.work=0;if(P.full<=0){P.full=3;toast('Batoh je plný. Dej to do kladky, nebo prodej.');}}else{working=true;P.work+=dt;if(P.work>=(S.built.axe?.27:.42)){P.work=0;hitNode(n,'p');}}}else P.work=0;}
- P.full-=dt;
- if(S.built.xbow&&!P.lv&&!P.climb&&!P.ride){P.xb=(P.xb||0)-dt;if(P.xb<=0){let be=null,bd=7.5;for(const e of E){if(e.dead||e.type==='rat')continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd&&d>1.6){bd=d;be=e;}}if(be){P.xb=1.1;arrow(be,P.x,P.y+1.2,P.z);}}}
- P.atk-=dt;if(P.atk<=0&&!P.lv&&!P.climb&&!P.ride){let be=null,bd=1.8;for(const e of E){if(e.dead)continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;be=e;}}if(be){P.atk=.5;P.swing=.25;dmg(be,1);P.face=Math.atan2(be.x-P.x,be.z-P.z);}}
- P.swing-=dt;ud.arm.rotation.x=P.climb?-2.4+Math.sin(time*14)*.5:(working||P.swing>0)?-1.2+Math.sin(time*22)*1.1:(moving?-Math.sin(time*12)*.5:0);ud.armL.rotation.x=P.climb?-2.4-Math.sin(time*14)*.5:(moving?Math.sin(time*12)*.5:0);
+ if(GUEST)working=!!GW;else{PERSONAL=true;working=interact(dt);PERSONAL=false;HOSTW=working||P.swing>0;for(const id in G){const g=G[id];if(g.P.x==null)continue;asG(g,()=>{g.w=interact(dt)||P.swing>0;});}}
+ P.hurt-=dt;$('#hurt').style.opacity=P.hurt>0?1:(P.hp<=1&&!P.lv?.45:0);
+ ud.arm.rotation.x=P.climb?-2.4+Math.sin(time*14)*.5:(working||P.swing>0)?-1.2+Math.sin(time*22)*1.1:(moving?-Math.sin(time*12)*.5:0);ud.armL.rotation.x=P.climb?-2.4-Math.sin(time*14)*.5:(moving?Math.sin(time*12)*.5:0);
  renderStack();
  // zdroje
  for(const nd of nodes){
   if(nd.type==='tree'){const t=SPR[nd.ti];if(nd.shake>0){nd.shake-=dt;t.sh=Math.sin(time*70)*.05;sprSet(nd.ti);}else if(t.sh){t.sh=0;sprSet(nd.ti);}}
   else{if(nd.shake>0){nd.shake-=dt;nd.top.rotation.z=Math.sin(time*70)*.07;}else if(nd.top.rotation.z)nd.top.rotation.z=0;}
-  if(!nd.alive){nd.t-=dt;if(nd.t<=0&&Math.hypot(nd.x-P.x,nd.z-P.z)>2.2){nd.alive=true;nd.hp=nd.max;nd.grow=0;if(nd.type!=='tree')nd.top.visible=true;}}
+  if(!nd.alive&&!GUEST){nd.t-=dt;if(nd.t<=0&&Math.hypot(nd.x-P.x,nd.z-P.z)>2.2){nd.alive=true;nd.hp=nd.max;nd.grow=0;if(nd.type!=='tree')nd.top.visible=true;}}
   if(nd.grow<1){nd.grow=Math.min(1,nd.grow+dt*1.5);const s=sm(0,1,nd.grow);if(nd.type==='tree'){SPR[nd.ti].k=Math.max(.01,s);sprSet(nd.ti);}else if(nd.type==='scrap')nd.top.scale.set(1,.35+.65*s,1);else nd.top.scale.setScalar(Math.max(.01,s));}}
  // nálezy
  for(const L of loots){const av=lootAvail(L);if(av!==L.av){L.av=av;L.mkr.visible=av;if(av){L.lid.position.set(0,.55,0);L.lid.rotation.z=0;}else{L.lid.position.set(.5,.35,0);L.lid.rotation.z=-1;}}if(!av)continue;L.mkr.rotation.y+=dt*2;L.mkr.position.y=1.4+Math.sin(time*3)*.15;
-  if(!P.lv&&Math.hypot(L.x-P.x,L.z-P.z)<1.5){L.t+=dt;if(L.t>1.1){if(L.item==='med')S.st.med=1;sfx('coin');S.loot[L.id]=dayNow();L.av=null;for(let i=0;i<L.n;i++)S.items.push(L.item);L.mkr.visible=false;L.lid.position.set(.5,.35,0);L.lid.rotation.z=-1;fl('+'+L.n+' '+NM[L.item],L.x,L.z,hex(C[L.item]));toast(L.msg);if(L.item==='radio')S.st.radio=1;save();}}else L.t=0;}
+}
  // čtverce
  let onClimb=false;
  for(const p of pads){const vis=p.show();p.mesh.visible=p.fill.visible=vis;if(p.post)p.post.visible=vis;if(!vis)continue;
@@ -910,7 +997,7 @@ function update(dt){
   if(p.kind==='build'){const pd=S.paid[p.id]||{};let a=0,b=0;for(const k in p.cost){a+=Math.min(pd[k]||0,p.cost[k]);b+=p.cost[k];}p.fill.scale.x=Math.max(.001,a/b);}
   const here=!P.climb&&!P.ride&&p.lv===P.lv&&Math.hypot(P.x-p.x,P.z-p.z)<.85;
   if(p.kind==='climb'){if(here){onClimb=true;p.t+=dt;if(p.t>.2&&!P.lock&&!P.ride){if(p.ride)startRide(p.ride);else startClimb(p.up);}}else p.t=0;continue;}
-  if(here){p.t+=dt;while(p.t>.09){p.t-=.09;act(p);}}else{p.t=0;p.warn=0;}}
+}
  if(!onClimb&&!P.climb&&!P.ride)P.lock=false;
  // stroje
  if(S.built.lift){liftT+=dt;if(liftT>.35){liftT=0;const lt=S.lift[0];if(S.lift.length&&S.store.length<capStore()&&(lt!=='log'||cntS('log')<LOGCAP()))S.store.push(S.lift.shift());else if(S.lift.length&&!fullMsg){fullMsg=1;toast(S.built.sklad?'Sklad má plno klád. Pila si je postupně bere.':'Koš kladky je plný (10). Postav nahoře sklad.');}if(S.store.length<capStore()-1)fullMsg=0;}
@@ -921,13 +1008,12 @@ function update(dt){
  if(S.built.garden){gardT+=dt;if(gardT>(S.built.barrel?18:40)){gardT=0;if(S.garden.n<8)S.garden.n++;}if(GARD)GARD.forEach((g,i)=>g.scale.setScalar(i<S.garden.n?1:.35));}
  if(S.built.forge){forgeT+=dt*SPD;if(forgeT>3){forgeT=0;if(S.forge.i>=2&&S.forge.o<40){S.forge.i-=2;S.forge.o++;S.st.iron=(S.st.iron||0)+1;}}if(FORGE)FORGE.glow.material=BM(S.forge.i>=2&&Math.sin(time*20)>0?0xffd23a:0xff8a2a);}
  for(const tr of TRAPS){if(tr.cd>0){tr.cd-=dt;tr.a.rotation.x=-.9;tr.b.rotation.x=.9;}else{tr.a.rotation.x=0;tr.b.rotation.x=0;}}
- if(!S.st.colony&&!P.lv&&Math.hypot(P.x-120,P.z-19)<6.5){S.st.colony=1;toast('Vůdce kolonie: „Vítej, korunáři! Potřebujeme brambory, železo a prkna. Na oplátku máme víčka a radu.“');}
  if(MASTL)MASTL.visible=Math.sin(time*3)>0;if(SIGF){SIGF[0].scale.y=1+Math.sin(time*11)*.25;SIGF[1].scale.y=1+Math.sin(time*15)*.3;SIGF.l.intensity=1.6+Math.sin(time*13)*.3;}
  if(LEADER)LEADER.rotation.y=Math.atan2(P.x-LEADER.position.x,P.z-LEADER.position.z);pLamp.position.set(P.x,P.y+2.2,P.z);pLamp.intensity=S.built.lamp&&night?1.6:0;
  if(S.built.mill){millT+=dt*SPD;if(millT>1.5){millT=0;if(S.mill.i>0&&S.mill.o<40){S.mill.i--;S.mill.o++;}}if(MILL){if(S.mill.i>0)MILL.saw.rotation.y+=dt*18;showPile(MILL.lp,Math.ceil(S.mill.i/3.4));showPile(MILL.pp,Math.ceil(S.mill.o/3.4));}}
  if(S.built.shop){shopT+=dt*SPD;if(shopT>2.2){shopT=0;if(S.shop.i>=2&&S.shop.o<40){S.shop.i-=2;S.shop.o++;}}if(SHOP){const w=S.shop.i>=2;SHOP.spark.visible=w&&Math.sin(time*30)>0;SHOP.fan.rotation.z+=dt*(w?12:1.5);showPile(SHOP.sp,Math.ceil(S.shop.i/3.4));showPile(SHOP.pp,Math.ceil(S.shop.o/3.4));}}
  // pomocníci
- for(const h of HPS){let mv=false,txt='';const li=padBy('liftIn');const bp=BEDPOS[h.bed];
+ if(GUEST)guestWorld(dt);else for(const h of HPS){let mv=false,txt='';const li=padBy('liftIn');const bp=BEDPOS[h.bed];
   if(night&&!h.up){txt='Rychle nahoru!';const d=Math.hypot(h.x,h.z-6.8);if(d>.8&&!h.deck)mv=moveTo(h,0,6.8,3.8,dt);else if(bp){h.up=true;h.deck=false;h.x=bp[0];h.z=bp[1]+.75;h.y=DY+.48;}}
   else if(!night&&h.up){h.up=false;h.x=rr(-.5,1.5);h.z=7.6;h.y=0;h.s='find';h.n=null;dust(h.x,0,h.z,4);}
   else if(h.up)txt='Zzz…';
@@ -951,8 +1037,8 @@ function update(dt){
   if(txt!==h.txt){h.txt=txt;h.el.textContent=txt;h.el.style.display=txt?'':'none';}
   if(h.c+(h.it||'')!==h.cs){h.cs=h.c+(h.it||'');while(h.st.children.length)h.st.remove(h.st.children[0]);for(let i=0;i<h.c;i++){const m=new THREE.Mesh(bx(.42,.14,.3),M0(C[h.it||'log']));m.position.y=i*.15;h.st.add(m);}}}
  // přeživší
- if(!SV&&!night&&S.q>=QI.hire&&bedsBuilt().length>S.helpers){svT-=dt;if(svT<=0)spawnSV();}
- if(SV){const sv=SV,u=sv.g.userData;sv.t+=dt;let mv=false;
+ if(!GUEST&&!SV&&!night&&S.q>=QI.hire&&bedsBuilt().length>S.helpers){svT-=dt;if(svT<=0)spawnSV();}
+ if(SV&&!GUEST){const sv=SV,u=sv.g.userData;sv.t+=dt;let mv=false;
   if(sv.st==='run'){const tx=2.4,tz=10,d=Math.hypot(tx-sv.x,tz-sv.z);if(d>.3){const ox=sv.x,oz=sv.z,st=Math.min(d,4.3*dt);sv.x+=(tx-sv.x)/d*st;sv.z+=(tz-sv.z)/d*st;sv.face=Math.atan2(tx-ox,tz-oz);if(sv.ghost>0)sv.ghost-=dt;else collide(sv,.3,0);mv=true;
     if(Math.hypot(sv.x-ox,sv.z-oz)<dt*1.2){sv.stuck+=dt;if(sv.stuck>.8){sv.ghost=.6;sv.stuck=0;}}else sv.stuck=0;}else{sv.st='wait';sv.t=0;toast('Přeživší čeká u žebříku. Stoupni si na růžový čtverec a přijmi ho.');}}
   sv.g.position.set(sv.x,mv?Math.abs(Math.sin(time*16))*.1:0,sv.z);sv.g.rotation.y=sv.st==='wait'?Math.atan2(P.x-sv.x,P.z-sv.z):sv.face;
@@ -975,7 +1061,7 @@ function update(dt){
  for(const f of FOGW){f.position.x+=Math.sin(time*.2+f.position.z)*dt*.3;f.material.opacity=.12+nn*.12+Math.sin(time*.5+f.position.x)*.04;}
  for(const r of ripples){r.position.z+=dt*1.6;if(r.position.z>32)r.position.z=-32;}
  // nepřátelé
- spT-=dt;if(spT<=0){spT=2.6;let nz=0,nr=0,nd=0;for(const e of E){if(e.type==='zombie')nz++;else if(e.type==='rat')nr++;else nd++;}
+ if(GUEST)guestEnemies(dt);else{spT-=dt;if(spT<=0){spT=2.6;let nz=0,nr=0,nd=0;for(const e of E){if(e.type==='zombie')nz++;else if(e.type==='rat')nr++;else nd++;}
   const cx=P.lv?0:P.x,cz=P.lv?0:P.z,a=rnd()*6.283,r=rr(12,16),x=clamp(cx+Math.cos(a)*r,-36,S.built.gate?125:S.built.bridge?78:19),z=clamp(cz+Math.sin(a)*r,-40,40),far=Math.hypot(x-P.x,z-P.z)>9&&Math.abs(x-21.9)>2;
   if(redNight){spT=1;const a2=rnd()*6.283,x2=Math.cos(a2)*rr(13,17),z2=Math.sin(a2)*rr(13,17);if(nz<18)spawnE('zombie',x2,z2);if(!E.some(e=>e.type==='boss')&&rnd()<.08)spawnE('boss',x2,z2);}
   else if(S.built.gate&&P.x>82&&!P.lv&&nz<7&&far)spawnE('zombie',clamp(x,83,125),z);
@@ -983,30 +1069,30 @@ function update(dt){
   if(S.built.gate&&!S.st.boss&&!E.some(e=>e.type==='boss')&&Math.hypot(P.x-104,P.z-13)<18)spawnE('boss',104,15.5);
   else if(!night&&!P.lv&&P.x<21&&far&&nr<2&&rnd()<.35)spawnE('rat',x,z);
   if(S.built.bridge&&nd<3){const x2=rr(30,62),z2=(rnd()<.5?-1:1)*rr(5,14);if(Math.hypot(x2-P.x,z2-P.z)>12)spawnE('dog',x2,z2);}}
- const ground=!P.lv&&!P.climb&&!P.ride;
- for(const e of E){if(e.dead)continue;const dp=Math.hypot(P.x-e.x,P.z-e.z);
+ for(const e of E){if(e.dead)continue;let T=P,TG=null,dp=Math.hypot(P.x-e.x,P.z-e.z);for(const id in G){const q=G[id].P;if(q.x==null||q.lv)continue;const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<dp){dp=d;T=q;TG=G[id];}}const ground=!T.lv&&!T.climb&&!T.ride;
   if(e.type==='zombie'&&!night&&!e.city){e.hp-=dt*.7;e.g.rotation.z=Math.min(1.4,(e.g.rotation.z||0)+dt);if(e.hp<=0){e.dead=true;scene.remove(e.g);}continue;}
   if(e.chase&&!(SV&&SV.st==='run'))e.chase=0;
   if(e.type==='rat'&&(night||(dp>14&&!e.chase))){e.dead=true;scene.remove(e.g);continue;}
   let tx,tz,s=e.spd;if(e.chase){tx=SV.x;tz=SV.z;}else{const aggro=e.type==='rat'?10:e.type==='dog'?8.5:13;
-  if(dp<aggro&&(ground||e.type==='zombie')){tx=P.x;tz=P.z;}else{e.wt-=dt;if(e.wt<=0){e.wt=rr(2,4);const bx0=e.type==='dog'?e.hx:e.x,bz0=e.type==='dog'?e.hz:e.z;e.wx=bx0+rr(-4,4);e.wz=bz0+rr(-4,4);}tx=e.wx;tz=e.wz;s*=.45;}}
+  if(dp<aggro&&(ground||e.type==='zombie')){tx=T.x;tz=T.z;}else{e.wt-=dt;if(e.wt<=0){e.wt=rr(2,4);const bx0=e.type==='dog'?e.hx:e.x,bz0=e.type==='dog'?e.hz:e.z;e.wx=bx0+rr(-4,4);e.wz=bz0+rr(-4,4);}tx=e.wx;tz=e.wz;s*=.45;}}
   if(e.type==='dog'&&e.x<24){tx=e.hx;tz=e.hz;}
   const mv=dp>.7&&moveTo(e,tx,tz,s,dt,1);for(const tr of TRAPS)if(tr.cd<=0&&e.type!=='rat'&&Math.hypot(e.x-tr.x,e.z-tr.z)<.85){tr.cd=6;dmg(e,3);sfx('hurt');}e.g.position.set(e.x,mv?Math.abs(Math.sin(time*16))*.06:0,e.z);e.g.rotation.y=e.face;
   if(e.type==='zombie'||e.type==='boss'){const zu=e.g.userData;zu.legL.rotation.x=mv?Math.sin(time*7+e.hx)*.5:0;zu.legR.rotation.x=-zu.legL.rotation.x;zu.arm.rotation.x=-1.5+Math.sin(time*3+e.hz)*.15;}
-  if(e.cd>0)e.cd-=dt;if(ground&&dp<.9&&e.cd<=0){e.cd=1.3;hurtP(e);}
+  if(e.cd>0)e.cd-=dt;if(ground&&dp<.9&&e.cd<=0){e.cd=1.3;if(TG)asG(TG,()=>hurtP(e));else{PERSONAL=true;hurtP(e);PERSONAL=false;}}
   e.g.scale.setScalar((e.sc||1)*(e.fl>0?1.2:1));if(e.fl>0)e.fl-=dt;}
- for(let i=E.length-1;i>=0;i--)if(E[i].dead)E.splice(i,1);
+ for(let i=E.length-1;i>=0;i--)if(E[i].dead)E.splice(i,1);}
  // věž
- if(S.built.kuse&&TUR){towT-=dt;let be=null,bd=12;for(const e of E){if(e.type==='zombie'&&!night)continue;const d=Math.hypot(e.x-KX,e.z-KZ);if(d<bd){bd=d;be=e;}}
+ if(S.built.kuse&&TUR&&!GUEST){towT-=dt;let be=null,bd=12;for(const e of E){if(e.type==='zombie'&&!night)continue;const d=Math.hypot(e.x-KX,e.z-KZ);if(d<bd){bd=d;be=e;}}
   if(be){TUR.rotation.y=Math.atan2(be.x-KX,be.z-KZ);if(towT<=0){if(S.built.zap&&S.built.solar){towT=.45;zap(be);dmg(be,2);}else{towT=.8;arrow(be);}}}
   if(ORB)ORB.scale.setScalar(1+Math.sin(time*9)*.15);}
+ else if(GUEST&&TUR){let da=TURT-TUR.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));TUR.rotation.y+=da*Math.min(1,dt*12);if(ORB)ORB.scale.setScalar(1+Math.sin(time*9)*.15);}
  for(let i=BA.length-1;i>=0;i--){const b=BA[i];b.t+=dt;const k=(b.t-b.d)/.45;if(k<0)continue;b.m.visible=true;if(k>=1){b.m.position.y=b.ty;b.m.scale.copy(b.sc);BA.splice(i,1);continue;}const e=1-(1-k)**3,sc=.4+.6*e;b.m.position.y=b.ty+(1-e)*3;b.m.scale.set(b.sc.x*sc,b.sc.y*sc,b.sc.z*sc);}
  for(let i=DUST.length-1;i>=0;i--){const d=DUST[i];d.t+=dt;d.vy-=12*dt;d.m.position.x+=d.vx*dt;d.m.position.y=Math.max(0,d.m.position.y+d.vy*dt);d.m.position.z+=d.vz*dt;d.m.scale.setScalar(Math.max(.01,1-d.t/.9));if(d.t>.9){scene.remove(d.m);DUST.splice(i,1);}}
  for(let i=FLY.length-1;i>=0;i--){const f=FLY[i];f.t+=dt/.32;const k=Math.min(1,f.t);f.m.position.set(f.a[0]+(f.b[0]-f.a[0])*k,f.a[1]+(f.b[1]-f.a[1])*k+Math.sin(k*Math.PI)*1.1,f.a[2]+(f.b[2]-f.a[2])*k);f.m.rotation.y+=dt*10;if(k>=1){scene.remove(f.m);FLY.splice(i,1);}}
- for(let i=ARR.length-1;i>=0;i--){const a=ARR[i];a.t+=dt*3.6;const k=Math.min(1,a.t);a.m.position.set(a.sx+(a.e.x-a.sx)*k,a.sy+(.7-a.sy)*k,a.sz+(a.e.z-a.sz)*k);a.m.lookAt(a.e.x,.7,a.e.z);if(k>=1){dmg(a.e,1);scene.remove(a.m);ARR.splice(i,1);}}
+ for(let i=ARR.length-1;i>=0;i--){const a=ARR[i];a.t+=dt*3.6;const k=Math.min(1,a.t);a.m.position.set(a.sx+(a.e.x-a.sx)*k,a.sy+(.7-a.sy)*k,a.sz+(a.e.z-a.sz)*k);a.m.lookAt(a.e.x,.7,a.e.z);if(k>=1){if(!a.vis)dmg(a.e,1);scene.remove(a.m);ARR.splice(i,1);}}
  for(let i=ZAP.length-1;i>=0;i--){ZAP[i].t-=dt;if(ZAP[i].t<=0){scene.remove(ZAP[i].l);ZAP[i].l.geometry.dispose();ZAP.splice(i,1);}}
  // úkoly
- while(S.q<Q.length&&Q[S.q].f()){const o=Q[S.q];S.q++;toast('Splněno: '+o.t);sfx('quest');if(o.id==='dlv'){S.caps+=150;toast('Kolonie děkuje: 150 víček a rada – zapal signální oheň, pošlou konvoj.');}if(S.q<Q.length&&Q[S.q].lv!==o.lv){const L=Q[S.q].lv;banner('LEVEL '+L+' · '+LVN[L],LVS[L]);sfx('level');}if(S.q===Q.length)banner('KONEC HRY','Konvoj kolonie dorazil. Les je zase váš.');save();}
+ while(!GUEST&&S.q<Q.length&&Q[S.q].f()){const o=Q[S.q];S.q++;toast('Splněno: '+o.t);sfx('quest');if(o.id==='dlv'){S.caps+=150;toast('Kolonie děkuje: 150 víček a rada – zapal signální oheň, pošlou konvoj.');}if(S.q<Q.length&&Q[S.q].lv!==o.lv){const L=Q[S.q].lv;banner('LEVEL '+L+' · '+LVN[L],LVS[L]);sfx('level');}if(S.q===Q.length)banner('KONEC HRY','Konvoj kolonie dorazil. Les je zase váš.');save();}
  renderTerm();renderHud('Den '+(dayN+1)+' · '+(night?'noc':ph>.54?'soumrak':'den'));
  toastT-=dt;if(toastT<=0)$('#toast').classList.remove('on');banT-=dt;if(banT<=0)$('#banner').classList.remove('on');
  saveT+=dt;if(saveT>5){saveT=0;save();}}
@@ -1056,6 +1142,8 @@ function drawMap(){mx.drawImage(mapBg,0,0);const dot=(x,z,r,c,o)=>{const p=m2(x,
 let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(run)update(dt);render(run?dt:.016);if(window.KOR_TICK)KOR_TICK(dt);mapT-=dt;if(mapT<=0){mapT=.12;drawMap();}}
 requestAnimationFrame(loop);
+// host ve skrytém okně: prohlížeč zastaví animace, ale svět musí běžet dál pro ostatní (časovač tiká aspoň 1× za s)
+setInterval(()=>{if(!document.hidden||GUEST||!NET||!NET.host||!Object.keys(G).length)return;const now=performance.now();let d=Math.min(2,(now-last)/1000);last=now;while(d>0){const s=Math.min(.05,d);d-=s;if(run)update(s);}if(window.KOR_TICK)KOR_TICK(.2);},250);
 renderTerm();renderHud('Den 1');
 function openMenu(view,pid){$('#intro').classList.add('hide');$('#menu').classList.remove('hide');run=false;const box=$('#menuBox');box.innerHTML='';
  const h=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
@@ -1063,16 +1151,16 @@ function openMenu(view,pid){$('#intro').classList.add('hide');$('#menu').classLi
   if(!LS.set('kor_test','1'))box.append(h('p','muted','Prohlížeč nedovoluje ukládat. Hra poběží, ale postup se neuloží.'));
   const list=h('div','plist');const prs=getProfiles();
   for(const pr of prs){const row=h('div','prow'),b=h('button','btn',pr.name),x=h('button','xbtn','×');b.onclick=()=>openMenu('slots',pr.id);x.setAttribute('aria-label','Smazat profil '+pr.name);
-   x.onclick=()=>ask('Smazat profil „'+pr.name+'“ i se všemi jeho pozicemi?',()=>{for(let i=1;i<=3;i++)LS.del('kor_'+pr.id+'_'+i);setProfiles(getProfiles().filter(q=>q.id!==pr.id));if((LS.get('kor_active')||'').startsWith('kor_'+pr.id+'_'))LS.del('kor_active');openMenu();});row.append(b,x);list.append(row);}
+   x.onclick=()=>ask('Smazat profil „'+pr.name+'“ i se všemi jeho pozicemi?',()=>{for(const i of [1,2,3,'t'])LS.del('kor_'+pr.id+'_'+i);setProfiles(getProfiles().filter(q=>q.id!==pr.id));if((LS.get('kor_active')||'').startsWith('kor_'+pr.id+'_'))LS.del('kor_active');openMenu();});row.append(b,x);list.append(row);}
   if(!prs.length)list.append(h('p','muted','Zatím tu není žádný profil. Založ si první.'));box.append(list);
   const nr=h('div','nrow'),inp=h('input'),cb=h('button','btn','Založit profil');inp.placeholder='Jméno, třeba Richard';inp.maxLength=20;inp.setAttribute('aria-label','Jméno nového profilu');
   const mkP=()=>{const n=inp.value.trim();if(!n){inp.focus();return;}const id='p'+Date.now().toString(36);setProfiles(getProfiles().concat([{id,name:n}]));openMenu('slots',id);};
   cb.onclick=mkP;inp.onkeydown=e=>{if(e.key==='Enter')mkP();};nr.append(inp,cb);box.append(nr);}
  else{const pr=getProfiles().find(q=>q.id===pid);if(!pr)return openMenu();box.append(h('h1',null,pr.name),h('div','sub','Vyber pozici'));const sl=h('div','slots');
-  for(let i=1;i<=3;i++){const key='kor_'+pid+'_'+i;let d=null;try{d=migrate(JSON.parse(LS.get(key)));}catch(e){}const card=h('div','slot'),info=h('div','info');
-   if(d){const qq=d.q<Q.length?Q[d.q]:null;info.append(h('b',null,'Pozice '+i+' · den '+(Math.floor(d.time/DAYL)+1)+' · level '+(qq?qq.lv:2)),h('small',null,(qq?qq.t:'Prototyp dohrán.')+' · '+d.caps+' víček'));
-    const pb=h('button','btn','Hrát'),db=h('button','xbtn','×');pb.onclick=()=>startSlot(key);db.setAttribute('aria-label','Smazat pozici '+i);
-    db.onclick=()=>ask('Smazat pozici '+i+'? Tohle nejde vrátit.',()=>{LS.del(key);if(LS.get('kor_active')===key)LS.del('kor_active');openMenu('slots',pid);});card.append(info,pb,db);}
+  for(const i of [1,2,3,'t']){const key='kor_'+pid+'_'+i;if(i==='t'&&!LS.get(key))continue;const lab=i==='t'?'Převzatý svět':'Pozice '+i;let d=null;try{d=migrate(JSON.parse(LS.get(key)));}catch(e){}const card=h('div','slot'),info=h('div','info');
+   if(d){const qq=d.q<Q.length?Q[d.q]:null;info.append(h('b',null,lab+' · den '+(Math.floor(d.time/DAYL)+1)+' · level '+(qq?qq.lv:2)),h('small',null,(qq?qq.t:'Prototyp dohrán.')+' · '+d.caps+' víček'));
+    const pb=h('button','btn','Hrát'),db=h('button','xbtn','×');pb.onclick=()=>startSlot(key);db.setAttribute('aria-label','Smazat: '+lab);
+    db.onclick=()=>ask('Smazat: '+lab+'? Tohle nejde vrátit.',()=>{LS.del(key);if(LS.get('kor_active')===key)LS.del('kor_active');openMenu('slots',pid);});card.append(info,pb,db);}
    else{info.append(h('b',null,'Pozice '+i),h('small',null,'Prázdná'));const nb=h('button','btn alt','Nová hra');nb.onclick=()=>{LS.set(key,JSON.stringify(S0()));startSlot(key);};card.append(info,nb);}
    sl.append(card);}
   box.append(sl);const bk=h('button','btn alt','Zpět na profily');bk.onclick=()=>openMenu();box.append(bk);}}
@@ -1080,7 +1168,7 @@ function startSlot(key){LS.set('kor_active',key);resetting=true;location.reload(
 let askFn=null;function ask(t,fn){$('#dlgT').textContent=t;askFn=fn;$('#dlg').classList.remove('hide');}
 $('#dNo').addEventListener('click',()=>{$('#dlg').classList.add('hide');askFn=null;});
 $('#dYes').addEventListener('click',()=>{$('#dlg').classList.add('hide');const f=askFn;askFn=null;if(f)f();});
-const toMenu=()=>{save();LS.del('kor_active');resetting=true;location.reload();};
+const toMenu=()=>{try{sessionStorage.removeItem('kor_coop');}catch(e){}save();LS.del('kor_active');resetting=true;location.reload();};
 $('#bReset').addEventListener('click',toMenu);$('#bProf').addEventListener('click',toMenu);
 $('#bPlay').addEventListener('click',()=>{$('#intro').classList.add('hide');run=true;last=performance.now();if(S.q===0&&!S.st.chop)toast('Dojdi k nejbližšímu smrku a sekej.');});
 setStyle(PIXEL?+(LS.get('kor_style')||0):0);
@@ -1093,11 +1181,12 @@ function openLook(){const wasRun=run;run=false;$('#look').classList.remove('hide
  $('#lookM').textContent=MUTE?'Zvuk: vypnutý':'Zvuk: zapnutý';$('#lookM').onclick=()=>{MUTE=!MUTE;LS.set('kor_mute',MUTE?'1':'0');openLook();};
  $('#lookX').onclick=()=>{$('#look').classList.add('hide');run=wasRun||$('#intro').classList.contains('hide')&&$('#menu').classList.contains('hide');last=performance.now();};}
 $('#bStyle').addEventListener('click',openLook);
-if(!ACTIVE||!LS.get(ACTIVE))openMenu();
-else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+' · pozice '+ACT_INFO.slot:'?');}
+if(GUEST){$('#intro').classList.add('hide');toast('Připojuji se ke hře spolu…');}
+else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
+else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
-window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null};
-window.__dbg={get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV};
+window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
+window.__dbg={nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
 }
 </script>
 <script src="net.js"></script>
