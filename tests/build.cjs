@@ -76,6 +76,7 @@ const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() =>
     built: { fire: 1, plat: 1, lift: 1, mill: 1, sklad: 1 }, px: 0, pz: 1.6, lv: 1 });
   await A.pg.goto(URL); await A.pg.click('#bPlay'); await fr(A);
   ok(await A.pg.isVisible('#bBuild'), 's pilou a skladem je tlačítko Stavět');
+  ok(/ODEMČENO/.test(await A.pg.textContent('#bnH')) && await A.pg.evaluate(() => __dbg.S.st.bhint === 1), 'odemčení návrháře ohlásí banner (jednou)');
   // trám od kmene (-3.8,3.8) ke kmeni (-7.3,2.4), sloup a trám od středu prvního trámu ke sloupu
   const r1 = await A.pg.evaluate(() => {
     const d = __dbg, S = d.S, logs = () => S.items.filter(i => i === 'log').length + S.store.filter(i => i === 'log').length;
@@ -119,6 +120,11 @@ const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() =>
   const took = await A.pg.evaluate(async () => { const S = __dbg.S, P = __dbg.P, p = S.piles[0], n0 = S.items.length; P.x = p.x + .3; P.z = p.z; await new Promise(r => setTimeout(r, 600)); return [S.piles.length, S.items.length - n0]; });
   ok(took[0] === 0 && took[1] > 0, 'hromádka se dá sebrat (' + took[1] + ' kusů)');
 
+  // úkol „design“: vlastní trám a podlaha ho splní
+  const dq = await A.pg.evaluate(async () => { const d = __dbg, S = d.S; S.q = d.QIDS.indexOf('design');
+    d.applyOp({ op: 'beam', lv: 1, x0: -3.8, z0: 3.8, x1: -7.3, z1: 2.4 }); d.applyOp({ op: 'floor', lv: 1, cx: -5, cz: 3 });
+    await new Promise(r => setTimeout(r, 300)); const q = d.QIDS[S.q]; d.applyOp({ op: 'delc', lv: 1, cx: -5, cz: 3 }); const b = S.pcs.find(p => p.t === 'beam' && p.x0 === -3.8); if (b) d.applyOp({ op: 'del', i: b.i }); S.q = 20; return q; });
+  ok(dq === 'hut', 'úkol „Postav vlastní trám a podlahu“ se splní (' + dq + ')');
   // ovládání myší: B, nástroj Podlaha, klik na buňku u nového trámu
   await A.pg.evaluate(() => { const d = __dbg, P = d.P; P.lv = 1; P.y = d.KW.DY; P.x = 0; P.z = 1.6; d.applyOp({ op: 'beam', lv: 1, x0: -3.8, z0: 3.8, x1: -7.3, z1: 2.4 }); });
   await A.pg.keyboard.press('b');

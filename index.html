@@ -71,7 +71,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
 @media(max-width:600px){#map{width:150px;height:79px}#zoomB{bottom:100px}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(27,16,48,.94);border:2px solid var(--y);padding:5px 14px 6px;font-size:21px;max-width:92vw;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:4px 4px 0 rgba(0,0,0,.4)}
 #toast.on{opacity:1}
-#bBuild{position:fixed;left:10px;bottom:100px;font-size:17px;padding:4px 10px;min-height:36px;opacity:.9;z-index:2}#bBuild.on{background:var(--o);opacity:1}
+#bBuild{position:fixed;left:10px;bottom:100px;font-size:20px;padding:6px 14px;min-height:44px;z-index:2;background:var(--o);color:var(--plum)}#bBuild.on{background:var(--g)}#bBuild.new{animation:bpulse 1s ease-in-out infinite}
+@keyframes bpulse{50%{transform:scale(1.12);box-shadow:4px 4px 0 var(--y),4px 4px 0 2px #1b1030}}
 #bpal{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);width:min(620px,96vw);background:rgba(27,16,48,.94);border:3px solid var(--o);box-shadow:5px 5px 0 var(--p);padding:8px 10px 10px;z-index:4;display:none}
 #bpal .row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#bpal .btn{min-height:40px;padding:3px 9px;font-size:17px;box-shadow:3px 3px 0 var(--p)}#bwhy{margin:0 0 6px;font-size:18px}#bwhy b{color:var(--y);font-weight:400;display:block}#bwhy span{color:var(--g)}#bwhy span.no{color:#ff8a8a}
 #store{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);width:min(560px,96vw);max-height:62vh;overflow:auto;background:var(--plum);border:3px solid var(--o);box-shadow:6px 6px 0 var(--p);padding:10px 12px 12px;z-index:4;display:none}
@@ -274,7 +275,7 @@ const NM={log:'klády',plank:'prkna',scrap:'šrot',wire:'dráty',part:'součást
 const PRICE={log:2,plank:5,scrap:3,part:9,potato:4,iron:8};
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const DY=4.65;
-const S0=()=>({v:5,pcs:[],floor:{},dug:{},piles:[],pcr:0,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0,potato:0,iron:0},garden:{n:0,t:0},forge:{i:0,o:0}});
+const S0=()=>({v:6,pcs:[],floor:{},dug:{},piles:[],pcr:0,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0,potato:0,iron:0},garden:{n:0,t:0},forge:{i:0,o:0}});
 const LS={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}},del:k=>{try{localStorage.removeItem(k);}catch(e){}}};
 let AC=null,MUTE=LS.get('kor_mute')==='1';
 function sfx(k){if(CUR){netTo(CUR.id,{k:'sfx',s:k});return;}if(!PERSONAL&&(k==='build'||k==='quest'||k==='level'))netAll({k:'sfx',s:k});if(MUTE)return;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
@@ -283,10 +284,11 @@ function sfx(k){if(CUR){netTo(CUR.id,{k:'sfx',s:k});return;}if(!PERSONAL&&(k==='
 const getProfiles=()=>{try{return JSON.parse(LS.get('kor_profiles'))||[];}catch(e){return [];}},setProfiles=a=>LS.set('kor_profiles',JSON.stringify(a));
 {const old=LS.get('korunari2');if(old&&!LS.get('kor_profiles')){const id='p'+Date.now().toString(36);setProfiles([{id,name:'Hráč'}]);LS.set('kor_'+id+'_1',old);LS.set('kor_active','kor_'+id+'_1');}if(old)LS.del('korunari2');}
 const V3IDS=['chop','plat','climb','caps','lift','mill','planks','hut','sleep','tower','helper','walk','bridge','scrap','shop','panel','solar','zap','radio'];
-const QIDS=['chop','fire','plat','climb','caps','lift','mill','planks','hut','sleep','terrace','bed','hire','walk','bridge','scrap','shop','panel','solar','radio','gate','battery','axe','xbow','meds','station','call','garden','barrel','potato','sellfood','gears','wheel','stone','forge','iron','traps','palisade','kills','railbridge','drezina','ride','colony','dlv','signal','redmoon'];
+const QIDS=['chop','fire','plat','climb','caps','lift','mill','planks','sklad','design','hut','sleep','terrace','bed','hire','walk','bridge','scrap','shop','panel','solar','radio','gate','battery','axe','xbow','meds','station','call','garden','barrel','potato','sellfood','gears','wheel','stone','forge','iron','traps','palisade','kills','railbridge','drezina','ride','colony','dlv','signal','redmoon'];
 const QI={};QIDS.forEach((k,i)=>QI[k]=i);
 // úkoly do v4 (kuše na zábradlí 'kuse' a 'zap' z příběhu zmizely ve v5)
-const QIDS4=QIDS.slice(0,10).concat(['kuse'],QIDS.slice(10,19),['zap'],QIDS.slice(19)),QI4={};QIDS4.forEach((k,i)=>QI4[k]=i);
+// úkoly ve v5 (před úkoly „sklad“ a „design“, v6) a ve v4 (ještě s kuší)
+const QIDS5=QIDS.filter(k=>k!=='sklad'&&k!=='design'),QIDS4=QIDS5.slice(0,10).concat(['kuse'],QIDS5.slice(10,19),['zap'],QIDS5.slice(19)),QI4={};QIDS4.forEach((k,i)=>QI4[k]=i);
 function migrate(j){if(!j)return null;if(j.v===2){j.v=3;if(j.q>=7)j.q+=2;}
  if(j.v===3){j.v=4;let id=j.q<V3IDS.length?V3IDS[j.q]:null;id={tower:'kuse',helper:'terrace'}[id]||id;j.q=id?QI4[id]:QIDS4.length;const b=j.built||(j.built={});b.fire=1;if(b.tower){b.kuse=1;delete b.tower;}
   j.helpers=0;j.looks=[];if(b.helper){delete b.helper;b.exW=1;b.bedW1=1;j.helpers=1;j.looks=[[0xff8a1f,0xffffff,0xd9a07a,0xffd23a]];if(j.q<QI4.walk)j.q=QI4.walk;}}
@@ -295,7 +297,9 @@ function migrate(j){if(!j)return null;if(j.v===2){j.v=3;if(j.q>=7)j.q+=2;}
  if(j.v===4){j.v=5;const q=j.q|0;j.q=q-['kuse','zap'].filter(k=>QI4[k]<q).length;const b=j.built||(j.built={}),pd=j.paid||{},st=j.store||(j.store=[]);let back=0;
   for(const id of ['kuse','zap']){const was=b[id]||pd[id];delete b[id];const p=pd[id];delete pd[id];if(p)for(const k in p){const n=p[k]|0;if(k==='caps')j.caps=(j.caps|0)+n;else for(let i=0;i<n;i++)st.push(k);back+=n;}if(was)j.kuseGone=1;}
   if(back)j.kuseBack=1;}
- return j.v===5?j:null;}
+ // v6: nové úkoly „sklad“ a „design“ za prkny; číslo úkolu se převede přes id, kdo je dál, pokračuje svým úkolem
+ if(j.v===5){j.v=6;const q=j.q|0,id=q<QIDS5.length?QIDS5[q]:null;j.q=id?QI[id]:QIDS.length;}
+ return j.v===6?j:null;}
 let ACTIVE=LS.get('kor_active');let ACT_INFO=null;
 let S=S0();
 if(ACTIVE){if(!GUEST)try{const j=migrate(JSON.parse(LS.get(ACTIVE)));if(j){S=Object.assign(S0(),j);S.st=Object.assign(S0().st,j.st);S.dem=Object.assign(S0().dem,j.dem||{});}}catch(e){}
@@ -743,6 +747,8 @@ const Q=[
  {id:'lift',lv:1,t:'Postav kladku. Vozí náklad nahoru do skladu.',f:()=>!!S.built.lift},
  {id:'mill',lv:1,t:'Postav nahoře pilu.',f:()=>!!S.built.mill},
  {id:'planks',lv:1,t:'Vyvez klády nahoru, nařež prkna a prodej jich 5.',f:()=>S.st.sold_plank>=5,p:()=>Math.min(S.st.sold_plank,5)+'/5'},
+ {id:'sklad',lv:1,t:'Postav na plošině sklad. Kladka do něj vozí náklad a pila si z něj bere klády.',f:()=>!!S.built.sklad},
+ {id:'design',lv:1,t:'Postav vlastní trám a podlahu: tlačítko Stavět vlevo dole (klávesa B). Trám natáhni mezi dva obří smrky.',f:()=>S.pcs.some(p=>p.t==='beam')&&Object.values(FLOOR).some(f=>f.size>0)},
  {id:'hut',lv:1,t:'Postav na plošině chatrč.',f:()=>!!S.built.hut},
  {id:'sleep',lv:1,t:'Vyspi se v chatrči. Spát jde od soumraku.',f:()=>!!S.st.slept},
  {id:'terrace',lv:1,t:'Rozšiř základnu lávkou a terasou. Západní, nebo severní?',f:()=>!!(S.built.exW||S.built.exN)},
@@ -801,7 +807,7 @@ function qTarget(){const id=S.q<Q.length?Q[S.q].id:null,pp=k=>{const p=padBy(k);
  else if(id==='colony')t=[120,15,0];
  else if(id==='dlv')t=DLV.map(r=>pp(r[0])).find(Boolean)||null;
  else if(id==='redmoon')t=P.lv?null:pp('climbUp');
- else if(id)t=pp({fire:'fire',plat:'plat',climb:'climbUp',lift:'lift',mill:'mill',hut:'hut',sleep:'sleep',walk:'walk',bridge:'bridge',shop:'shop',solar:'solar',gate:'gate',axe:'axe',xbow:'xbow',station:'station',call:'listen',garden:'garden',barrel:'barrel',wheel:'wheel',forge:'forge',palisade:'palisade',railbridge:'railbridge',drezina:'drezina',ride:'rideA',signal:'signal'}[id]);
+ else if(id)t=pp({fire:'fire',plat:'plat',climb:'climbUp',lift:'lift',mill:'mill',hut:'hut',sleep:'sleep',sklad:'sklad',walk:'walk',bridge:'bridge',shop:'shop',solar:'solar',gate:'gate',axe:'axe',xbow:'xbow',station:'station',call:'listen',garden:'garden',barrel:'barrel',wheel:'wheel',forge:'forge',palisade:'palisade',railbridge:'railbridge',drezina:'drezina',ride:'rideA',signal:'signal'}[id]);
  if(t&&P.lv<0&&!P.climb){let b=null,bd=1e9;for(const p of S.pcs)if(p.t==='shaft'&&p.lv-1===P.lv){const d=Math.hypot(p.cx+1-P.x,p.cz+1-P.z);if(d<bd){bd=d;b=[p.cx+1,p.cz+1,P.lv];}}return b;}
  if(t&&t[2]!==P.lv&&!P.climb){const c=pp(P.lv?'climbDown':'climbUp');if(c)return c;}return t;}
 
@@ -1099,7 +1105,7 @@ function pilesTake(){for(let i=S.piles.length-1;i>=0;i--){const p=S.piles[i];if(
 
 /* režim Stavět: tlačítko + klávesa B, nástroje Trám / Podlaha / Sloup / Bourat */
 const BUI={on:false,tool:'floor',a:null,op:null,why:'',touch:null,col:null,rot:0};
-const bBtn=document.createElement('button');bBtn.className='btn alt';bBtn.id='bBuild';bBtn.textContent='Stavět (B)';bBtn.style.display='none';document.body.append(bBtn);
+const bBtn=document.createElement('button');bBtn.className='btn alt';bBtn.id='bBuild';bBtn.textContent='🔨 Stavět (B)';bBtn.style.display='none';document.body.append(bBtn);
 const bPal=document.createElement('div');bPal.id='bpal';bPal.setAttribute('role','toolbar');bPal.setAttribute('aria-label','Stavění');document.body.append(bPal);
 bPal.innerHTML='<div id="bwhy"></div><div class="row"></div><div class="row"></div><div class="row"></div>';
 const TOOLS=[['beam','Trám'],['floor','Podlaha'],['post','Sloup'],['del','Bourat'],['shaft','Šachta'],null,['ladder','Žebřík'],['stairs','Schody'],['zip','Lanovka'],['table','Stůl'],['chest','Truhla'],['lantern','Lucerna'],['torch','Louč'],['bulb','Žárovka']];
@@ -1164,6 +1170,8 @@ cv.addEventListener('pointerup',e=>{if(!BUI.on||!bPD)return;const d=Math.hypot(e
  if(e.pointerType==='mouse'){bTarget(e.clientX,e.clientY);bDo();return;}
  const prev=JSON.stringify(BUI.op);bTarget(e.clientX,e.clientY);if(prev===JSON.stringify(BUI.op)&&BUI.op)bDo();});
 function buildTick(){const on=unlockedB();bBtn.style.display=on?'':'none';if(BUI.on&&!on)bMode(false);
+ if(on&&!S.st.bhint&&run){S.st.bhint=1;banner('ODEMČENO','Stavění vlastních plošin (tlačítko Stavět, klávesa B)');setTimeout(()=>toast('Tip: trám natáhni mezi dva obří smrky, podlahu polož na zvýrazněné buňky. Suroviny se berou z batohu i ze skladu.'),4200);bBtn.classList.add('new');}
+ if(BUI.on)bBtn.classList.remove('new');
  if(BUI.on){GRIDH.position.set(Math.floor(P.x),BLV*DY+.02,Math.floor(P.z));if(bHLM)bHLM.visible=BUI.tool==='floor';if(!bHL)bHighlight();}
  pilesDraw();}
 
@@ -1625,6 +1633,9 @@ if(GUEST){$('#intro').classList.add('hide');toast('Připojuji se ke hře spolu�
 else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
+// otevřená karta nepozná nasazení nové verze: jednou za 2 minuty porovná velikost index.html a nabídne načtení
+{let base=null,told=false;const chk=()=>fetch('index.html',{cache:'no-store'}).then(r=>r.text()).then(t=>{if(base==null)base=t.length;else if(t.length!==base&&!told){told=true;toast('Je tu nová verze hry. Načti stránku znovu (F5), postup se uloží.');}}).catch(()=>{});
+ if(location.protocol.startsWith('http')){chk();setInterval(chk,120000);}}
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,coopReq,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
 window.__dbg={GIANTP,SPR,hGo,routeLinks,digPick,DUG,UGT,ugSupported,digTarget,ugYield,stairAt,atStore,capStore,get BLV(){return BLV;},set BLV(v){BLV=v;},buildOp,applyOp,opWhy,FLOOR,BW,BUI,bMode,bTarget,bDo,scr,GIANTS,get pcsVer(){return pcsVer;},migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
 }
