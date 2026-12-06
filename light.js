@@ -40,9 +40,9 @@ function rleDec(str,u8){const b=b64d(str);let i=0,p=0,cur=0;
 
 function make(KW){
  const data=new Uint8Array(N*N*4),vis=new Uint8Array(N*N),EXP={};
- // světla: lt0 = patro 0, lt1 = patro 1; RGB = stálé světlo (128 = 1.0), A = blikající oranžové světlo (oheň, louč)
- const lt0=new Uint8Array(N*N*4),lt1=new Uint8Array(N*N*4),LT={0:lt0,1:lt1};
- const L={N,data,vis,lt0,lt1,EXP,EB,x0:0,z0:0,dirty:true,night:-1,ver:0,cx:1e9,cz:1e9,R:0,sig:'',lv:0,fovMs:0,ldirty:false,lcalc:0};
+ // světla: lt0 = patro 0, lt1 = patro 1, lt2 = patro 2; RGB = stálé světlo (128 = 1.0), A = blikající oranžové světlo (oheň, louč)
+ const lt0=new Uint8Array(N*N*4),lt1=new Uint8Array(N*N*4),lt2=new Uint8Array(N*N*4),LT={0:lt0,1:lt1,2:lt2};
+ const L={N,data,vis,lt0,lt1,lt2,EXP,EB,x0:0,z0:0,dirty:true,night:-1,ver:0,cx:1e9,cz:1e9,R:0,sig:'',lv:0,fovMs:0,ldirty:false,lcalc:0};
  const shadeK=nn=>SH_DAY+(SH_NIGHT-SH_DAY)*Math.max(0,Math.min(1,nn));
  const exp=lv=>EXP[lv]||(EXP[lv]=new Uint8Array(EB.w*EB.h));
  const eIdx=(x,z)=>{const i=x-EB.x0,j=z-EB.z0;return i<0||j<0||i>=EB.w||j>=EB.h?-1:j*EB.w+i;};
@@ -58,7 +58,7 @@ function make(KW){
  /* ---------- světla (E4) ---------- */
  // světlo: {x,z,lv,r,col:[r,g,b],I,fl (bliká), dyn (pohyblivé), on}. Buňky, kam dosvítí, se počítají stejným
  // shadowcastingem (BLOCK_LIGHT dělá stín) a cachují se; přepočet jen při změně buňky, max 2 za snímek.
- const LIGHTS=new Map(),LW={0:new Map(),1:new Map()},key=(x,z)=>x*1024+z;
+ const LIGHTS=new Map(),LW={0:new Map(),1:new Map(),2:new Map()},key=(x,z)=>x*1024+z;
  L.lights=LIGHTS;
  L.setLight=(id,o)=>{let l=LIGHTS.get(id);if(!l){l={id,on:false,cells:null,cx:1e9,cz:1e9,I:0};LIGHTS.set(id,l);}
   if(!o.on){if(l.on){l.on=false;L.ldirty=true;}return;}
@@ -73,12 +73,12 @@ function make(KW){
  const relight=()=>{let n=0;
   for(const l of LIGHTS.values())if(l.on&&!l.cells&&n<2){l.cells=lightCells(l);n++;L.ldirty=true;}
   L.lcalc=n;if(!L.ldirty)return false;
-  LW[0].clear();LW[1].clear();
+  LW[0].clear();LW[1].clear();LW[2].clear();
   for(const l of LIGHTS.values()){if(!l.on||!l.cells||!LW[l.lv])continue;const M=LW[l.lv],c=l.cells;
    for(let i=0;i<c.length;i+=3){const k=key(c[i],c[i+1]),a=c[i+2]*l.I;let v=M.get(k);if(!v)M.set(k,v=[0,0,0,0]);
     if(l.fl)v[3]+=a;else{v[0]+=a*l.col[0];v[1]+=a*l.col[1];v[2]+=a*l.col[2];}}}
   L.ldirty=false;return true;};
- const fillLT=()=>{for(const lv of [0,1]){const A=LT[lv];A.fill(0);
+ const fillLT=()=>{for(const lv of [0,1,2]){const A=LT[lv];A.fill(0);
   for(const [k,v] of LW[lv]){const x=Math.round(k/1024),z=k-x*1024,i=x-L.x0,j=z-L.z0;if(i<0||j<0||i>=N||j>=N)continue;const o=(j*N+i)*4;
    A[o]=Math.min(255,Math.round(v[0]*128));A[o+1]=Math.min(255,Math.round(v[1]*128));A[o+2]=Math.min(255,Math.round(v[2]*128));A[o+3]=Math.min(255,Math.round(v[3]*128));}}};
 

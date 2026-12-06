@@ -138,6 +138,81 @@ const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() =>
   const sv = await A.pg.evaluate(() => JSON.parse(localStorage.getItem('kor_pAdam_1')));
   ok(sv.pcs.length === 2 && typeof sv.floor[1] === 'string', 'díly i podlaha jsou v savu');
 
+  // --- E6: díly kdekoliv, patro 2 ---
+  const E = await player(b, 'Ema', { v: 5, caps: 0, items: [], q: 20, time: 20, built: { fire: 1, plat: 1, lift: 1, mill: 1, sklad: 1, hut: 1, solar: 1 },
+    store: Array(60).fill('plank').concat(Array(30).fill('log'), Array(10).fill('wire'), Array(5).fill('iron'), Array(5).fill('scrap'), Array(5).fill('part')), px: 12.5, pz: -6, lv: 0 });
+  await E.pg.goto(URL); await E.pg.click('#bPlay'); await fr(E);
+  const e1 = await E.pg.evaluate(() => {
+    const d = __dbg, A = o => { const w = d.opWhy(o); if (w) return w; return d.applyOp(o) ? null : 'apply'; }, r = {};
+    r.beam = A({ op: 'beam', lv: 1, x0: 9.4, z0: 2.9, x1: 14.6, z1: 2.9 });
+    r.floors = [[10, 2], [11, 2], [12, 2], [13, 2], [12, 3], [10, 3]].map(([cx, cz]) => A({ op: 'floor', lv: 1, cx, cz }));
+    r.ladderBad = d.opWhy({ op: 'piece', t: 'ladder', lv: 0, cx: 11, cz: 6 });
+    r.ladder = A({ op: 'piece', t: 'ladder', lv: 0, cx: 11, cz: 2 });
+    r.stairsBad = d.opWhy({ op: 'piece', t: 'stairs', lv: 0, cx: 12, cz: -3, r: 0 });
+    r.stairs = A({ op: 'piece', t: 'stairs', lv: 0, cx: 12, cz: -3, r: 1 });
+    r.zip = A({ op: 'piece', t: 'zip', lv: 1, cx: 13, cz: 2, lv2: 0, cx2: 16, cz2: -1 });
+    const c0 = d.capStore(); r.chest = A({ op: 'piece', t: 'chest', lv: 1, cx: 10, cz: 2 }); r.cap = d.capStore() - c0;
+    r.table = A({ op: 'piece', t: 'table', lv: 1, cx: 12, cz: 2, r: 1 });
+    r.tableBad = d.opWhy({ op: 'piece', t: 'table', lv: 1, cx: 13, cz: 3, r: 0 });
+    r.lantern = A({ op: 'piece', t: 'lantern', lv: 1, cx: 10, cz: 3 });
+    r.torch = A({ op: 'piece', t: 'torch', lv: 0, cx: 16, cz: -5 });
+    r.bulb = A({ op: 'piece', t: 'bulb', lv: 0, cx: 8, cz: -1 });
+    r.occ = d.opWhy({ op: 'piece', t: 'torch', lv: 0, cx: 16, cz: -5 });
+    return r;
+  });
+  ok(e1.beam === null && e1.floors.every(v => v === null), 'E6: trám a plovoucí podlaha v patře 1');
+  ok(/nikam/.test(e1.ladderBad) && e1.ladder === null, 'žebřík jde jen pod podlahu, postaven (' + e1.ladderBad + ')');
+  ok(/nikam|stojí/.test(e1.stairsBad) && e1.stairs === null, 'schody musí nahoře na podlahu, postaveny (' + e1.stairsBad + ')');
+  ok(e1.zip === null && e1.chest === null && e1.cap === 20, 'lanovka a truhla (+20 místa ve skladu)');
+  ok(e1.table === null && /podlaha|stojí/.test(e1.tableBad), 'stůl 1×2 s otočením, mimo podlahu nejde');
+  ok(e1.lantern === null && e1.torch === null && e1.bulb === null && /stojí/.test(e1.occ), 'lucerna, louč a žárovka; obsazená buňka nejde');
+  // žebříkem nahoru na plovoucí podlahu
+  await E.pg.evaluate(() => { const P = __dbg.P; P.lv = 0; P.y = 0; P.x = 11.5; P.z = 2.5; P.lock = false; });
+  await E.pg.waitForFunction(() => __dbg.P.lv === 1 && !__dbg.P.climb, null, { timeout: 8000 }).catch(() => {});
+  ok(await E.pg.evaluate(() => __dbg.P.lv === 1 && Math.abs(__dbg.P.y - __dbg.KW.DY) < .01), 'žebříkem nahoru na plovoucí podlahu');
+  // truhla otevře okno skladu
+  await E.pg.evaluate(() => { const P = __dbg.P; P.x = 10.5; P.z = 2.4; });
+  await E.pg.waitForSelector('#store', { state: 'visible', timeout: 5000 }).catch(() => {});
+  ok(await E.pg.isVisible('#store'), 'u truhly se otevře okno skladu');
+  // světla z dílů
+  ok(await E.pg.evaluate(() => __dbg.KL.lightAt(10.5, 3.5, 1) > 0 && __dbg.KL.lightAt(16.5, -4.5, 0) > 0 && __dbg.KL.lightAt(8.5, -.5, 0) > 0), 'lucerna (patro 1), louč a žárovka svítí v mapě');
+  // lanovkou dolů
+  await E.pg.evaluate(() => { const P = __dbg.P; P.x = 13.5; P.z = 2.5; P.lock = false; });
+  await E.pg.waitForFunction(() => __dbg.P.lv === 0 && !__dbg.P.ride && Math.hypot(__dbg.P.x - 16.5, __dbg.P.z + .5) < .1, null, { timeout: 8000 }).catch(() => {});
+  ok(await E.pg.evaluate(() => __dbg.P.lv === 0 && Math.hypot(__dbg.P.x - 16.5, __dbg.P.z + .5) < .1), 'lanovkou dolů na zem');
+  // po schodech nahoru s plynulou výškou
+  const ys = await E.pg.evaluate(async () => {
+    const P = __dbg.P, out = []; P.lv = 0; P.y = 0; P.x = 12.5; P.z = -2.8;
+    for (let z = -2.8; z <= 2.6; z += .3) { P.z = z; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); out.push([+P.y.toFixed(2), P.lv]); }
+    return out;
+  });
+  const mono = ys.every((v, i) => i === 0 || v[0] >= ys[i - 1][0] - 1e-6), mid = ys.some(v => v[0] > .5 && v[0] < 4);
+  ok(mono && mid && ys[ys.length - 1][1] === 1 && Math.abs(ys[ys.length - 1][0] - 4.65) < .01, 'schody: výška roste plynule a nahoře je patro 1 (' + ys.map(v => v[0]).join(' ') + ')');
+  // patro 2: trám na kmenech, dlouhý sloup, podlaha
+  const e2 = await E.pg.evaluate(async () => {
+    const d = __dbg, r = {};
+    r.beam = d.opWhy({ op: 'beam', lv: 2, x0: 9.4, z0: 2.9, x1: 14.6, z1: 2.9 }) || (d.applyOp({ op: 'beam', lv: 2, x0: 9.4, z0: 2.9, x1: 14.6, z1: 2.9 }) && null);
+    r.post = d.opWhy({ op: 'post', lv: 2, x: 12, z: 6 }) || (d.applyOp({ op: 'post', lv: 2, x: 12, z: 6 }) && null);
+    r.floor = d.opWhy({ op: 'floor', lv: 2, cx: 11, cz: 2 }) || (d.applyOp({ op: 'floor', lv: 2, cx: 11, cz: 2 }) && null);
+    r.walk = d.KW.walkable(2, 11.5, 2.5);
+    r.lad = d.opWhy({ op: 'piece', t: 'ladder', lv: 1, cx: 11, cz: 2 }) || (d.applyOp({ op: 'piece', t: 'ladder', lv: 1, cx: 11, cz: 2 }) && null);
+    const P = d.P; P.lv = 1; P.y = d.KW.DY; P.x = 13.2; P.z = 2.2; P.lock = true; await new Promise(r => setTimeout(r, 400));
+    r.hidden = !d.LVG[2].visible && d.LVG[2].children.some(o => o.isInstancedMesh && o.count === 1);
+    return r;
+  });
+  ok(e2.beam === null && e2.post === null && e2.floor === null && e2.walk, 'patro 2: trám na kmenech, dlouhý sloup, podlaha');
+  ok(e2.lad === null && e2.hidden, 'žebřík z patra 1 do 2; patro 2 je z patra 1 skryté');
+  // zřícení bere i díly na podlaze (truhla, lucerna, stanice lanovky), díly na zemi zůstanou
+  const e3 = await E.pg.evaluate(() => {
+    const d = __dbg, S = d.S, bm = S.pcs.find(p => p.t === 'beam' && p.lv === 1);
+    const n = t => S.pcs.filter(p => p.t === t).length, before = { chest: n('chest'), lantern: n('lantern'), zip: n('zip'), ladder: n('ladder'), stairs: n('stairs'), table: n('table') };
+    d.applyOp({ op: 'del', i: bm.i });
+    return { before, after: { chest: n('chest'), lantern: n('lantern'), zip: n('zip'), ladder: n('ladder'), stairs: n('stairs'), table: n('table') } };
+  });
+  ok(e3.after.chest === 0 && e3.after.lantern === 0 && e3.after.zip === 0 && e3.after.table === 0, 'zřícení: truhla, stůl, lucerna i lanovka spadly s podlahou');
+  ok(e3.after.ladder === 1 && e3.after.stairs === 1, 'zřícení: žebřík ze země a schody zůstaly (žebřík 1→2 spadl)');
+  await E.ctx.close();
+
   // host ve světě zakladatele staví přes zakladatele
   await A.pg.click('#bNet'); await A.pg.click('text=Založit místnost'); await A.pg.waitForSelector('#netCode');
   const code = (await A.pg.textContent('#netCode')).trim(); await A.pg.click('#netBox >> text=Zavřít');

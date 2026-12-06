@@ -13,7 +13,17 @@
 (function(root){
 'use strict';
 const BEAM_MAX=8,BEAM_MIN=1,TREE_R=1.2,POST_R=.4,JOIN_R=.3,TREE_MAX=4,CHAIN=3,SUP_R=1,CANT=2;
-const COST={beam:len=>({log:Math.max(1,Math.ceil(len/2))}),post:()=>({log:3}),floor:()=>({plank:1})};
+const COST={beam:len=>({log:Math.max(1,Math.ceil(len/2))}),post:()=>({log:3}),floor:()=>({plank:1}),
+ // díly kdekoliv (E6, kap. 4.4)
+ ladder:()=>({plank:3}),stairs:()=>({plank:6}),zip:()=>({wire:4,iron:2,plank:2}),table:()=>({plank:3}),chest:()=>({plank:4}),
+ lantern:()=>({scrap:1,wire:1}),torch:()=>({log:1}),bulb:()=>({part:1,wire:2})};
+const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
+// buňky, které díl zabírá: [[cx,cz,lv],…] (trámy a sloupy žádné)
+function cells(p){if(p.t==='beam'||p.t==='post')return [];const r=p.r|0,d=DIRS[r&3];
+ if(p.t==='stairs')return [0,1,2,3,4].map(k=>[p.cx+d[0]*k,p.cz+d[1]*k,p.lv]);
+ if(p.t==='table')return [[p.cx,p.cz,p.lv],[p.cx+d[0],p.cz+d[1],p.lv]];
+ if(p.t==='zip')return [[p.cx,p.cz,p.lv],[p.cx2,p.cz2,p.lv2]];
+ return [[p.cx,p.cz,p.lv]];}
 const ck=(x,z)=>x+','+z;
 function segDist(px,pz,x0,z0,x1,z1){const dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz;let t=l2?((px-x0)*dx+(pz-z0)*dz)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-x0-dx*t,pz-z0-dz*t);}
 const blen=b=>Math.hypot(b.x1-b.x0,b.z1-b.z0);
@@ -69,7 +79,16 @@ function make(trees,deck){
   if(rm.cell)floor[rm.cell.lv]&&floor[rm.cell.lv].delete(ck(rm.cell.cx,rm.cell.cz));
   const t={pcs,floor},ok=okBeams(t),out={pcs:[],cells:{}};
   for(const p of pcs)if(p.t==='beam'&&!ok.has(p.i))out.pcs.push(p.i);
-  for(const lv in floor){const sup=W.support(t,+lv,ok);const lost=[...floor[lv]].filter(k=>!sup.dist.has(k));if(lost.length)out.cells[lv]=lost;}
+  const lostS=new Set();if(rm.cell)lostS.add(rm.cell.lv+':'+ck(rm.cell.cx,rm.cell.cz));
+  for(const lv in floor){const sup=W.support(t,+lv,ok);const lost=[...floor[lv]].filter(k=>!sup.dist.has(k));if(lost.length)out.cells[lv]=lost;for(const k of lost)lostS.add(lv+':'+k);}
+  // díly na podlaze spadnou s ní; lucerna bez podlahy visí na trámu a spadne s ním
+  const fallenB=new Set(out.pcs);
+  for(const p of pcs){if(p.t==='beam'||p.t==='post')continue;
+   const cs=cells(p).filter(c=>c[2]>=1),fl=floor;
+   const onFloor=c=>W.deck(c[2],c[0],c[1])||((fl[c[2]]&&fl[c[2]].has(ck(c[0],c[1])))&&!lostS.has(c[2]+':'+ck(c[0],c[1])));
+   let falls=cs.some(c=>lostS.has(c[2]+':'+ck(c[0],c[1])));
+   if(!falls&&p.t==='lantern'&&p.lv>=1&&!onFloor([p.cx,p.cz,p.lv]))falls=!pcs.some(b=>b.t==='beam'&&b.lv===p.lv&&ok.has(b.i)&&!fallenB.has(b.i)&&segDist(p.cx+.5,p.cz+.5,b.x0,b.z0,b.x1,b.z1)<=.6);
+   if(falls)out.pcs.push(p.i);}
   return out;};
  return W;}
 
@@ -86,6 +105,6 @@ function floorDec(str){const set=new Set();if(!str)return set;const t=atob(str),
  for(let n=0;n<a.length;n++)if(a[n])for(let b=0;b<8;b++)if(a[n]&(1<<b)){const m=n*8+b,i=m%B.w,j=Math.floor(m/B.w);set.add((i+B.x0)+','+(j+B.z0));}
  return set;}
 
-const KB={make,COST,ck,segDist,blen,floorEnc,floorDec,BEAM_MAX,TREE_MAX,CHAIN,CANT};
+const KB={make,COST,cells,DIRS,ck,segDist,blen,floorEnc,floorDec,BEAM_MAX,TREE_MAX,CHAIN,CANT};
 if(typeof module!=='undefined'&&module.exports)module.exports=KB;else root.KB=KB;
 })(typeof window!=='undefined'?window:globalThis);
