@@ -54,6 +54,27 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
     ok(u.every((v, i) => v === d[i]), 'RLE: náhodná bitmapa beze ztrát');
     for (let z = -1; z <= 1; z++) KW.GRID[0].delete(3 * 1024 + z);
   }
+  // světla (E4)
+  {
+    const LA = require('../light.js'); KW.FOREST.build([]);
+    for (let z = -3; z <= 3; z++) KW.setFlags(0, 12, z, KW.F.BLOCK_LIGHT | KW.F.BLOCK_SIGHT);
+    const V = LA.make(KW), FC = [1, .6, .3];
+    V.setLight('f', { on: true, x: 10.5, z: .5, lv: 0, r: 8, col: FC, I: 1, fl: 1 });
+    V.setLight('a', { on: true, x: -10.5, z: .5, lv: 0, r: 5, col: [1, 1, 1], I: 1 });
+    V.setLight('b', { on: true, x: -10.5, z: 10.5, lv: 0, r: 5, col: [1, 1, 1], I: 1 });
+    V.setLight('c', { on: true, x: 0.5, z: 3.5, lv: 1, r: 6, col: [1, 1, 1], I: 1, dyn: 1 });
+    V.update(.5, .5, 1, 0, []);
+    ok(V.lcalc === 2, 'světla: nejvýš 2 přepočty za snímek (' + V.lcalc + ')');
+    V.update(.5, .5, 1, 0, []); V.update(.5, .5, 1, 0, []);
+    ok(V.lightAt(10.5, .5, 0) > .9 && V.lightAt(9.5, 3.5, 0) > 0 && V.lightAt(14.5, .5, 0) === 0, 'světla: za zdí je stín');
+    ok(V.light(10.5, .5, 0)[3] > .9 && V.light(-10.5, .5, 0)[0] > .9 && V.light(.5, 3.5, 1)[0] > .9 && V.light(.5, 3.5, 0)[0] === 0, 'světla: blikající v alfě, stálé v RGB, patro 1 zvlášť');
+    ok(V.visible(10.5, .5) && V.visible(-10.5, 10.5) && !V.visible(-10.5, -10.5), 'světla: osvětlená místa jsou v noci vidět i za dosahem 7 m, tmavá ne');
+    V.setLight('c', { on: true, x: 3.5, z: 3.5, lv: 1, r: 6, col: [1, 1, 1], I: 1, dyn: 1 }); V.update(.5, .5, 1, 0, []);
+    ok(V.lcalc === 1 && V.light(3.5, 3.5, 1)[0] > .9, 'světla: pohyblivé světlo se přepočte po změně buňky');
+    V.setLight('f', { on: false }); V.update(.5, .5, 1, 0, []);
+    ok(V.lightAt(10.5, .5, 0) === 0 && !V.visible(10.5, .5), 'světla: zhasnuté světlo nesvítí ani nepřidává výhled');
+    for (let z = -3; z <= 3; z++) KW.GRID[0].delete(12 * 1024 + z);
+  }
   ok(KW.lvOfY(0) === 0 && KW.lvOfY(4.5) === 1 && KW.lvOfY(4.0) === 0 && KW.lvOfY(10) === 2 && KW.lvOfY(-.7) === 0 && KW.lvOfY(-4) === -1, 'world.js: patro podle výšky');
 }
 
@@ -179,6 +200,29 @@ async function player(b, name, save) {
   ok(e3.lootHidden === true, 'nálezy mimo výhled jsou skryté');
   await A.pg.evaluate(() => dispatchEvent(new Event('beforeunload')));
   ok(await A.pg.evaluate(() => { const j = JSON.parse(localStorage.getItem('kor_pAdam_1')); const W = { exp: j.exp }; return !!(W.exp && typeof W.exp[0] === 'string' && W.exp[0].length > 10); }), 'prozkoumaná mapa je v savu');
+
+  // E4: světla ve hře (noc)
+  await A.pg.evaluate(() => { const P = __dbg.P, S = __dbg.S; S.time = 108; P.lv = 0; P.y = 0; P.x = 4.2; P.z = 17; P.climb = null; });
+  await A.pg.waitForFunction(() => __dbg.KL.lightAt(4.2, 6.2, 0) > .5, null, { timeout: 5000 }).catch(() => {});
+  ok(await A.pg.evaluate(() => __dbg.KL.lightAt(4.2, 6.2, 0) > .5 && __dbg.KL.light(4.2, 6.2, 0)[3] > .3), 'oheň svítí v noci do mapy');
+  ok(await A.pg.evaluate(() => __dbg.KL.visible(4.2, 6.2) && Math.hypot(4.2 - __dbg.P.x, 6.2 - __dbg.P.z) > 8), 'osvětlené ohniště je vidět i za nočním dosahem');
+  // louč: postavit za 1 kládu
+  await A.pg.evaluate(() => { const P = __dbg.P, S = __dbg.S; S.items.length = 0; S.items.push('log'); P.x = __dbg.TORCH[0]; P.z = __dbg.TORCH[1]; });
+  await A.pg.waitForFunction(() => __dbg.S.built.torch && __dbg.KL.lightAt(__dbg.TORCH[0], __dbg.TORCH[1], 0) > .5, null, { timeout: 8000 }).catch(() => {});
+  ok(await A.pg.evaluate(() => !!__dbg.S.built.torch && __dbg.KL.lightAt(__dbg.TORCH[0], __dbg.TORCH[1], 0) > .5), 'louč se dá postavit a svítí');
+  // mrtvoláci se vyhýbají světlu ohně: hráč stojí u ohně, mrtvolák nedojde
+  const zd = await A.pg.evaluate(async () => {
+    const P = __dbg.P; P.x = 4.2; P.z = 6.9; P.hp = 5;
+    __dbg.spawnE('zombie', 4.2, 15); const z = __dbg.E[__dbg.E.length - 1]; let mn = 99;
+    for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); mn = Math.min(mn, Math.hypot(z.x - 4.2, z.z - 6.2)); }
+    const r = [mn, z.dead, P.hp]; z.dead = true; if (z.g.parent) z.g.parent.remove(z.g); return r;
+  });
+  ok(zd[0] > 2.5 && zd[0] < 8, 'mrtvolák se zastaví na okraji světla ohně (nejblíž ' + zd[0].toFixed(1) + ' m)');
+  // čelovka na plošině svítí v patře 1
+  await A.pg.evaluate(() => { const P = __dbg.P; __dbg.S.built.lamp = 1; P.lv = 1; P.y = __dbg.KW.DY; P.x = 0; P.z = 1.6; });
+  await A.pg.waitForFunction(() => { const l = __dbg.KL.light(0, 1.6, 1); return l && l[0] > .5; }, null, { timeout: 5000 }).catch(() => {});
+  ok(await A.pg.evaluate(() => { const l = __dbg.KL.light(0, 1.6, 1); return l && l[0] > .5; }), 'čelovka svítí na plošině (patro 1)');
+  await A.pg.evaluate(() => { const P = __dbg.P, S = __dbg.S; delete S.built.lamp; S.time = 20; P.lv = 0; P.y = 0; P.x = 2; P.z = 9; });
 
   // bez postavené plošiny se v patře 1 chodit nedá
   const B = await player(b, 'Bara', { v: 4, caps: 0, items: [], q: 0, built: {} });

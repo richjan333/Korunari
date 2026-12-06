@@ -11,6 +11,7 @@
 'use strict';
 const N=96,RE=4;// velikost okna a o kolik metrů se hráč smí vzdálit od středu, než se okno posune
 const SH_DAY=.35,SH_NIGHT=.6,R_DAY=22,R_NIGHT=7,R_UP=4,FCOST=.57;// FCOST: v plném lese 22/(1+.57) ≈ 14 m
+const R_LIT=24,LIT_VIS=.2;// osvětlené buňky (jas světel nad LIT_VIS) jsou vidět až do R_LIT, i v noci
 const EB={x0:-64,z0:-64,w:200,h:128};// rozsah bitmapy prozkoumání (celý svět)
 
 /* symetrický shadowcasting (Albert Ford): mark(x,z) pro každou viditelnou buňku do hloubky R */
@@ -39,7 +40,9 @@ function rleDec(str,u8){const b=b64d(str);let i=0,p=0,cur=0;
 
 function make(KW){
  const data=new Uint8Array(N*N*4),vis=new Uint8Array(N*N),EXP={};
- const L={N,data,vis,EXP,EB,x0:0,z0:0,dirty:true,night:-1,ver:0,cx:1e9,cz:1e9,R:0,sig:'',lv:0,fovMs:0};
+ // světla: lt0 = patro 0, lt1 = patro 1; RGB = stálé světlo (128 = 1.0), A = blikající oranžové světlo (oheň, louč)
+ const lt0=new Uint8Array(N*N*4),lt1=new Uint8Array(N*N*4),LT={0:lt0,1:lt1};
+ const L={N,data,vis,lt0,lt1,EXP,EB,x0:0,z0:0,dirty:true,night:-1,ver:0,cx:1e9,cz:1e9,R:0,sig:'',lv:0,fovMs:0,ldirty:false,lcalc:0};
  const shadeK=nn=>SH_DAY+(SH_NIGHT-SH_DAY)*Math.max(0,Math.min(1,nn));
  const exp=lv=>EXP[lv]||(EXP[lv]=new Uint8Array(EB.w*EB.h));
  const eIdx=(x,z)=>{const i=x-EB.x0,j=z-EB.z0;return i<0||j<0||i>=EB.w||j>=EB.h?-1:j*EB.w+i;};
@@ -51,20 +54,52 @@ function make(KW){
  L.range=(nn,lv)=>R_DAY+(R_NIGHT-R_DAY)*Math.max(0,Math.min(1,nn))+(lv>0?R_UP:0);
  L.at=(x,z,nn)=>1-shadeK(nn)*KW.FOREST.at(x,z);
  const blocked=(x,z)=>!!(KW.flags(0,x,z)&KW.F.BLOCK_SIGHT);
- // výhled z bodů pts=[{x,z}] do vis (okno) a do prozkoumaného patra lv
- L.see=(pts,R,lv)=>{vis.fill(0);const e=exp(lv),F=KW.FOREST.at;
+
+ /* ---------- světla (E4) ---------- */
+ // světlo: {x,z,lv,r,col:[r,g,b],I,fl (bliká), dyn (pohyblivé), on}. Buňky, kam dosvítí, se počítají stejným
+ // shadowcastingem (BLOCK_LIGHT dělá stín) a cachují se; přepočet jen při změně buňky, max 2 za snímek.
+ const LIGHTS=new Map(),LW={0:new Map(),1:new Map()},key=(x,z)=>x*1024+z;
+ L.lights=LIGHTS;
+ L.setLight=(id,o)=>{let l=LIGHTS.get(id);if(!l){l={id,on:false,cells:null,cx:1e9,cz:1e9,I:0};LIGHTS.set(id,l);}
+  if(!o.on){if(l.on){l.on=false;L.ldirty=true;}return;}
+  const cx=Math.floor(o.x),cz=Math.floor(o.z),I=Math.round(o.I*20)/20;
+  if(cx!==l.cx||cz!==l.cz||o.lv!==l.lv||o.r!==l.r){l.cells=null;l.cx=cx;l.cz=cz;}
+  if(!l.on||I!==l.I||o.col!==l.col||!!o.fl!==!!l.fl)L.ldirty=true;
+  l.on=true;l.x=o.x;l.z=o.z;l.lv=o.lv|0;l.r=o.r;l.col=o.col;l.I=I;l.fl=!!o.fl;l.dyn=!!o.dyn;};
+ const lightCells=l=>{const out=[],bl=(x,z)=>!!(KW.flags(l.lv,x,z)&KW.F.BLOCK_LIGHT);
+  fov(l.cx,l.cz,Math.ceil(l.r),bl,(x,z)=>{const d=Math.hypot(x+.5-l.x,z+.5-l.z);if(d<l.r){const a=(1-d/l.r)*(1-d/l.r);out.push(x,z,a);}});return out;};
+ // součet světel v buňce (0 = tma): stálé + blikající
+ L.lightAt=(x,z,lv)=>{const v=LW[lv|0]&&LW[lv|0].get(key(Math.floor(x),Math.floor(z)));return v?Math.max(v[0],v[1],v[2])+v[3]:0;};
+ const relight=()=>{let n=0;
+  for(const l of LIGHTS.values())if(l.on&&!l.cells&&n<2){l.cells=lightCells(l);n++;L.ldirty=true;}
+  L.lcalc=n;if(!L.ldirty)return false;
+  LW[0].clear();LW[1].clear();
+  for(const l of LIGHTS.values()){if(!l.on||!l.cells||!LW[l.lv])continue;const M=LW[l.lv],c=l.cells;
+   for(let i=0;i<c.length;i+=3){const k=key(c[i],c[i+1]),a=c[i+2]*l.I;let v=M.get(k);if(!v)M.set(k,v=[0,0,0,0]);
+    if(l.fl)v[3]+=a;else{v[0]+=a*l.col[0];v[1]+=a*l.col[1];v[2]+=a*l.col[2];}}}
+  L.ldirty=false;return true;};
+ const fillLT=()=>{for(const lv of [0,1]){const A=LT[lv];A.fill(0);
+  for(const [k,v] of LW[lv]){const x=Math.round(k/1024),z=k-x*1024,i=x-L.x0,j=z-L.z0;if(i<0||j<0||i>=N||j>=N)continue;const o=(j*N+i)*4;
+   A[o]=Math.min(255,Math.round(v[0]*128));A[o+1]=Math.min(255,Math.round(v[1]*128));A[o+2]=Math.min(255,Math.round(v[2]*128));A[o+3]=Math.min(255,Math.round(v[3]*128));}}};
+
+ // výhled z bodů pts=[{x,z}] do vis (okno) a do prozkoumaného patra lv; osvětlené buňky na dohled (do R_LIT) jsou vidět i za tmy
+ L.see=(pts,R,lv)=>{vis.fill(0);const e=exp(lv),F=KW.FOREST.at,lit=LW[0].size>0;
+  const put=(x,z)=>{const i=x-L.x0,j=z-L.z0;if(i>=0&&j>=0&&i<N&&j<N)vis[j*N+i]=1;const k=eIdx(x,z);if(k>=0)e[k]=1;};
   for(const p of pts){const ox=Math.floor(p.x),oz=Math.floor(p.z),f0=F(p.x,p.z);
-   fov(ox,oz,Math.ceil(R),blocked,(x,z)=>{const cx=x+.5,cz=z+.5,d=Math.hypot(cx-p.x,cz-p.z);if(d>R)return;
+   fov(ox,oz,Math.ceil(Math.max(R,lit?R_LIT:0)),blocked,(x,z)=>{const cx=x+.5,cz=z+.5,d=Math.hypot(cx-p.x,cz-p.z);
+    if(lit&&d<=R_LIT&&L.lightAt(x,z,0)>LIT_VIS){put(x,z);return;}
+    if(d>R)return;
     if(d>1.5&&d*(1+FCOST*(f0+F((p.x+cx)/2,(p.z+cz)/2)+F(cx,cz))/3)>R)return;
-    const i=x-L.x0,j=z-L.z0;if(i>=0&&j>=0&&i<N&&j<N)vis[j*N+i]=1;const k=eIdx(x,z);if(k>=0)e[k]=1;});}};
+    put(x,z);});}};
  L.visible=(x,z)=>{const i=Math.floor(x)-L.x0,j=Math.floor(z)-L.z0;return i>=0&&j>=0&&i<N&&j<N&&!!vis[j*N+i];};
  L.compute=(nn,lv)=>{const k=shadeK(nn),e=exp(lv);
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=L.x0+i,z=L.z0+j,v=1-k*KW.FOREST.at(x+.5,z+.5),o=(j*N+i)*4,ek=eIdx(x,z);
    data[o]=data[o+1]=data[o+2]=Math.min(255,Math.round(Math.max(0,v)*128));data[o+3]=vis[j*N+i]?255:(ek>=0&&e[ek]?128:0);}
-  L.ver++;};
+  fillLT();L.ver++;};
  // zavolat každý snímek: hráč (px,pz) na patře lv, noční složka nn, parťáci na stejném patře peers=[{x,z}].
- // Přepočítá jen při posunu okna, změně buňky hráče/parťáka, překážky (dirty) nebo dosahu. Vrací true, když se data změnila.
+ // Přepočítá jen při posunu okna, změně buňky hráče/parťáka, překážky (dirty), světel nebo dosahu. Vrací true, když se data změnila.
  L.update=(px,pz,nn,lv,peers)=>{let ch=L.dirty;lv=lv||0;
+  if(relight())ch=true;
   if(Math.abs(px-L.cx)>RE||Math.abs(pz-L.cz)>RE){L.cx=Math.round(px);L.cz=Math.round(pz);L.x0=L.cx-N/2;L.z0=L.cz-N/2;ch=true;}
   const R=L.range(nn,lv),pts=[{x:px,z:pz}].concat(peers||[]),sig=lv+'|'+pts.map(p=>Math.floor(p.x)+','+Math.floor(p.z)).join(';');
   if(sig!==L.sig||Math.abs(R-L.R)>.5||lv!==L.lv)ch=true;
@@ -73,9 +108,10 @@ function make(KW){
   const t0=typeof performance!=='undefined'?performance.now():0;
   L.sig=sig;L.R=R;L.lv=lv;L.night=nn;L.dirty=false;L.see(pts,R,0);L.compute(nn,0);
   if(t0)L.fovMs=performance.now()-t0;return true;};
- // jas buňky z dat (pro testy): 0–2; vid(x,z): 255/128/0
+ // jas buňky z dat (pro testy): 0–2; alpha(x,z): 255/128/0; light(x,z,lv): [r,g,b,blikající] 0–2 z textury
  L.cell=(x,z)=>{const i=Math.floor(x)-L.x0,j=Math.floor(z)-L.z0;if(i<0||j<0||i>=N||j>=N)return null;return data[(j*N+i)*4]/128;};
  L.alpha=(x,z)=>{const i=Math.floor(x)-L.x0,j=Math.floor(z)-L.z0;if(i<0||j<0||i>=N||j>=N)return null;return data[(j*N+i)*4+3];};
+ L.light=(x,z,lv)=>{const i=Math.floor(x)-L.x0,j=Math.floor(z)-L.z0;if(i<0||j<0||i>=N||j>=N)return null;const A=LT[lv|0],o=(j*N+i)*4;return [A[o]/128,A[o+1]/128,A[o+2]/128,A[o+3]/128];};
  return L;}
 const API={make,N,fov,rleEnc,rleDec};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;
