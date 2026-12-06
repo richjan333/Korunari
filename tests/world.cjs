@@ -225,6 +225,18 @@ async function player(b, name, save) {
   ok(await A.pg.evaluate(() => { const l = __dbg.KL.light(0, 1.6, 1); return l && l[0] > .5; }), 'čelovka svítí na plošině (patro 1)');
   await A.pg.evaluate(() => { const P = __dbg.P, S = __dbg.S; delete S.built.lamp; S.time = 20; P.lv = 0; P.y = 0; P.x = 2; P.z = 9; });
 
+  // stromy mezi hráčem a kamerou se usekají na pahýl
+  const cut = await A.pg.evaluate(async () => {
+    const d = __dbg, P = d.P; P.lv = 0; P.y = 0; P.x = .8; P.z = .8; P.climb = null;
+    await new Promise(r => setTimeout(r, 900));
+    const f = (x, z) => d.GIANTP.find(g => g.x === x && g.z === z);
+    const front = f(3.8, 3.8), back = f(-3.8, -3.8), r = { front: front.f, frontVis: front.g2.visible, frontH: front.t0.scale.y, back: back.f, backVis: back.g2.visible };
+    P.x = 2; P.z = 9; await new Promise(r => setTimeout(r, 900));
+    r.spr = d.SPR.filter(t => t.cut > .9).length; return r;
+  });
+  ok(cut.front === 1 && !cut.frontVis && cut.frontH < .3 && cut.back === 0 && cut.backVis, 'obří smrk před hráčem je useknutý na pahýl, za hráčem celý (' + JSON.stringify(cut) + ')');
+  ok(cut.spr > 0, 'malé smrky před hráčem jsou useknuté (' + cut.spr + ')');
+
   // bez postavené plošiny se v patře 1 chodit nedá
   const B = await player(b, 'Bara', { v: 4, caps: 0, items: [], q: 0, built: {} });
   await B.pg.goto(URL);
