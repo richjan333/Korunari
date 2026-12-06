@@ -152,7 +152,8 @@ async function player(b, name, save) {
   const mid = fade.filter(r => r[1] > .02 && r[1] < .98);
   const end = fade[fade.length - 1];
   ok(mid.length > 0 && mid.every(r => r[2] && r[3] === 1 && r[4] > 0 && r[4] < 1), 'dole: patro 1 se rozpouští ditherem (' + mid.length + ' snímků přechodu)');
-  ok(end[1] === 0 && !end[2] && fade.some(r => r[0] < 450 && r[1] === 0), 'dole: patro 1 je po přechodu skryté a přechod trvá ~0,3 s');
+  // herní čas přechodu je 0,3 s, ale dt je omezené na 0,05 s/snímek, takže při pomalém swiftshaderu měříme snímky (≤ 8)
+  ok(end[1] === 0 && !end[2] && fade.findIndex(r => r[1] === 0) <= 8, 'dole: patro 1 je po přechodu skryté a přechod trvá ~0,3 s' + (end[1] === 0 && !end[2] ? '' : ' ' + JSON.stringify(fade.map(r => r.map(v => typeof v === 'number' ? +v.toFixed(2) : v)))));
   ok(await A.pg.evaluate(() => __dbg.CUT.uLvView.value === 0 && !__dbg.LVG[2].visible && __dbg.LVG[0].visible), 'dole: zem bez ztmavení');
   // pomocník na plošině je ze země skrytý
   const hv = await A.pg.evaluate(async () => {

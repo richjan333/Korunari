@@ -71,6 +71,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
 @media(max-width:600px){#map{width:150px;height:79px}#zoomB{bottom:100px}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(27,16,48,.94);border:2px solid var(--y);padding:5px 14px 6px;font-size:21px;max-width:92vw;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:4px 4px 0 rgba(0,0,0,.4)}
 #toast.on{opacity:1}
+#store{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);width:min(560px,96vw);max-height:62vh;overflow:auto;background:var(--plum);border:3px solid var(--o);box-shadow:6px 6px 0 var(--p);padding:10px 12px 12px;z-index:4;display:none}
+#store h3{margin:0 0 6px;font:700 22px 'Silkscreen',monospace;color:var(--o)}
+#store .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#store .col b{display:block;color:var(--y);font-weight:400;margin-bottom:4px}
+#store .it{display:flex;gap:8px;align-items:center;width:100%;min-height:44px;margin:0 0 5px;font:inherit;font-size:19px;color:var(--ink);background:#241640;border:2px solid #4a3a78;padding:3px 8px;cursor:pointer;text-align:left;touch-action:manipulation}
+#store .it:active{background:#3a2a60}#store .it i{width:12px;height:12px;flex:none;box-shadow:0 0 0 2px #1b1030}#store .it em{margin-left:auto;font-style:normal;color:var(--y)}
+#store .muted{color:#b9a8e0;font-size:17px;margin:2px 0 6px}#store .row{display:flex;gap:10px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
 #banner{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s}
 #banner.on{opacity:1}
 #banner h2{margin:0;font:700 clamp(30px,6vw,56px)/1 'Silkscreen',monospace;color:var(--y);text-shadow:4px 4px 0 var(--p),8px 8px 0 #1b1030}
@@ -116,6 +123,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
 <canvas id="map" width="240" height="126" aria-label="Mapa, klikni pro zvětšení"></canvas>
 <div id="zoomB"><button class="btn alt" id="zIn" aria-label="Přiblížit">+</button><button class="btn alt" id="zOut" aria-label="Oddálit">−</button></div>
 <div id="toast"></div>
+<div id="store" role="dialog" aria-label="Sklad"></div>
 <div id="banner"><h2 id="bnH"></h2><p id="bnP"></p></div>
 <button class="btn alt" id="bReset">Menu</button><button class="btn alt" id="bStyle">Vzhled</button>
 <div class="ov" id="intro"><div class="box">
@@ -670,7 +678,7 @@ BLD('bridge',19.3,0,0,'Most přes potok',{plank:15,caps:50},()=>QA('bridge'),bBr
 BLD('bag1',-6.9,8.6,0,'Větší batoh',{caps:25},()=>!!S.built.plat&&QA('caps'),null);
 BLD('bag2',-6.9,8.6,0,'Batoh z krosny',{caps:60,plank:4},()=>!!S.built.bag1&&QA('scrap'),null);
 BLD('sklad',-2.9,1.4,1,'Sklad na plošině',{plank:10,caps:15},()=>QA('mill')&&!!S.built.lift,bSklad);
-pad({id:'storeIn',x:-2.9,z:1.4,lv:1,kind:'in',name:'Sklad ← uložit',show:()=>!!S.built.sklad});
+pad({id:'storeIn',x:-2.9,z:1.4,lv:1,kind:'in',name:'Sklad',show:()=>!!S.built.sklad});
 BLD('boots',-4.4,8.8,0,'Boty z pneumatik',{caps:35},()=>!!S.built.mill,null);
 BLD('shop',12.6,-1.9,1,'Dílna',{plank:10,scrap:8},()=>QA('shop')&&!!S.built.walk,bShop);
 BLD('solar',.4,-.8,1,'Solár na střechu',{panel:1,wire:4,part:4},()=>QA('solar')&&!!S.built.hut,bSolar);
@@ -702,7 +710,7 @@ pad({id:'sleep',x:-1.7,z:-.5,lv:1,kind:'sleep',name:'Spát v chatrči',show:()=>
 pad({id:'climbUp',x:0,z:7.1,kind:'climb',up:1,link:'ladder',name:'Nahoru',show:()=>!!S.built.plat});
 pad({id:'climbDown',x:0,z:3.4,lv:1,kind:'climb',up:0,link:'ladder',name:'Dolů',show:()=>!!S.built.plat});
 pad({id:'liftIn',x:-2.3,z:7.1,kind:'in',name:'Kladka nahoru',m:'lift',show:()=>!!S.built.lift});
-pad({id:'liftOut',x:-2,z:3.75,lv:1,rail:[-2,4.47,Math.PI],kind:'out',name:'Koš kladky',m:'store',show:()=>!!S.built.lift});
+pad({id:'liftOut',x:-2,z:3.75,lv:1,rail:[-2,4.47,Math.PI],kind:'out',name:'Koš kladky',m:'store',show:()=>!!S.built.lift&&!S.built.sklad});
 pad({id:'millIn',x:.6,z:1.4,lv:1,kind:'in',name:'Pila ← klády',m:'mill',acc:'log',show:()=>!!S.built.mill});
 pad({id:'millOut',x:2.7,z:1.4,lv:1,kind:'out',name:'Prkna',m:'mill',out:'plank',show:()=>!!S.built.mill});
 pad({id:'shopIn',x:10.3,z:1.3,lv:1,kind:'in',name:'Dílna ← šrot',m:'shop',acc:'scrap',show:()=>!!S.built.shop});
@@ -768,7 +776,7 @@ const Q=[
 ];
 function qTarget(){const id=S.q<Q.length?Q[S.q].id:null,pp=k=>{const p=padBy(k);return p&&p.show()?[p.x,p.z,p.lv]:null;};let t=null;
  if(id==='caps')t=S.items.length?pp('sell'):null;
- else if(id==='planks'){if(cnt('plank'))t=pp('sell');else if(S.mill.o>0)t=pp('millOut');else if(cnt('log'))t=P.lv?pp('millIn'):pp('liftIn');else if(S.store.includes('log'))t=pp('liftOut');}
+ else if(id==='planks'){if(cnt('plank'))t=pp('sell');else if(S.mill.o>0)t=pp('millOut');else if(cnt('log'))t=P.lv?pp('millIn'):pp('liftIn');else if(S.store.includes('log'))t=pp(S.built.sklad?'storeIn':'liftOut');}
  else if(id==='terrace')t=pp('exW')||pp('exN');
  else if(id==='bed')t=pads.filter(p=>p.id.startsWith('bed')&&p.show()).map(p=>[p.x,p.z,p.lv])[0]||null;
  else if(id==='hire')t=SV?(SV.st==='wait'?[2.4,8.6,0]:[SV.x,SV.z,0]):null;
@@ -813,7 +821,7 @@ function labTxt(p){if(p.kind==='build'){const pd=S.paid[p.id]||{};return '<b>'+p
  if(p.kind==='sleep')return '<b>Spát v chatrči</b><span>'+(phase>.54||night?'stoupni si a vyspi se do rána':'spát jde až od soumraku')+'</span>';
  if(p.id==='liftIn')return '<b>Kladka nahoru</b><span>sype celý batoh · v koši '+S.lift.length+'</span>';
  if(p.id==='liftOut')return '<b>'+(S.built.sklad?'Sklad → vzít':'Koš kladky → vzít')+'</b><span>'+S.store.length+'/'+capStore()+' · '+sum(S.store)+'</span>';
- if(p.id==='storeIn')return '<b>Sklad ← uložit</b><span>sype batoh · '+S.store.length+'/'+capStore()+'</span>';
+ if(p.id==='storeIn')return '<b>Sklad</b><span>stoupni si, otevře se okno · '+S.store.length+'/'+capStore()+'</span>';
  if(p.kind==='in')return '<b>'+p.name+'</b><span>'+S[p.m].i+'/40</span>';
  return '<b>'+p.name+'</b><span>'+S[p.m].o+' k vyzvednutí</span>';}
 
@@ -845,11 +853,40 @@ function act(p){
  }else if(p.id==='listen'){if(S.st.call)return;if(!night){if(!p.warn){p.warn=1;toast('Rádio jen šumí. V noci je signál lepší.');}return;}S.st.call=1;sfx('level');toast('Rádio: „Tady kolonie ze sídliště. Slyšíme vás! Naučíme vás pěstovat a kovat. Vydržte.“');
  }else if(p.id==='harvest'){if(S.garden.n>0&&S.items.length<capN()){S.garden.n--;S.items.push('potato');S.st.potato=(S.st.potato||0)+1;fromPad('potato',p);}
  }else if(p.kind==='sleep'){if(CUR){if(!p.warn){p.warn=1;toast('Spát chodí zakladatel místnosti. Ty zatím hlídej.');}return;}if(redNight){if(!p.warn){p.warn=1;toast('Rudý měsíc! Teď se spát nedá.');}return;}if(sleepT>0)return;if(!(phase>.54||night)){if(!p.warn){p.warn=1;toast('Ještě je den. Spát jde až od soumraku.');}return;}sleepT=3.4;slept=false;
- }else if(p.id==='storeIn'){if(!S.items.length)return;if(S.store.length<capStore()){const t=S.items.pop();S.store.push(t);toPad(t,p);}else if(!p.warn){p.warn=1;toast('Sklad je plný ('+S.store.length+'/'+capStore()+'). Vyber z něj něco, nebo nech pilu zpracovat klády.');}
+ }else if(p.id==='storeIn'){return;// okno skladu (storeUI), přesuny přes storeMove
  }else if(p.id==='liftIn'){if(S.lift.length<40&&S.items.length){const t=S.items.pop();S.lift.push(t);toPad(t,p);}
  }else if(p.id==='liftOut'){if(S.store.length&&S.items.length<capN()){const t=S.store.splice(pickOut(),1)[0];S.items.push(t);fromPad(t,p);}
  }else if(p.kind==='in'){const m=S[p.m];if(m.i<40&&take(p.acc)){m.i++;toPad(p.acc,p);}
  }else{const m=S[p.m];if(m.o>0&&S.items.length<capN()){m.o--;S.items.push(p.out);fromPad(p.out,p);}}}
+/* ---------- okno skladu ---------- */
+// přesun mezi batohem a skladem: d='in' batoh → sklad, 'out' sklad → batoh, t = druh (nebo null = vše), all = všechny kusy
+// U hosta se posílá zakladateli (batoh osobní, sklad společný); zakladatel to provede za něj přes asG.
+function storeMove(d,t,all){
+ if(GUEST){if(NET&&NET.toHost)NET.toHost({k:'store',d,it:t,all:all?1:0});return;}
+ if(!S.built.sklad)return;let n=0;
+ if(d==='in'){for(let i=S.items.length-1;i>=0;i--){if(S.store.length>=capStore()){toast('Sklad je plný ('+S.store.length+'/'+capStore()+'). Vyber z něj něco, nebo nech pilu zpracovat klády.');break;}
+   if(t&&S.items[i]!==t)continue;S.store.push(S.items.splice(i,1)[0]);n++;if(!all)break;}}
+ else{while(S.items.length<capN()){const k=S.store.indexOf(t);if(k<0)break;S.items.push(S.store.splice(k,1)[0]);n++;if(!all)break;}
+  if(!n&&S.items.length>=capN())toast('Batoh je plný.');}
+ if(n&&!CUR)sfx('coin');}
+function coopReq(id,m){const g=G[id];if(!g||m.k!=='store')return;asG(g,()=>{const p=padBy('storeIn');if(p&&P.lv===1&&Math.hypot(P.x-p.x,P.z-p.z)<1.4)storeMove(m.d==='out'?'out':'in',m.it||null,!!m.all);});}
+let storeOff=false,storeSig='';
+function storeUI(){const el=$('#store'),p=padBy('storeIn'),on=!!S.built.sklad&&p&&!P.climb&&P.lv===1&&Math.hypot(P.x-p.x,P.z-p.z)<.85;
+ if(!on){storeOff=false;if(el.style.display!=='none'){el.style.display='none';storeSig='';}return;}
+ if(storeOff)return;const sig=S.items.join(',')+'|'+S.store.join(',');if(sig===storeSig&&el.style.display==='block')return;storeSig=sig;el.style.display='block';
+ const grp=a=>{const c={};a.forEach(i=>c[i]=(c[i]||0)+1);return Object.keys(c).map(k=>[k,c[k]]);};
+ const col=(title,arr,d,empty)=>{const w=document.createElement('div');w.className='col';const b=document.createElement('b');b.textContent=title;w.append(b);
+  const g=grp(arr);if(!g.length){const m=document.createElement('div');m.className='muted';m.textContent=empty;w.append(m);}
+  for(const [k,n] of g){const bt=document.createElement('button');bt.className='it';bt.innerHTML='<i style="background:'+hex(C[k]||0x888888)+'"></i><span></span><em></em>';bt.children[1].textContent=NM[k]||k;bt.children[2].textContent='×'+n;
+   bt.setAttribute('aria-label',(d==='in'?'Vložit do skladu: ':'Vzít ze skladu: ')+(NM[k]||k)+', '+n+' kusů. Podržením nebo se Shiftem všechny.');
+   let tm=null,done=false;bt.onpointerdown=e=>{done=false;tm=setTimeout(()=>{done=true;storeMove(d,k,true);},450);};
+   bt.onpointerup=e=>{clearTimeout(tm);if(!done)storeMove(d,k,e.shiftKey);done=true;};bt.onpointerleave=()=>clearTimeout(tm);
+   bt.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();storeMove(d,k,e.shiftKey);}};w.append(bt);}
+  return w;};
+ el.innerHTML='<h3>SKLAD</h3><div class="muted">Klepni = 1 kus, podrž nebo Shift = všechny daného druhu.</div>';const cols=document.createElement('div');cols.className='cols';
+ cols.append(col('Batoh '+S.items.length+'/'+capN(),S.items,'in','prázdný'),col('Sklad '+S.store.length+'/'+capStore(),S.store,'out','prázdný'));el.append(cols);
+ const row=document.createElement('div');row.className='row';const all=document.createElement('button');all.className='btn';all.textContent='Vložit vše';all.onclick=()=>storeMove('in',null,true);
+ const x=document.createElement('button');x.className='btn alt';x.textContent='Zavřít';x.onclick=()=>{storeOff=true;el.style.display='none';storeSig='';};row.append(all,x);el.append(row);}
 const HPS=[],LOOKS=[[0xc04a8a,0xffd23a,0xffc69a,0x8a3a2a],[0x3a9a6a,0xff3d8b,0xd9a07a,0x2a2a35],[0xd2662a,0x46c8ff,0xc9a27a,0x5a3a2a],[0x6a5acd,0xffd23a,0xffc69a,0x3a2418]];
 function makeHelper(look,bed){const g=person(look[0],look[1],look[2],look[3]);g.scale.setScalar(.85);addDyn(g);CHAR=true;B3(g,.45,.5,.2,0x8a6a3a,0,.85,-.3);CHAR=false;
  const st=new THREE.Group();st.position.set(0,1.15,-.38);g.add(st);const el=document.createElement('div');el.className='bub';labels.appendChild(el);
@@ -1184,6 +1221,7 @@ function render(dt){
  for(let i=FL.length-1;i>=0;i--){const f=FL[i];f.t+=dt;f.y+=dt*1.4;const s=scr(f.x,f.y,f.z);f.e.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';f.e.style.opacity=1-f.t/1.3;if(f.t>1.3){f.e.remove();FL.splice(i,1);}}
  for(const h of HPS){if(h.el.style.display==='none')continue;const s=scr(h.x,h.y+(h.up?1:1.9),h.z);h.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}
  if(SV){const s=scr(SV.x,2.1,SV.z);SV.el.style.transform='translate('+Math.round(s[0])+'px,'+Math.round(s[1])+'px) translate(-50%,-100%)';}
+ storeUI();
  // ukazatel úkolu
  const qt=run?qTarget():null;
  if(qt){const qy=qt[2]?DY:0;qArrow.position.set(qt[0],qy+2.6+Math.sin(time*4)*.3,qt[1]);qArrow.rotation.y+=dt*2;const s=scr(qt[0],qy+1,qt[1]),m=46;
@@ -1257,8 +1295,8 @@ if(GUEST){$('#intro').classList.add('hide');toast('Připojuji se ke hře spolu�
 else if(!ACTIVE||!LS.get(ACTIVE))openMenu();
 else{if(S.q>0||S.caps>0)$('#bPlay').textContent='Pokračovat';$('#who').textContent='Profil: '+(ACT_INFO?ACT_INFO.name+(ACT_INFO.slot==='t'?' · převzatý svět':' · pozice '+ACT_INFO.slot):'?');}
 addEventListener('beforeunload',save);
-window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
+window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,coopReq,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
+window.__dbg={storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,zap,ARR,ZAP,get TUR(){return TUR;}};
 }
 </script>
 <script src="net.js"></script>

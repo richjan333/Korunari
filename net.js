@@ -51,6 +51,8 @@ function drop(id){const r=R[id];if(!r)return;if(r.g.parent)r.g.parent.remove(r.g
 function dropAll(){for(const id in R)drop(id);}
 
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
+// host → zakladatel (např. přesun ve skladu)
+function toHost(o){if(host&&host!==me)send(Object.assign({t:'ev',to:host},o));}
 function connect(code){
  wantRoom=code||null;err='';
  try{ws=new WebSocket(WS_URL);}catch(e){err='Nepodařilo se připojit k serveru.';draw();return;}
@@ -61,15 +63,15 @@ function connect(code){
    // připojuju se do cizího světa z vlastní hry: přepnout stránku do režimu hosta a načíst znovu
    if(m.host!==m.id&&!K.GUEST){setCoop({guest:1,room:m.room});s.onclose=null;s.close();ws=null;K.toast('Načítám svět zakladatele…');setTimeout(reload,300);return;}
    me=m.id;room=m.room;mySlot=m.slot;host=m.host;retry=0;wantRoom=room;dropAll();for(const p of m.players)R[p.id]=avatar(p);
-   K.setNet({id:me,host:isHost(),send});if(isHost())for(const p of m.players)K.coopJoin(p.id,p.name);
+   K.setNet({id:me,host:isHost(),send,toHost});if(isHost())for(const p of m.players)K.coopJoin(p.id,p.name);
    K.toast(m.players.length?'Jsi v místnosti '+room+'. Hraje tu: '+m.players.map(p=>p.name).join(', ')+'.':'Místnost '+room+' je tvoje. Pošli kód ostatním.');
    try{history.replaceState(null,'','?room='+room);}catch(e){}draw();}
   else if(m.t==='error'){err=m.msg;wantRoom=null;s.onclose=null;s.close();ws=null;if(K.GUEST){setCoop(null);K.toast(m.msg+' Vracím tě do tvé hry.');setTimeout(reload,2500);}draw();}
   else if(m.t==='join'){R[m.p.id]=avatar(m.p);if(isHost())K.coopJoin(m.p.id,m.p.name);K.toast('Přidává se: '+m.p.name+'.');K.sfx('quest');draw();}
   else if(m.t==='leave'){const r=R[m.id];if(r)K.toast('Odchází: '+r.name+'.');if(isHost())K.coopLeave(m.id);drop(m.id);const was=host;host=m.host;
-   if(was!==host&&isHost()&&K.GUEST){K.setNet({id:me,host:true,send});K.becomeHost(Object.values(R).map(q=>({id:q.id,name:q.name})));}draw();}
+   if(was!==host&&isHost()&&K.GUEST){K.setNet({id:me,host:true,send,toHost});K.becomeHost(Object.values(R).map(q=>({id:q.id,name:q.name})));}draw();}
   else if(m.t==='st'){const r=R[m.id];if(!r)return;if(r.tx===null){r.x=m.x;r.y=m.y;r.z=m.z;}r.tx=m.x;r.ty=m.y;r.tz=m.z;r.lv=m.lv|0;r.f=m.f;r.m=m.m;r.w=m.w;r.seen=0;if(isHost())K.coopSt(m.id,m);}
-  else if(m.t==='ev'){if(m.id===host&&!isHost())K.coopEv(m);}
+  else if(m.t==='ev'){if(m.id===host&&!isHost())K.coopEv(m);else if(isHost()&&m.k==='store'&&K.coopReq)K.coopReq(m.id,m);}
   else if(m.t==='say'){const r=R[m.id];if(!r)return;r.say=m.txt;r.sayT=6;K.sfx('coin');}};
  s.onclose=()=>{if(ws!==s)return;ws=null;me=null;dropAll();
   if(wantRoom&&retry<5){retry++;K.toast('Spojení spadlo, zkouším znovu ('+retry+'/5)…');setTimeout(()=>{if(!ws&&wantRoom)connect(wantRoom);},1500*retry);}
