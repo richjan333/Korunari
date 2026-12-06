@@ -54,6 +54,14 @@ const link=id=>LINKS.find(l=>l.id===id)||null;
 function climbPath(l,up,x,z){const s=up?l.a:l.b,e=up?l.b:l.a,mid=up?l.pts:l.pts.slice().reverse();
  return {pts:[[x,lvY(s.lv),z]].concat(mid.map(p=>p.slice()),[[e.x,lvY(e.lv),e.z]]),from:s.lv,to:e.lv};}
 
+/* ---------- zdi na hranách buněk (E9) ---------- */
+// WALLE[lv] = množina hran se zdí 'x,z,d' (d 0 = hrana z (x,z) do (x+1,z), 1 = do (x,z+1)); dveře se nezapisují
+const WALLE={};for(let lv=LMIN;lv<=LMAX;lv++)WALLE[lv]=new Set();
+function setWalls(list){for(const lv in WALLE)WALLE[lv].clear();for(const w of list)if(WALLE[w.lv])WALLE[w.lv].add(w.x+','+w.z+','+w.d);}
+// zeď mezi sousedními buňkami (x,z) a (nx,nz)?
+function edgeBlocked(lv,x,z,nx,nz){const s=WALLE[lv];if(!s||!s.size)return false;
+ if(nx!==x)return s.has(Math.max(x,nx)+','+z+',1');return s.has(x+','+Math.max(z,nz)+',0');}
+
 /* ---------- cesty přes patra (E8) ---------- */
 // A* po buňkách jednoho patra (lv≠0) přes chodné buňky; vrací body [[x,z],…] až do cíle, nebo null
 function gridPath(lv,sx,sz,tx,tz,walk,cache){
@@ -64,7 +72,7 @@ function gridPath(lv,sx,sz,tx,tz,walk,cache){
  const open=[[Math.abs(t0[0]-s0[0])+Math.abs(t0[1]-s0[1]),0,s0[0],s0[1]]],g=new Map([[K(s0[0],s0[1]),0]]),from=new Map();let n=0,found=false;
  while(open.length&&n++<6000){let bi=0;for(let i=1;i<open.length;i++)if(open[i][0]<open[bi][0])bi=i;const [,gc,x,z]=open.splice(bi,1)[0];
   if(x===t0[0]&&z===t0[1]){found=true;break;}if(gc>g.get(K(x,z)))continue;
-  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,nz=z+dz;if(!ok(nx,nz)&&!(nx===t0[0]&&nz===t0[1]))continue;const ng=gc+1,k=K(nx,nz);
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,nz=z+dz;if(!ok(nx,nz)&&!(nx===t0[0]&&nz===t0[1]))continue;if(edgeBlocked(lv,x,z,nx,nz))continue;const ng=gc+1,k=K(nx,nz);
    if(g.has(k)&&g.get(k)<=ng)continue;g.set(k,ng);from.set(k,[x,z]);open.push([ng+Math.abs(t0[0]-nx)+Math.abs(t0[1]-nz),ng,nx,nz]);}}
  if(!found){if(cache)cache.set(ck,null);return null;}
  const pts=[];let c=t0;while(c[0]!==s0[0]||c[1]!==s0[1]){pts.unshift([c[0]+.5,c[1]+.5]);c=from.get(K(c[0],c[1]));}
@@ -117,7 +125,7 @@ function sweep(THREE,scene,LVG,onPut){const put=(o,lv)=>{LVG[lv].add(o);o.userDa
    o.children.slice().forEach((c,i)=>put(c,lvs[i]));put(o,0);}
   else put(o,lvOfObj(THREE,o));}}
 
-const KW={DY,LMIN,LMAX,F,lvY,lvOfY,GRID,flags,setFlags,setRects,rebuild,walkable,markCircle,
+const KW={DY,LMIN,LMAX,F,lvY,lvOfY,GRID,flags,setFlags,setRects,rebuild,walkable,markCircle,WALLE,setWalls,edgeBlocked,
  LINKS,addLink,link,climbPath,route,gridPath,FOREST:{bounds:FB,cnt:FCNT,build:forestBuild,tree:forestTree,at:forestAt},
  mkLevels,lvOfObj,sweep};
 if(typeof module!=='undefined'&&module.exports)module.exports=KW;else root.KW=KW;

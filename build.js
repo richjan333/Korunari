@@ -9,7 +9,9 @@
    - délka 1–8 m, nejvýš 4 trámy na strom a patro, cena 1 kláda za každé (začaté) 2 m,
    - trám je ukotvený, když oba konce vedou ke stromu/sloupu nejvýš přes 3 trámy (včetně sebe),
    - buňka podlahy je podepřená, když je její střed do 1 m od ukotveného trámu (nebo je na podlaze
-     příběhové plošiny), nebo přes položené buňky nejvýš 2 buňky od takové buňky (konzola). */
+     příběhové plošiny), nebo přes položené buňky nejvýš 2 buňky od takové buňky (konzola).
+   Zdi (E9): {i, t:'wall', k:'w'|'win'|'door', lv, x, z, d} = jeden metr na hraně mřížky z rohu (x,z)
+   ve směru d (0 = +x, 1 = +z). V patře 1–2 musí mít aspoň z jedné strany podlahu, jinak spadne. */
 (function(root){
 'use strict';
 const BEAM_MAX=8,BEAM_MIN=1,TREE_R=1.2,POST_R=.4,JOIN_R=.3,TREE_MAX=4,CHAIN=3,SUP_R=1,CANT=2;
@@ -22,8 +24,20 @@ const COST={beam:len=>({log:Math.max(1,Math.ceil(len/2))}),post:()=>({log:3}),fl
  // točité schodiště 2×2 (vede o patro výš, nahoře kotva pro trámy a podpora podlahy)
  spiral:()=>({plank:8,log:2})};
 const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
+// zdi (E9): cena podle druhu, okno potřebuje šrot na sklo, dveře železné panty
+const WALL={w:{plank:2},win:{plank:2,scrap:1},door:{plank:3,iron:1}},WALL_MAX=8,WALL_H=2.4;
+COST.wall=k=>Object.assign({},WALL[k]||WALL.w);
+const wk=(lv,x,z,d)=>lv+':'+x+','+z+':'+d;
+// buňky po obou stranách metru zdi
+const wallCells=w=>w.d?[[w.x-1,w.z],[w.x,w.z]]:[[w.x,w.z-1],[w.x,w.z]];
+// úsek zdi z rohu do rohu (vodorovně nebo svisle na mřížce) → metry [{x,z,d}…] nebo řetězec s důvodem
+function wallSegs(x0,z0,x1,z1){x0=Math.round(x0);z0=Math.round(z0);x1=Math.round(x1);z1=Math.round(z1);
+ if(x0!==x1&&z0!==z1)return 'zeď jde jen rovně podél mřížky';const n=Math.abs(x1-x0)+Math.abs(z1-z0);if(n<1)return 'moc krátká zeď';if(n>WALL_MAX)return 'moc dlouhá zeď (max '+WALL_MAX+' m)';
+ const out=[];if(z0===z1)for(let x=Math.min(x0,x1);x<Math.max(x0,x1);x++)out.push({x,z:z0,d:0});else for(let z=Math.min(z0,z1);z<Math.max(z0,z1);z++)out.push({x:x0,z,d:1});return out;}
+// vzdálenost bodu od metru zdi (pro výběr při bourání)
+const wallDist=(px,pz,w)=>segDist(px,pz,w.x,w.z,w.x+(w.d?0:1),w.z+(w.d?1:0));
 // buňky, které díl zabírá: [[cx,cz,lv],…] (trámy a sloupy žádné)
-function cells(p){if(p.t==='beam'||p.t==='post')return [];const r=p.r|0,d=DIRS[r&3];
+function cells(p){if(p.t==='beam'||p.t==='post'||p.t==='wall')return [];const r=p.r|0,d=DIRS[r&3];
  if(p.t==='stairs')return [0,1,2,3,4].map(k=>[p.cx+d[0]*k,p.cz+d[1]*k,p.lv]);
  if(p.t==='table')return [[p.cx,p.cz,p.lv],[p.cx+d[0],p.cz+d[1],p.lv]];
  if(p.t==='zip')return [[p.cx,p.cz,p.lv],[p.cx2,p.cz2,p.lv2]];
@@ -86,6 +100,15 @@ function make(trees,deck){
   if(a.k==='spiral'&&b.k==='spiral'&&a.i===b.i)return 'stejné schodiště';
   const t={pcs:st.pcs.concat([{i:-1,t:'beam',lv,x0,z0,x1,z1}]),floor:st.floor};if(W.levels(t).get(-1)>CHAIN)return 'trám není ukotvený (max přes '+CHAIN+' trámy)';
   return null;};
+ // stojí metr zdi v patře 1–2 na podlaze? (aspoň jedna sousední buňka je podlaha nebo příběhová plošina)
+ W.wallOn=(floor,lv,w)=>wallCells(w).some(([cx,cz])=>W.deck(lv,cx,cz)||(floor[lv]&&floor[lv].has(ck(cx,cz))));
+ // kontrola nové zdi z rohu do rohu; ground(x,z) = jde na zemi/pod zemí stavět v bodě? (hra dodá)
+ W.canWall=(st,lv,x0,z0,x1,z1,ground)=>{const sg=wallSegs(x0,z0,x1,z1);if(typeof sg==='string')return sg;
+  const have=new Set(st.pcs.filter(p=>p.t==='wall'&&p.lv===lv).map(p=>wk(lv,p.x,p.z,p.d)));
+  for(const w of sg){if(have.has(wk(lv,w.x,w.z,w.d)))return 'tady už zeď je';
+   if(lv>=1&&!W.wallOn(st.floor,lv,w))return 'zeď potřebuje podlahu aspoň z jedné strany';
+   if(ground&&!ground(w.x+(w.d?0:.5),w.z+(w.d?.5:0),w))return lv<0?'zeď pod zemí jde jen podél vykopané chodby':'tady zeď nestojí';}
+  return null;};
  W.canPost=(st,lv,x,z,blocked)=>{if(blocked&&blocked(x,z))return 'tady sloup nestojí';for(const p of st.pcs)if(p.t==='post'&&Math.hypot(p.x-x,p.z-z)<1)return 'moc blízko jiného sloupu';return null;};
  // co spadne, když se odstraní díl/buňka: {pcs:[i…], cells:{lv:[klíče]}}
  W.collapse=(st,rm)=>{const removed=new Set(),floor={},lostS=new Set(),out={pcs:[],cells:{}};for(const lv in st.floor)floor[lv]=new Set(st.floor[lv]);
@@ -96,8 +119,10 @@ function make(trees,deck){
    for(const p of pcs)if(p.t==='beam'&&p.lv>=1&&!ok.has(p.i)){removed.add(p.i);out.pcs.push(p.i);ch=true;}
    for(const lv in floor){const sup=W.support({pcs:st.pcs.filter(p=>!removed.has(p.i)),floor},+lv,ok);const lost=[...floor[lv]].filter(k=>!sup.dist.has(k));
     for(const k of lost){floor[lv].delete(k);lostS.add(lv+':'+k);(out.cells[lv]||(out.cells[lv]=[])).push(k);ch=true;}}
+   // zeď bez podlahy po obou stranách spadne
+   for(const p of st.pcs)if(p.t==='wall'&&p.lv>=1&&!removed.has(p.i)&&!W.wallOn(floor,p.lv,p)){removed.add(p.i);out.pcs.push(p.i);ch=true;}
    // díly na podlaze spadnou s ní; lucerna bez podlahy visí na trámu a spadne s ním
-   for(const p of st.pcs){if(removed.has(p.i)||p.t==='beam'||p.t==='post')continue;const cs=cells(p).filter(c=>c[2]>=1);
+   for(const p of st.pcs){if(removed.has(p.i)||p.t==='beam'||p.t==='post'||p.t==='wall')continue;const cs=cells(p).filter(c=>c[2]>=1);
     const onFloor=c=>W.deck(c[2],c[0],c[1])||(floor[c[2]]&&floor[c[2]].has(ck(c[0],c[1])));
     let falls=cs.some(c=>lostS.has(c[2]+':'+ck(c[0],c[1])));
     if(!falls&&p.t==='lantern'&&p.lv>=1&&!onFloor([p.cx,p.cz,p.lv]))falls=!st.pcs.some(b=>b.t==='beam'&&!removed.has(b.i)&&b.lv===p.lv&&ok.has(b.i)&&segDist(p.cx+.5,p.cz+.5,b.x0,b.z0,b.x1,b.z1)<=.6);
@@ -119,6 +144,7 @@ function floorDec(str){const set=new Set();if(!str)return set;const t=atob(str),
  for(let n=0;n<a.length;n++)if(a[n])for(let b=0;b<8;b++)if(a[n]&(1<<b)){const m=n*8+b,i=m%B.w,j=Math.floor(m/B.w);set.add((i+B.x0)+','+(j+B.z0));}
  return set;}
 
-const KB={make,COST,cells,DIRS,ck,segDist,blen,floorEnc,floorDec,BEAM_MAX,TREE_MAX,CHAIN,CANT};
+const KB={make,COST,cells,DIRS,ck,segDist,blen,floorEnc,floorDec,BEAM_MAX,TREE_MAX,CHAIN,CANT,
+ WALL_MAX,WALL_H,wk,wallCells,wallSegs,wallDist};
 if(typeof module!=='undefined'&&module.exports)module.exports=KB;else root.KB=KB;
 })(typeof window!=='undefined'?window:globalThis);

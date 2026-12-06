@@ -28,7 +28,7 @@ const away = p => p.pg.evaluate(() => { const P = __dbg.P; P.x = -1; P.z = .5; }
 const item = (p, col, name) => p.pg.locator('#store .col').nth(col).locator('.it', { hasText: name });
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const built = { fire: 1, plat: 1, lift: 1, sklad: 1, hut: 1 }; // bez pily, ta by si klády ze skladu brala
   const A = await player(b, 'Adam', { v: 4, caps: 0, items: ['log', 'log', 'log', 'plank'], store: ['scrap', 'scrap'], q: 20, built, px: -1, pz: .5, lv: 1, time: 20 });
   await A.pg.goto(URL);

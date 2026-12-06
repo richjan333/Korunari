@@ -30,7 +30,7 @@ const toTree = pg => pg.evaluate(() => {
 });
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const A = await player(b, 'Adam'), B = await player(b, 'Bara');
 
   // --- hra pro jednoho ---

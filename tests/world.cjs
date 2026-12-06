@@ -94,7 +94,7 @@ async function player(b, name, save) {
 }
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const built = { fire: 1, plat: 1, exW: 1, exN: 1, walk: 1, hut: 1, lift: 1, mill: 1, kuse: 1, bedW1: 1 };
   const A = await player(b, 'Adam', { v: 4, caps: 0, items: [], q: 20, built, px: 0, pz: 1.6, lv: 1, time: 20, helpers: 1, looks: [[0xff8a1f, 0xffffff, 0xd9a07a, 0xffd23a]] });
   await A.pg.goto(URL);
@@ -152,8 +152,8 @@ async function player(b, name, save) {
   const mid = fade.filter(r => r[1] > .02 && r[1] < .98);
   const end = fade[fade.length - 1];
   ok(mid.length > 0 && mid.every(r => r[2] && r[3] === 1 && r[4] > 0 && r[4] < 1), 'dole: patro 1 se rozpouští ditherem (' + mid.length + ' snímků přechodu)');
-  // herní čas přechodu je 0,3 s, ale dt je omezené na 0,05 s/snímek, takže při pomalém swiftshaderu měříme snímky (≤ 8)
-  ok(end[1] === 0 && !end[2] && fade.findIndex(r => r[1] === 0) <= 8, 'dole: patro 1 je po přechodu skryté a přechod trvá ~0,3 s' + (end[1] === 0 && !end[2] ? '' : ' ' + JSON.stringify(fade.map(r => r.map(v => typeof v === 'number' ? +v.toFixed(2) : v)))));
+  // herní čas přechodu je 0,3 s, ale dt je omezené na 0,05 s/snímek: na pomalém swiftshaderu měříme snímky (≤ 8), na GPU čas (≤ 0,45 s)
+  ok(end[1] === 0 && !end[2] && (fade.findIndex(r => r[1] === 0) <= 8 || (fade.find(r => r[1] === 0) || [1e9])[0] <= 450), 'dole: patro 1 je po přechodu skryté a přechod trvá ~0,3 s' + (end[1] === 0 && !end[2] ? '' : ' ' + JSON.stringify(fade.map(r => r.map(v => typeof v === 'number' ? +v.toFixed(2) : v)))));
   ok(await A.pg.evaluate(() => __dbg.CUT.uLvView.value === 0 && !__dbg.LVG[2].visible && __dbg.LVG[0].visible), 'dole: zem bez ztmavení');
   // pomocník na plošině je ze země skrytý
   const hv = await A.pg.evaluate(async () => {

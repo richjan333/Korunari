@@ -24,7 +24,7 @@ async function player(b, name, save) {
 const wait = (p, f, t) => p.pg.waitForFunction(f, null, { timeout: t || 8000 }).catch(() => {});
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const A = await player(b, 'Adam', { v: 5, caps: 0, items: [], q: 20, time: 20, built: { fire: 1, plat: 1, lift: 1, mill: 1, sklad: 1 },
     store: Array(30).fill('plank').concat(Array(30).fill('log')), px: 10, pz: -6, lv: 0 });
   await A.pg.goto(URL); await A.pg.click('#bPlay'); await A.pg.waitForTimeout(500);

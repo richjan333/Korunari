@@ -26,3 +26,15 @@ Hra má 10 levelů: Smrkový les, Rozpadlá vesnice, Sídliště, Zahrádka, Sta
 - Barevné čtverce: žlutý staví, zelený prodává, oranžový bere suroviny, modrý vydává, fialový je žebřík.
 
 Postup se ukládá do localStorage prohlížeče.
+
+## Návrhář (klávesa B)
+- Trámy, sloupy, podlahy, schody, žebříky, lanovka, šachta, světla a nábytek, viz `build.js`.
+- **Zdi (E9):** Zeď, Okno a Dveře po metrech na hranách buněk. Zeď se kreslí z rohu do rohu (max 8 m) a pokračuje
+  z konce, Esc kreslení ukončí. V patrech potřebuje podlahu aspoň z jedné strany, jinak spadne. Dveřmi se dá projít,
+  zdí ani oknem ne (hráč, nepřátelé i cesty pomocníků). Zdi mezi kamerou a hráčem se zkrátí na sokl.
+
+## Testy
+`tests/run-all.sh` spustí dočasný server na portu 18099 a všechny `tests/*.cjs` (Node + Playwright).
+Proměnné: `PW` (cesta k playwright-core), `CHROME` (binárka prohlížeče) a `CHROME_ARGS`. Bez GPU běží SwiftShader,
+který je pomalý a časové testy na něm padají; s GPU třeba:
+`CHROME_ARGS="--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist"`.

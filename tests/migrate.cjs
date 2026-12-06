@@ -9,7 +9,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
 const OLD = 'chop,fire,plat,climb,caps,lift,mill,planks,hut,sleep,kuse,terrace,bed,hire,walk,bridge,scrap,shop,panel,solar,zap,radio,gate,battery,axe,xbow,meds,station,call,garden,barrel,potato,sellfood,gears,wheel,stone,forge,iron,traps,palisade,kills,railbridge,drezina,ride,colony,dlv,signal,redmoon'.split(',');
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 800, height: 600 } });
   const save = { v: 4, caps: 5, items: [], q: OLD.indexOf('radio'), built: { plat: 1, kuse: 1, zap: 1, hut: 1 },
     paid: { kuse: { plank: 6, caps: 20 }, zap: { part: 6, wire: 4, caps: 60 }, hut: { plank: 8, caps: 15 } }, store: [], px: 1, pz: 9, lv: 0 };

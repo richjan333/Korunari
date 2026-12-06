@@ -44,7 +44,7 @@ const track = (p, setup, until, ms) => p.pg.evaluate(async ([setup, until, ms]) 
 }, [setup, until, ms]);
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const built = { fire: 1, plat: 1, lift: 1, mill: 1, sklad: 1, shop: 1, walk: 1, exW: 1, bedW1: 1 };
   const A = await player(b, 'Adam', { v: 5, caps: 0, items: [], q: 20, time: 20, built, helpers: 1, looks: [[0xff8a1f, 0xffffff, 0xd9a07a, 0xffd23a]],
     lift: Array(30).fill('log'), mill: { i: 40, o: 40 }, shop: { i: 0, o: 40 }, store: Array(30).fill('plank').concat(Array(30).fill('log'), Array(4).fill('wire'), Array(2).fill('iron')), px: 3, pz: 12, lv: 0 });

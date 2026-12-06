@@ -29,7 +29,7 @@ const ls = (p, k) => p.pg.evaluate(k => localStorage.getItem(k), k);
 const caps = async (p, k) => { const v = await ls(p, k); return v ? JSON.parse(v).caps : null; };
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   // Bára má plné pozice 1 a 2, Cyril má plné všechny tři pozice
   const A = await player(b, 'Adam', { 1: 500 });
   const B = await player(b, 'Bara', { 1: 111, 2: 222 });

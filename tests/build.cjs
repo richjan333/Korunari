@@ -73,7 +73,7 @@ async function player(b, name, save) {
 const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 (async () => {
-  const b = await chromium.launch({ executablePath: CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   // zamčeno bez skladu
   const L = await player(b, 'Lea', { v: 5, caps: 0, items: [], q: 20, built: { plat: 1, mill: 1 }, px: 0, pz: 9, lv: 0 });
   await L.pg.goto(URL); await L.pg.click('#bPlay'); await fr(L);
@@ -240,8 +240,8 @@ const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() =>
   ok(spi.beam === null && spi.floor === null, 'ze sloupu schodiště jde trám a kolem něj podlaha');
   ok(spi.route, 'pomocníci mají cestu přes točité schodiště');
   const spy = await E.pg.evaluate(async () => { const P = __dbg.P, ys = []; P.climb = null; P.ride = null; P.lv = 0; P.y = 0; P.x = 6.5; P.z = .5; P.lock = false;
-    for (let i = 0; i < 120 && !(P.lv === 1 && !P.climb); i++) { await new Promise(r => requestAnimationFrame(r)); ys.push(+P.y.toFixed(2)); } return { lv: P.lv, ys }; });
-  ok(spy.lv === 1 && spy.ys.some(y => y > 1 && y < 3.5), 'hráč vyjde po spirále do patra 1');
+    for (let i = 0; i < 600 && !(P.lv === 1 && !P.climb); i++) { await new Promise(r => requestAnimationFrame(r)); ys.push(+P.y.toFixed(2)); } return { lv: P.lv, ys }; });
+  ok(spy.lv === 1 && spy.ys.some(y => y > 1 && y < 3.5), 'hráč vyjde po spirále do patra 1'); if (spy.lv !== 1) console.log("  spirála:", spy.lv, spy.ys.slice(0, 12).join(" "), "…", spy.ys.slice(-6).join(" "));
   // kotvy v režimu Stavět a přepínání patra
   const an = await E.pg.evaluate(async () => { const d = __dbg; d.bMode(true); d.BUI.tool = 'beam'; d.bLvStep(1); await new Promise(r => setTimeout(r, 300)); const r = { lv: d.BLV, rings: d.ANCM && d.ANCM.count, crowns: d.GIANTP.every(g => !g.g2.visible), trunk: d.GIANTP.every(g => g.t1.visible && g.t1.scale.y > .5) }; d.bMode(false); return r; });
   ok(an.lv === 2 && an.rings >= 16 && an.crowns && an.trunk, 'v patře 2 se v režimu Stavět ukážou kotvy, kmeny nejsou useknuté a koruny nepřekáží (' + JSON.stringify(an) + ')');
