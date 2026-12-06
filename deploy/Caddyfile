@@ -1,0 +1,57 @@
+# Caddy pro Korunáře zvenku: https://janca.hopto.org:18443/?k=KLÍČ
+# Běží jako běžný uživatel (bez rootu). Router: TCP 18443 -> .46:18443, TCP 80 -> .46:18081.
+# KOR_KEY (klíč pro testery) je v ~/.config/korunari/caddy.env, NE v repu.
+{
+	admin off
+	http_port 18081
+	https_port 18443
+	# Let's Encrypt ověřuje přes port 80 (HTTP-01); 443 patří Nextcloudu, proto bez TLS-ALPN
+	cert_issuer acme {
+		disable_tlsalpn_challenge
+	}
+}
+
+janca.hopto.org:18443 {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	request_body {
+		max_size 64KB
+	}
+
+	# ven jen hra: žádné testy, nasazovací soubory ani poznámky
+	@private path /tests/* /deploy/* *.md
+	respond @private 404
+
+	# pozvánka: odkaz s ?k=KLÍČ uloží klíč do cookie na 30 dní, dál stačí cookie (i pro WebSocket /ws)
+	@invite query k={$KOR_KEY}
+	@allowed expression `{http.request.cookie.kor_key} == "{$KOR_KEY}" || {http.request.uri.query.k} == "{$KOR_KEY}"`
+
+	# manifest a ikony stahuje prohlížeč bez cookie (instalace PWA), nic tajného v nich není
+	@public path /manifest.webmanifest /icons/*
+	handle @public {
+		reverse_proxy 127.0.0.1:18080
+	}
+	handle @allowed {
+		header @invite Set-Cookie "kor_key={$KOR_KEY}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
+		reverse_proxy 127.0.0.1:18080
+	}
+	handle {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Korunáři: sem jen s pozvánkou." 403
+	}
+
+	log {
+		output file {$HOME}/.local/share/korunari/caddy-access.log {
+			roll_size 10MiB
+			roll_keep 3
+		}
+	}
+}
