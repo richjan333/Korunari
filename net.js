@@ -71,7 +71,7 @@ function connect(code){
   else if(m.t==='leave'){const r=R[m.id];if(r)K.toast('Odchází: '+r.name+'.');if(isHost())K.coopLeave(m.id);drop(m.id);const was=host;host=m.host;
    if(was!==host&&isHost()&&K.GUEST){K.setNet({id:me,host:true,send,toHost});K.becomeHost(Object.values(R).map(q=>({id:q.id,name:q.name})));}draw();}
   else if(m.t==='st'){const r=R[m.id];if(!r)return;if(r.tx===null){r.x=m.x;r.y=m.y;r.z=m.z;}r.tx=m.x;r.ty=m.y;r.tz=m.z;r.lv=m.lv|0;r.f=m.f;r.m=m.m;r.w=m.w;r.seen=0;if(isHost())K.coopSt(m.id,m);}
-  else if(m.t==='ev'){if(m.id===host&&!isHost())K.coopEv(m);else if(isHost()&&m.k==='store'&&K.coopReq)K.coopReq(m.id,m);}
+  else if(m.t==='ev'){if(m.id===host&&!isHost())K.coopEv(m);else if(isHost()&&(m.k==='store'||m.k==='pc'||m.k==='pcs')&&K.coopReq)K.coopReq(m.id,m);}
   else if(m.t==='say'){const r=R[m.id];if(!r)return;r.say=m.txt;r.sayT=6;K.sfx('coin');}};
  s.onclose=()=>{if(ws!==s)return;ws=null;me=null;dropAll();
   if(wantRoom&&retry<5){retry++;K.toast('Spojení spadlo, zkouším znovu ('+retry+'/5)…');setTimeout(()=>{if(!ws&&wantRoom)connect(wantRoom);},1500*retry);}
