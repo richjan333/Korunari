@@ -144,7 +144,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2a3a;color:var(--in
   <p class="muted" id="who"></p>
   <div class="row"><button class="btn" id="bPlay">Hrát</button><button class="btn alt" id="bProf">Profily a pozice</button></div>
 </div></div>
-<div class="ov hide" id="look"><div class="box"><h1 style="font-size:32px">Vzhled</h1><div class="sub">Styl světa (hra se znovu načte, postup zůstane)</div><div class="slots" id="lookW"></div><div class="sub">Barevný filtr (jen pro pixel art)</div><div class="slots" id="lookF"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="lookM">Zvuk</button><button class="btn alt" id="lookX">Zavřít</button></div></div></div>
+<div class="ov hide" id="look"><div class="box"><h1 style="font-size:32px">Vzhled</h1><div class="sub">Styl světa (hra se znovu načte, postup zůstane)</div><div class="slots" id="lookW"></div><div class="sub">Rozlišení pixel artu (menší pixel = jemnější obraz, víc práce pro grafiku)</div><div class="slots" id="lookP"></div><div class="sub">Barevný filtr (jen pro pixel art)</div><div class="slots" id="lookF"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="lookM">Zvuk</button><button class="btn alt" id="lookX">Zavřít</button></div></div></div>
 <div class="ov hide" id="menu"><div class="box" id="menuBox"></div></div>
 <div class="ov hide" id="dlg"><div class="box">
   <p id="dlgT">Smazat?</p>
@@ -180,8 +180,8 @@ const addDyn=o=>{o.userData.dyn=1;scene.add(o);return o;},unadd=o=>{if(o&&o.pare
 const NEAR=.1,FAR=200;
 const cam=new THREE.OrthographicCamera(-10,10,10,-10,NEAR,FAR);
 const OFF=new THREE.Vector3(22,26,22);
-let W=1,H=1,pxW=.05,bufW=1,bufH=1,ZOOM=1,DETAIL=false;// DETAIL: ostré vykreslení a přiblížení pro dráty (E10)
-function resize(){W=innerWidth;H=innerHeight;const small=Math.min(W,H)<640,PIX=PIXEL&&!DETAIL?(small?2:3):1/Math.min(devicePixelRatio||1,1.5),a=W/H;let vh=small?15:19;if(a<1)vh=Math.max(vh,12.5/a);vh*=DETAIL?Math.min(ZOOM,.42):ZOOM;
+let W=1,H=1,pxW=.05,bufW=1,bufH=1,ZOOM=1,DETAIL=false,PIXS=(()=>{try{const v=+localStorage.getItem('kor_pix');return [1,2,3,4].includes(v)?v:3;}catch(e){return 3;}})();// PIXS: velikost pixelu pixel artu v CSS px (Vzhled)// DETAIL: ostré vykreslení a přiblížení pro dráty (E10)
+function resize(){W=innerWidth;H=innerHeight;const small=Math.min(W,H)<640,PIX=PIXEL&&!DETAIL?(small?Math.max(1,PIXS-1):PIXS):1/Math.min(devicePixelRatio||1,1.5),a=W/H;let vh=small?15:19;if(a<1)vh=Math.max(vh,12.5/a);vh*=DETAIL?Math.min(ZOOM,.42):ZOOM;
  R.setPixelRatio(1);bufW=Math.ceil(W/PIX);bufH=Math.ceil(H/PIX);R.setSize(bufW,bufH,false);if(typeof RT!=='undefined')RT.setSize(bufW,bufH);
  cam.left=-vh*a/2;cam.right=vh*a/2;cam.top=vh/2;cam.bottom=-vh/2;cam.updateProjectionMatrix();pxW=vh/bufH;}
 addEventListener('resize',resize);resize();
@@ -1796,9 +1796,11 @@ $('#bPlay').addEventListener('click',()=>{$('#intro').classList.add('hide');run=
 setStyle(PIXEL?+(LS.get('kor_style')||0):0);
 const WORLDS=[['pixel','Pixel art','3D v nízkém rozlišení s obrysy'],['lowpoly','Low-poly','ostré plošky, měkké stíny, plné rozlišení'],['clay','Plastelína','hladké tvary, matný povrch s otisky prstů'],['real','Realistický','tlumené barvy, mlha, filmové světlo'],['cel','Komiks','plné rozlišení, tlusté obrysy, plochý stín'],['paper','Papírová diorama','pastelový papír, jemná struktura']];
 $('#bStyle').textContent='Vzhled: '+(WORLDS.find(w=>w[0]===RSTYLE)||WORLDS[0])[1];
+function setPix(v){PIXS=v;LS.set('kor_pix',String(v));resize();}
 function openLook(){const wasRun=run;run=false;$('#look').classList.remove('hide');const w=$('#lookW'),f=$('#lookF');w.innerHTML='';f.innerHTML='';
  for(const [id,n,d] of WORLDS){const c=document.createElement('div');c.className='slot';const i=document.createElement('div');i.className='info';const b=document.createElement('b');b.textContent=n+(id===RSTYLE?' · zapnuto':'');const sm=document.createElement('small');sm.textContent=d;i.append(b,sm);
   const bt=document.createElement('button');bt.className='btn'+(id===RSTYLE?' alt':'');bt.textContent=id===RSTYLE?'Aktivní':'Použít';bt.disabled=id===RSTYLE;bt.onclick=()=>{save();LS.set('kor_render',id);resetting=true;location.reload();};c.append(i,bt);w.append(c);}
+ {const lp=$('#lookP');lp.innerHTML='';for(const [v,n] of [[4,'Retro 4×'],[3,'Výchozí 3×'],[2,'Jemný 2×'],[1,'HD pixel 1×']]){const bt=document.createElement('button');bt.className='btn'+(v===PIXS?'':' alt');bt.textContent=n;bt.disabled=!PIXEL;bt.onclick=()=>{setPix(v);openLook();};lp.append(bt);}}
  STY.forEach((t,k)=>{const bt=document.createElement('button');bt.className='btn'+(k===styI?'':' alt');bt.textContent=t.n;bt.disabled=!PIXEL;bt.onclick=()=>{setStyle(k);LS.set('kor_style',String(k));openLook();};f.append(bt);});
  $('#lookM').textContent=MUTE?'Zvuk: vypnutý':'Zvuk: zapnutý';$('#lookM').onclick=()=>{MUTE=!MUTE;LS.set('kor_mute',MUTE?'1':'0');openLook();};
  $('#lookX').onclick=()=>{$('#look').classList.add('hide');run=wasRun||$('#intro').classList.contains('hide')&&$('#menu').classList.contains('hide');last=performance.now();};}
@@ -1811,7 +1813,7 @@ addEventListener('beforeunload',save);
 {let base=null,told=false;const chk=()=>fetch('index.html',{cache:'no-store'}).then(r=>r.text()).then(t=>{if(base==null)base=t.length;else if(t.length!==base&&!told){told=true;toast('Je tu nová verze hry. Načti stránku znovu (F5), postup se uloží.');}}).catch(()=>{});
  if(location.protocol.startsWith('http')){chk();setInterval(chk,120000);}}
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,coopReq,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={KP,power,elecTarget,wireSnap,wallHit,SOLT,get DETAIL(){return DETAIL;},toScreen:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return {x:(v.x+1)/2*W,y:(1-v.y)/2*H};},get WALLS(){return WALLS;},get WALLIM(){return WALLIM;},wallCollide,nearEdge,get ANCM(){return ANCM;},bLvStep,GIANTP,SPR,hGo,routeLinks,digPick,DUG,UGT,ugSupported,digTarget,ugYield,stairAt,atStore,capStore,get BLV(){return BLV;},set BLV(v){BLV=v;},buildOp,applyOp,opWhy,FLOOR,BW,BUI,bMode,bTarget,bDo,scr,GIANTS,get pcsVer(){return pcsVer;},migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
+window.__dbg={setPix,get PIXS(){return PIXS;},get bufW(){return bufW;},KP,power,elecTarget,wireSnap,wallHit,SOLT,get DETAIL(){return DETAIL;},toScreen:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return {x:(v.x+1)/2*W,y:(1-v.y)/2*H};},get WALLS(){return WALLS;},get WALLIM(){return WALLIM;},wallCollide,nearEdge,get ANCM(){return ANCM;},bLvStep,GIANTP,SPR,hGo,routeLinks,digPick,DUG,UGT,ugSupported,digTarget,ugYield,stairAt,atStore,capStore,get BLV(){return BLV;},set BLV(v){BLV=v;},buildOp,applyOp,opWhy,FLOOR,BW,BUI,bMode,bTarget,bDo,scr,GIANTS,get pcsVer(){return pcsVer;},migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
 }
 </script>
 <script src="net.js"></script>
