@@ -43,6 +43,15 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++
   ok(c.pcs.join() === '3' && c.cells[1].length === 3, 'zřícení: bez trámu spadne i trám na něm a podlaha (' + JSON.stringify(c) + ')');
   const c2 = W.collapse(st, { pc: 3 });
   ok(c2.pcs.length === 0 && c2.cells[1].sort().join() === '2,3,3,3', 'zřícení: bez kolmého trámu spadne jen jeho podlaha');
+  // točité schodiště: v patře nad ním kotva pro trámy a podpora podlahy; když spadne, vezme trámy na něm kotvené
+  {
+    const st2 = { pcs: [{ i: 1, t: 'beam', lv: 1, x0: 0, z0: 0, x1: 6, z1: 0 }, { i: 2, t: 'spiral', lv: 1, cx: 3, cz: 1, r: 0 }], floor: { 1: new Set(['3,0', '3,1', '4,1', '3,2', '4,2']), 2: new Set() } };
+    ok(W.canBeam(st2, 2, 4, 2, 0, 0) === null && /kotvu/.test(W.canBeam(st2, 2, 2, 5, 0, 0)), 'sloup točitého schodiště je kotva v patře nad ním');
+    st2.pcs.push({ i: 3, t: 'beam', lv: 2, x0: 4, z0: 2, x1: 0, z1: 0 }); st2.floor[2].add('5,3');
+    ok(W.support(st2, 2).dist.get('5,3') === 0, 'buňky kolem sloupu schodiště nahoře jsou podepřené');
+    const cc = W.collapse(st2, { pc: 1 });
+    ok(cc.pcs.includes(2) && cc.pcs.includes(3) && cc.cells[2].includes('5,3'), 'zřícení: schodiště spadne s podlahou a vezme trám na něm (' + JSON.stringify(cc) + ')');
+  }
   const e = KB.floorEnc(new Set(['-5,3', '10,-60', '120,60'])), d = KB.floorDec(e);
   ok(d.size === 3 && d.has('-5,3') && d.has('120,60'), 'podlaha: bitmapa do savu tam a zpět');
 }
@@ -217,6 +226,25 @@ const fr = p => p.pg.evaluate(() => new Promise(r => requestAnimationFrame(() =>
   });
   ok(e3.after.chest === 0 && e3.after.lantern === 0 && e3.after.zip === 0 && e3.after.table === 0, 'zřícení: truhla, stůl, lucerna i lanovka spadly s podlahou');
   ok(e3.after.ladder === 1 && e3.after.stairs === 1, 'zřícení: žebřík ze země a schody zůstaly (žebřík 1→2 spadl)');
+  // točité schodiště ze země: chůze po spirále, kotva v patře 1, pomocníci ho používají
+  const spi = await E.pg.evaluate(() => {
+    const d = __dbg, r = {}; r.why = d.opWhy({ op: 'piece', t: 'spiral', lv: 0, cx: 6, cz: 0 }); r.ok = r.why === null && d.applyOp({ op: 'piece', t: 'spiral', lv: 0, cx: 6, cz: 0 });
+    r.landing = d.KW.walkable(1, 6.5, .5) && d.KW.walkable(1, 7.5, 1.5);
+    r.beam = d.opWhy({ op: 'beam', lv: 1, x0: 7, z0: 1, x1: 9.4, z1: -2.9 }); if (!r.beam) d.applyOp({ op: 'beam', lv: 1, x0: 7, z0: 1, x1: 9.4, z1: -2.9 });
+    r.floor = d.opWhy({ op: 'floor', lv: 1, cx: 8, cz: 2 });
+    const route = d.KW.route({ lv: 0, x: 4, z: 5 }, { lv: 1, x: 7.5, z: 1.5 }, d.routeLinks(), d.KW.walkable, new Map());
+    r.route = route && route.some(s => s.k === 'link' && s.l.typ === 'spiral');
+    return r;
+  });
+  ok(spi.ok && spi.landing, 'točité schodiště postaveno, podesta nahoře je chodná (' + spi.why + ')');
+  ok(spi.beam === null && spi.floor === null, 'ze sloupu schodiště jde trám a kolem něj podlaha');
+  ok(spi.route, 'pomocníci mají cestu přes točité schodiště');
+  const spy = await E.pg.evaluate(async () => { const P = __dbg.P, ys = []; P.climb = null; P.ride = null; P.lv = 0; P.y = 0; P.x = 6.5; P.z = .5; P.lock = false;
+    for (let i = 0; i < 120 && !(P.lv === 1 && !P.climb); i++) { await new Promise(r => requestAnimationFrame(r)); ys.push(+P.y.toFixed(2)); } return { lv: P.lv, ys }; });
+  ok(spy.lv === 1 && spy.ys.some(y => y > 1 && y < 3.5), 'hráč vyjde po spirále do patra 1');
+  // kotvy v režimu Stavět a přepínání patra
+  const an = await E.pg.evaluate(async () => { const d = __dbg; d.bMode(true); d.BUI.tool = 'beam'; d.bLvStep(1); await new Promise(r => setTimeout(r, 300)); const r = { lv: d.BLV, rings: d.ANCM && d.ANCM.count, crowns: d.GIANTP.every(g => !g.g2.visible), trunk: d.GIANTP.every(g => g.t1.visible && g.t1.scale.y > .5) }; d.bMode(false); return r; });
+  ok(an.lv === 2 && an.rings >= 16 && an.crowns && an.trunk, 'v patře 2 se v režimu Stavět ukážou kotvy, kmeny nejsou useknuté a koruny nepřekáží (' + JSON.stringify(an) + ')');
   await E.ctx.close();
 
   // host ve světě zakladatele staví přes zakladatele

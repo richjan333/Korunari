@@ -922,7 +922,7 @@ function hWalk(o,tx,tz,sp,dt){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d
 /* ---------- pomocníci přes patra (E8): cesty A* po buňkách, spojnice jako hrany ---------- */
 const RCACHE=new Map();let rcVer='';
 function routeLinks(){const L=[],sl=KW.link('ladder');if(S.built.plat&&sl){sl.cost=()=>4;L.push(sl);}
- for(const l of KW.LINKS)if(l.pc){l.cost=()=>l.typ==='shaft'?4:4.5;L.push(l);}
+ for(const l of KW.LINKS)if(l.pc){l.cost=()=>l.typ==='spiral'?3:l.typ==='shaft'?4:4.5;L.push(l);}
  for(const p of S.pcs){if(p.t==='stairs'){const d=KB.DIRS[p.r];L.push({typ:'stairs',a:{lv:p.lv,x:p.cx+.5,z:p.cz+.5},b:{lv:p.lv+1,x:p.cx+d[0]*5+.5,z:p.cz+d[1]*5+.5},pts:[],cost:()=>2.2});}
   else if(p.t==='zip'){const a={lv:p.lv,x:p.cx+.5,z:p.cz+.5},b={lv:p.lv2,x:p.cx2+.5,z:p.cz2+.5},Ln=Math.hypot(b.x-a.x,b.z-a.z);L.push({typ:'zip',a,b,pts:[],cost:up=>1+Ln/((up?b.lv<=a.lv:a.lv<=b.lv)?7:2.5)});}}
  return L;}
@@ -938,7 +938,7 @@ function hStep(h,dt){const R=h.rt;if(!R)return false;const st=R.steps[R.i];if(!s
   return true;}
  const l=st.l,a=st.up?l.a:l.b,b=st.up?l.b:l.a;
  if(!R.poly){const mid=(l.pts||[]).map(q=>[q[0],q[1],q[2]]);R.poly=[[a.x,a.lv*DY,a.z]].concat(st.up?mid:mid.reverse(),[[b.x,b.lv*DY,b.z]]);R.k=0;R.f=0;}
- const sp=l.typ==='zip'?(b.lv<=a.lv?7:2.5):l.typ==='stairs'?2.5:1.8;let move=sp*dt;h.climb=l.typ!=='stairs'&&l.typ!=='zip';
+ const sp=l.typ==='zip'?(b.lv<=a.lv?7:2.5):l.typ==='stairs'||l.typ==='spiral'?2.4:1.8;let move=sp*dt;h.climb=l.typ!=='stairs'&&l.typ!=='zip'&&l.typ!=='spiral';
  while(move>0&&R.k<R.poly.length-1){const p0=R.poly[R.k],p1=R.poly[R.k+1],L=Math.hypot(p1[0]-p0[0],p1[1]-p0[1],p1[2]-p0[2])||1e-6,rest=(1-R.f)*L;if(move>=rest){move-=rest;R.k++;R.f=0;}else{R.f+=move/L;move=0;}}
  const n=R.poly.length-1,p0=R.poly[Math.min(R.k,n)],p1=R.poly[Math.min(R.k+1,n)];h.x=p0[0]+(p1[0]-p0[0])*R.f;h.y=p0[1]+(p1[1]-p0[1])*R.f+(l.typ==='zip'?-.3:0);h.z=p0[2]+(p1[2]-p0[2])*R.f;
  if(p1[0]!==p0[0]||p1[2]!==p0[2])h.face=Math.atan2(p1[0]-p0[0],p1[2]-p0[2]);
@@ -976,7 +976,10 @@ function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;unad
 // vis = jen obrázek u hosta (zásah počítá zakladatel); zakladatel posílá šípy a blesky hostům jako 'fx'
 function arrow(e,sx,sy,sz,vis){const m=new THREE.Mesh(bx(.07,.07,.6),BM(0xfff0c0));addDyn(m);const a={m,e,t:0,vis,sx,sy,sz};ARR.push(a);if(!vis&&!GUEST)netAll({k:'fx',a:'a',e:e.id,s:[r2(a.sx),r2(a.sy),r2(a.sz)]});}
 function startRide(d){const fx=d>0?15:100,tx=d>0?100:15;P.ride={t:0,fx,tx};if(DREZ)DREZ.position.set(fx,0,31);P.kx=P.kz=0;sfx('build');}
-function startClimb(up,l){l=l||KW.link('ladder');const c=KW.climbPath(l,up,P.x,P.z);P.climb={pts:c.pts,t:0,up,from:c.from,to:c.to};P.kx=P.kz=0;}
+function startClimb(up,l){l=l||KW.link('ladder');const c=KW.climbPath(l,up,P.x,P.z);
+ // točité schodiště: chůze po spirále (lomená čára), jinak lezení po žebříku
+ if(l.typ==='spiral'){P.climb={poly:c.pts,d:0,up,from:c.from,to:c.to};P.kx=P.kz=0;return;}
+ P.climb={pts:c.pts,t:0,up,from:c.from,to:c.to};P.kx=P.kz=0;}
 
 /* ---------- návrhář plošin (E5, build.js) ---------- */
 // trámy mezi obřími smrky a sloupy, podlahy po buňkách 1×1 m, bourání se zřícením nepodepřených dílů
@@ -1004,6 +1007,8 @@ function pcsRebuild(){for(const m of PCM)unadd(m);PCM=[];
  for(const im of PCM)if(im.isInstancedMesh)im.instanceMatrix.needsUpdate=true;
  // díly kdekoliv (E6): žebříky jsou spojnice pater pro startClimb
  for(let i=KW.LINKS.length-1;i>=0;i--)if(KW.LINKS[i].pc)KW.LINKS.splice(i,1);
+ // podesty točitých schodišť (2×2 nahoře) jsou chodné
+ for(const lv of [1,2]){const r=[];for(const p of S.pcs)if(p.t==='spiral'&&p.lv+1===lv)r.push([p.cx-.001,p.cx+2.001,p.cz-.001,p.cz+2.001]);KW.setRects(lv,'spiral',r.length?r:null);}
  for(const p of S.pcs){if(p.t==='beam'||p.t==='post')continue;const g=new THREE.Group(),y=p.lv*DY,x=p.cx+.5,z=p.cz+.5;g.userData.lv=p.lv;
   if(p.t==='zip'){const x2=p.cx2+.5,z2=p.cz2+.5,y2=p.lv2*DY;g.userData.lv=Math.min(p.lv,p.lv2);for(const [a,b,c] of [[x,y,z],[x2,y2,z2]]){B3(g,.18,2.6,.18,0x6b4224,a,b+1.3,c);B3(g,.6,.12,.6,0x9aa0aa,a,b+2.6,c);}
    const cab=new THREE.Mesh(bx(.05,.05,1),M(0x2a2a35));cab.position.set((x+x2)/2,(y+y2)/2+2.55,(z+z2)/2);cab.scale.z=Math.hypot(x2-x,y2-y,z2-z);cab.lookAt(x2,y2+2.55,z2);g.add(cab);scene.add(g);PCM.push(g);continue;}
@@ -1015,6 +1020,13 @@ function pcsRebuild(){for(const m of PCM)unadd(m);PCM=[];
   else if(p.t==='chest'){B3(g,.8,.5,.6,0x8a5a32,0,.25,0);B3(g,.84,.12,.64,0x6b4224,0,.55,0);B3(g,.12,.12,.04,0xffd23a,0,.45,.32,false);obs.push({x,z,r:.4,lv:p.lv,pc:1});}
   else if(p.t==='lantern'){if(p.lv===0||KW.walkable(p.lv,x,z)){B3(g,.08,1.5,.08,0x555566,0,.75,0);B3(g,.26,.3,.26,BM(0xffd86a),0,1.6,0,false);}else{B3(g,.03,.6,.03,0x3a2a1a,0,-.62,0,false);B3(g,.26,.3,.26,BM(0xffd86a),0,-1.05,0,false);}}
   else if(p.t==='torch'){CY(g,.06,.08,1.5,0x6b4224,0,.75,0,6);B3(g,.2,.18,.2,0x3a2a1a,0,1.55,0);at(g,mk(new THREE.ConeGeometry(.16,.42,5),BM(0xffa02a),false),0,1.85,0);}
+  else if(p.t==='spiral'){g.rotation.y=0;const cx=p.cx+1,cz=p.cz+1;g.position.set(cx,y,cz);CY(g,.16,.16,DY+.2,0x6b4224,0,(DY+.2)/2,0,8);
+   const n=14,a0=Math.atan2(-.5,-.5),pts=[[p.cx+.5,y,p.cz+.5]];
+   for(let k=0;k<n;k++){const a=a0+(k+.5)/n*Math.PI*2,st=B3(g,.85,.12,.42,0xb57a40,Math.cos(a)*.55,(k+1)*DY/n,Math.sin(a)*.55);st.rotation.y=-a;}
+   for(let k=0;k<=n;k++){const a=a0+k/n*Math.PI*2;pts.push([cx+Math.cos(a)*.75,y+k/n*DY,cz+Math.sin(a)*.75]);}
+   const top=new THREE.Group();top.userData.lv=p.lv+1;top.position.set(cx,y+DY,cz);B3(top,2,.2,2,0xc8874a,0,-.1,0);B3(top,.36,.36,.36,0x6b4224,0,-.4,0);scene.add(top);PCM.push(top);
+   obs.push({x:cx,z:cz,r:.3,lv:p.lv,pc:1});
+   KW.addLink({id:'pc'+p.i,pc:1,typ:'spiral',a:{lv:p.lv,x:p.cx+.5,z:p.cz+.5},b:{lv:p.lv+1,x:p.cx+.5,z:p.cz+.5},pts:pts.slice(1)});}
   else if(p.t==='shaft'){g.rotation.y=0;B3(g,2,.04,2,BM(0x0d0a12),.5,.03,.5,false);for(const [a,b] of [[-.5,-.5],[1.5,-.5],[-.5,1.5],[1.5,1.5]])B3(g,.2,1.2,.2,0x6b4224,a,.6,b);for(const z of [-.5,1.5])B3(g,2.2,.14,.14,0x8a5a32,.5,1.2,z);CY(g,.06,.06,2.2,0x555566,.5,1.3,-.5,6).rotation.z=Math.PI/2;
    const cx=p.cx+1,cz=p.cz+1;KW.addLink({id:'pc'+p.i,pc:1,typ:'shaft',a:{lv:p.lv-1,x:cx,z:cz},b:{lv:p.lv,x:cx,z:cz},pts:[[cx,(p.lv-1)*DY,cz],[cx,y,cz]]});}
   else if(p.t==='bulb'){B3(g,.08,1.8,.08,0x555566,0,.9,0);BALL(g,.17,BM(S.built.solar?0xfff6c0:0x6a6a7a),0,1.9,0,false);}
@@ -1052,6 +1064,7 @@ function opWhy(op){const st=bst();
   if(ugDug(op.lv,Math.floor(op.x0),Math.floor(op.z0))||ugDug(op.lv,Math.floor(op.x1),Math.floor(op.z1)))return 'oba konce trámu musí být ve stěně';return haveAll(KB.COST.beam(L));}
  if(op.op==='piece'){const t=op.t;if(!KB.COST[t]||t==='beam'||t==='post'||t==='floor')return 'neznámý díl';const p=pieceOf(op),occ=occupied();
   if(p.lv<0&&(t==='ladder'||t==='stairs'||t==='zip'))return 'pod zemí se to nestaví';
+  if(t==='spiral'&&(p.lv<0||p.lv>1))return 'točité schodiště jde v patrech 0 a 1';
   if(t==='shaft'){if(p.lv!==0&&p.lv!==-1)return 'šachta jde na zemi nebo v patře −1';if(S.pcs.some(q=>q.t==='shaft'&&q.lv===p.lv+1&&Math.abs(q.cx-p.cx)<2&&Math.abs(q.cz-p.cz)<2))return 'tady ústí jiná šachta';}
   if((t==='ladder'||t==='stairs')&&p.lv>=2)return 'výš už patro není';
   for(const [cx,cz,lv] of KB.cells(p)){const w=cellWhy(lv,cx,cz,t,occ);if(w)return w;}
@@ -1108,19 +1121,20 @@ const BUI={on:false,tool:'floor',a:null,op:null,why:'',touch:null,col:null,rot:0
 const bBtn=document.createElement('button');bBtn.className='btn alt';bBtn.id='bBuild';bBtn.textContent='🔨 Stavět (B)';bBtn.style.display='none';document.body.append(bBtn);
 const bPal=document.createElement('div');bPal.id='bpal';bPal.setAttribute('role','toolbar');bPal.setAttribute('aria-label','Stavění');document.body.append(bPal);
 bPal.innerHTML='<div id="bwhy"></div><div class="row"></div><div class="row"></div><div class="row"></div>';
-const TOOLS=[['beam','Trám'],['floor','Podlaha'],['post','Sloup'],['del','Bourat'],['shaft','Šachta'],null,['ladder','Žebřík'],['stairs','Schody'],['zip','Lanovka'],['table','Stůl'],['chest','Truhla'],['lantern','Lucerna'],['torch','Louč'],['bulb','Žárovka']];
+const TOOLS=[['beam','Trám'],['floor','Podlaha'],['post','Sloup'],['del','Bourat'],['shaft','Šachta'],null,['spiral','Točité schody'],['ladder','Žebřík'],['stairs','Schody'],['zip','Lanovka'],['table','Stůl'],['chest','Truhla'],['lantern','Lucerna'],['torch','Louč'],['bulb','Žárovka']];
 {let row=1;for(const t of TOOLS){if(!t){row=2;continue;}const [id,n]=t,b=document.createElement('button');b.className='btn alt';b.dataset.t=id;b.textContent=n;b.onclick=()=>{BUI.tool=id;BUI.a=null;bGhostRefresh();bPalDraw();};bPal.children[row].append(b);}
  const R3=bPal.children[3],mkb=(id,txt,cls,fn)=>{const b=document.createElement('button');b.className=cls;b.id=id;b.textContent=txt;b.onclick=fn;R3.append(b);};
- mkb('bLv','Patro 1','btn alt',()=>{BLV=[1,2,-1,-2,0][[0,1,2,-1,-2].indexOf(BLV)];BUI.a=null;bGhostRefresh();bPalDraw();});mkb('bRot','Otočit (R)','btn alt',()=>{BUI.rot=(BUI.rot+1)%4;bGhostRefresh();bPalDraw();});
+ mkb('bDn','▼','btn alt',()=>bLvStep(-1));mkb('bLv','Patro 1','btn alt',()=>bLvStep(1));mkb('bUp','▲','btn alt',()=>bLvStep(1));mkb('bRot','Otočit (R)','btn alt',()=>{BUI.rot=(BUI.rot+1)%4;bGhostRefresh();bPalDraw();});
  mkb('bOk','Postavit','btn',()=>bDo());mkb('bEnd','Hotovo','btn alt',()=>bMode(false));}
-function bPalDraw(){for(const b of bPal.querySelectorAll('[data-t]'))b.className='btn'+(b.dataset.t===BUI.tool?'':' alt');$('#bOk').textContent=BUI.tool==='del'?'Zbourat':'Postavit';$('#bLv').textContent='Patro '+BLV;$('#bRot').style.display=BUI.tool==='stairs'||BUI.tool==='table'?'':'none';
- const help={beam:BUI.a?'Druhá kotva: kmen, sloup nebo trám':'První kotva trámu: kmen obřího smrku, sloup nebo trám',floor:'Podlaha na zvýrazněné buňky',post:'Sloup ze země, nahoře kotva pro trámy',del:'Vyber, co zbourat (vrátí 50 %)',ladder:'Žebřík o patro výš (nahoře musí být podlaha)',stairs:'Schody 1×5 o patro výš, otočit R',zip:BUI.a?'Druhá stanice lanovky (i v jiném patře)':'První stanice lanovky',table:'Stůl 1×2, otočit R',chest:'Truhla: +20 místa ve skladu, otevře okno skladu',lantern:'Lucerna 7 m, na zem, podlahu nebo pod trám',torch:'Louč 5 m',bulb:'Žárovka 10 m, svítí se solárem',shaft:'Šachta 2×2 o patro níž (pod zemí výztuž: sloup nebo trám mezi stěnami)'}[BUI.tool];
+function bLvStep(d){BLV=Math.max(-2,Math.min(2,BLV+d));BUI.a=null;bHL=null;bGhostRefresh();bPalDraw();}
+function bPalDraw(){for(const b of bPal.querySelectorAll('[data-t]'))b.className='btn'+(b.dataset.t===BUI.tool?'':' alt');$('#bOk').textContent=BUI.tool==='del'?'Zbourat':'Postavit';$('#bLv').textContent='Stavím v patře '+BLV+' (Q/E)';$('#bRot').style.display=BUI.tool==='stairs'||BUI.tool==='table'?'':'none';
+ const help={beam:BUI.a?'Druhá kotva: kmen, sloup nebo trám':'První kotva trámu: kmen obřího smrku, sloup nebo trám',floor:'Podlaha na zvýrazněné buňky',post:'Sloup ze země, nahoře kotva pro trámy',del:'Vyber, co zbourat (vrátí 50 %)',ladder:'Žebřík o patro výš (nahoře musí být podlaha)',stairs:'Schody 1×5 o patro výš, otočit R',zip:BUI.a?'Druhá stanice lanovky (i v jiném patře)':'První stanice lanovky',table:'Stůl 1×2, otočit R',chest:'Truhla: +20 místa ve skladu, otevře okno skladu',lantern:'Lucerna 7 m, na zem, podlahu nebo pod trám',torch:'Louč 5 m',bulb:'Žárovka 10 m, svítí se solárem',spiral:'Točité schodiště 2×2 o patro výš; nahoře kotva pro trámy a podepřené okolí',shaft:'Šachta 2×2 o patro níž (pod zemí výztuž: sloup nebo trám mezi stěnami)'}[BUI.tool];
  $('#bwhy').innerHTML='<b>'+help+'</b><span'+(BUI.why?' class="no"':'')+'>'+(BUI.why||(BUI.op?costTxt():''))+'</span>';}
 const costTxt=()=>{const o=BUI.op;if(!o||o.op==='del'||o.op==='delc')return BUI.col?'spadne '+BUI.col+' dílů':'';if(o.op==='anchor'||o.op==='zipA')return '';const c=o.op==='beam'?KB.COST.beam(Math.hypot(o.x1-o.x0,o.z1-o.z0)):o.op==='post'?KB.COST.post():o.op==='piece'?KB.COST[o.t]():KB.COST.floor();return 'cena: '+Object.keys(c).map(k=>NM[k]+' '+c[k]).join(', ');};
 function bMode(on){if(on&&!unlockedB()){toast('Návrhář se odemkne, až bude na plošině pila a sklad.');return;}BUI.on=on;if(on)BLV=Math.max(-2,Math.min(2,P.lv|0));BUI.a=null;BUI.op=null;bPal.style.display=on?'block':'none';bBtn.classList.toggle('on',on);
  GHOST.visible=GRIDH.visible=on;if(bHLM)bHLM.visible=on;if(on){bGhostRefresh();bPalDraw();}}
 bBtn.onclick=()=>bMode(!BUI.on);
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='KeyB'&&!e.repeat)bMode(!BUI.on);else if(BUI.on&&e.code==='Escape'){if(BUI.a){BUI.a=null;bGhostRefresh();bPalDraw();}else bMode(false);}else if(BUI.on&&e.code==='Enter')bDo();else if(BUI.on&&e.code==='KeyR'){BUI.rot=(BUI.rot+1)%4;bGhostRefresh();bPalDraw();}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='KeyB'&&!e.repeat)bMode(!BUI.on);else if(BUI.on&&e.code==='Escape'){if(BUI.a){BUI.a=null;bGhostRefresh();bPalDraw();}else bMode(false);}else if(BUI.on&&e.code==='Enter')bDo();else if(BUI.on&&(e.code==='KeyQ'||e.code==='PageDown'))bLvStep(-1);else if(BUI.on&&(e.code==='KeyE'||e.code==='PageUp'))bLvStep(1);else if(BUI.on&&e.code==='KeyR'){BUI.rot=(BUI.rot+1)%4;bGhostRefresh();bPalDraw();}});
 // duch: zelený = jde postavit, červený = nejde; mřížka kolem hráče; zvýrazněné buňky, kam jde podlaha
 const GM=new THREE.MeshBasicMaterial({color:0x5dff8a,transparent:true,opacity:.55,depthWrite:false}),GHOST=addDyn(new THREE.Group());GHOST.visible=false;
 const gBeam=new THREE.Mesh(bx(1,.32,.32),GM),gCell=new THREE.Mesh(bx(1,.06,1),GM),gPost=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1,8),GM),gDot=new THREE.Mesh(bx(.5,.5,.5),GM);const gCells=new THREE.InstancedMesh(bx(.92,.08,.92),GM,5);gCells.frustumCulled=false;GHOST.add(gBeam,gCell,gPost,gDot,gCells);
@@ -1169,7 +1183,12 @@ cv.addEventListener('pointermove',e=>{if(BUI.on&&e.pointerType==='mouse'&&!e.but
 cv.addEventListener('pointerup',e=>{if(!BUI.on||!bPD)return;const d=Math.hypot(e.clientX-bPD.x,e.clientY-bPD.y),q=performance.now()-bPD.t;bPD=null;if(d>10||q>400)return;
  if(e.pointerType==='mouse'){bTarget(e.clientX,e.clientY);bDo();return;}
  const prev=JSON.stringify(BUI.op);bTarget(e.clientX,e.clientY);if(prev===JSON.stringify(BUI.op)&&BUI.op)bDo();});
-function buildTick(){const on=unlockedB();bBtn.style.display=on?'':'none';if(BUI.on&&!on)bMode(false);
+let ANCM=null,ancSig='';
+function anchorRings(){const sig=BUI.on&&BUI.tool==='beam'&&BLV>=1?BLV+'|'+S.pcr:'';if(sig===ancSig)return;ancSig=sig;if(ANCM){unadd(ANCM);ANCM=null;}if(!sig)return;
+ const pts=GIANTS.map(([x,z])=>[x,z,1.05]).concat(S.pcs.filter(p=>p.t==='post'&&p.lv===BLV).map(p=>[p.x,p.z,.4]),S.pcs.filter(p=>p.t==='spiral'&&p.lv+1===BLV).map(p=>[p.cx+1,p.cz+1,.5]));
+ ANCM=new THREE.InstancedMesh(new THREE.TorusGeometry(1,.07,6,20),new THREE.MeshBasicMaterial({color:0xffd23a,depthTest:false,transparent:true,opacity:.85}),pts.length);ANCM.renderOrder=5;ANCM.frustumCulled=false;
+ pts.forEach(([x,z,r],k)=>{dm.position.set(x,BLV*DY-.3,z);dm.rotation.set(Math.PI/2,0,0);dm.scale.set(r,r,r);dm.updateMatrix();ANCM.setMatrixAt(k,dm.matrix);});addDyn(ANCM);}
+function buildTick(){anchorRings();const on=unlockedB();bBtn.style.display=on?'':'none';if(BUI.on&&!on)bMode(false);
  if(on&&!S.st.bhint&&run){S.st.bhint=1;banner('ODEMČENO','Stavění vlastních plošin (tlačítko Stavět, klávesa B)');setTimeout(()=>toast('Tip: trám natáhni mezi dva obří smrky, podlahu polož na zvýrazněné buňky. Suroviny se berou z batohu i ze skladu.'),4200);bBtn.classList.add('new');}
  if(BUI.on)bBtn.classList.remove('new');
  if(BUI.on){GRIDH.position.set(Math.floor(P.x),BLV*DY+.02,Math.floor(P.z));if(bHLM)bHLM.visible=BUI.tool==='floor';if(!bHL)bHighlight();}
@@ -1350,6 +1369,9 @@ function update(dt){
   if(r.t>=1){P.ride=null;P.lv=r.e.lv;P.y=ye;P.x=r.e.x;P.z=r.e.z;P.lock=true;}}
  else if(P.ride){const r=P.ride;r.t+=dt/7;const k=sm(0,1,r.t);P.x=r.fx+(r.tx-r.fx)*k;P.z=31;P.y=.55;if(DREZ){DREZ.position.set(P.x,0,31);DREZ.userData.lev.rotation.z=Math.sin(time*9)*.5;}P.face=r.tx>r.fx?Math.PI/2:-Math.PI/2;
   if(r.t>=1){P.ride=null;P.y=0;P.x=r.tx;P.z=27.2;P.lock=true;S.st.rode=1;}}
+ else if(P.climb&&P.climb.poly){const c=P.climb;c.d+=dt*2.4;let d=c.d,k=0;
+  while(k<c.poly.length-1){const a=c.poly[k],b=c.poly[k+1],L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);if(d<=L){const f=L?d/L:1;P.x=a[0]+(b[0]-a[0])*f;P.y=a[1]+(b[1]-a[1])*f;P.z=a[2]+(b[2]-a[2])*f;if(b[0]!==a[0]||b[2]!==a[2])P.face=Math.atan2(b[0]-a[0],b[2]-a[2]);break;}d-=L;k++;}
+  moving=true;if(k>=c.poly.length-1){const e=c.poly[c.poly.length-1];P.x=e[0];P.y=e[1];P.z=e[2];P.lv=c.to;P.climb=null;P.lock=true;}}
  else if(P.climb){const c=P.climb,seg=Math.min(2,Math.floor(c.t));c.t+=dt*(seg===1?1.5:4.5);
   if(c.t>=3){P.lv=c.to;const e=c.pts[3];P.x=e[0];P.y=e[1];P.z=e[2];P.climb=null;P.lock=true;if(c.up&&!S.st.climbed){S.st.climbed=1;}}
   else{const s=Math.min(2,Math.floor(c.t)),f=c.t-s,a=c.pts[s],b=c.pts[s+1];P.x=a[0]+(b[0]-a[0])*f;P.y=a[1]+(b[1]-a[1])*f;P.z=a[2]+(b[2]-a[2])*f;P.face=s===1?(c.up?Math.PI:0):Math.atan2(b[0]-a[0],b[2]-a[2]);moving=true;}}
@@ -1521,10 +1543,10 @@ function render(dt){
   CUT.uLvView.value=lvShow;CUT.uLvFL.value=lf>.001?lb+1:99;CUT.uLvFade.value=1-lf;VIEWLV=Math.floor(lvShow+.5);
   for(const h of HPS){const hl=KW.lvOfY(h.y+.1),v=hl<=VIEWLV&&!(hl<0&&VIEWLV>=0);h.g.visible=v;h.el.style.visibility=v?'':'hidden';}}
  // stromy mezi hráčem a kamerou (blíž kameře a překrývají hráče na obrazovce) se plynule (0,25 s) usekají na pahýl
- {const fy=P.lv*DY,cutY=fy+.8,k=Math.min(1,dt/.25),occ=(x,z,top,r)=>{const dx=x-P.x,dz=z-P.z,D=(dx+dz)*.7071,lat=(dz-dx)*.7071,hr=top-P.y;return hr>1&&D>-.4&&D<hr*1.25+1.5&&Math.abs(lat)<r+1.3;};
-  for(const g of GIANTP){const want=VIEWLV>=0&&occ(g.x,g.z,14.6,2.3)?1:0;if(g.f===want&&g.h===cutY)continue;g.f+=Math.max(-k,Math.min(k,want-g.f));if(Math.abs(g.f-want)<1e-3)g.f=want;g.h=cutY;
+ {const fy=Math.max(P.lv,BUI.on?BLV:-9)*DY,cutY=fy+.8,k=Math.min(1,dt/.25),occ=(x,z,top,r)=>{const dx=x-P.x,dz=z-P.z,D=(dx+dz)*.7071,lat=(dz-dx)*.7071,hr=top-P.y;return hr>1&&D>-.4&&D<hr*1.25+1.5&&Math.abs(lat)<r+1.3;};
+  for(const g of GIANTP){if(BUI.on&&BLV>=2)g.g2.visible=false;else if(!g.g2.visible&&g.f<.02)g.g2.visible=true;const want=VIEWLV>=0&&occ(g.x,g.z,14.6,2.3)?1:0;if(g.f===want&&g.h===cutY)continue;g.f+=Math.max(-k,Math.min(k,want-g.f));if(Math.abs(g.f-want)<1e-3)g.f=want;g.h=cutY;
    const H=14.6+(cutY-14.6)*g.f,h0=Math.max(.05,Math.min(DY,H)),h1=Math.min(13-DY,H-DY);
-   g.t0.scale.y=h0/DY;g.t0.position.y=h0/2;g.t1.visible=h1>.02;if(h1>.02){g.t1.scale.y=h1/(13-DY);g.t1.position.y=DY+h1/2;}g.g2.visible=g.f<.02;for(const b of g.br)b.visible=H>3;}
+   g.t0.scale.y=h0/DY;g.t0.position.y=h0/2;g.t1.visible=h1>.02;if(h1>.02){g.t1.scale.y=h1/(13-DY);g.t1.position.y=DY+h1/2;}g.g2.visible=g.f<.02&&!(BUI.on&&BLV>=2);for(const b of g.br)b.visible=H>3;}
   for(let i=0;i<SPR.length;i++){const t=SPR[i];if(!t.cut&&(t.k<=0||Math.abs(t.x-P.x)+Math.abs(t.z-P.z)>24))continue;const want=VIEWLV>=0&&occ(t.x,t.z,3.7*t.s,.9*t.s)?1:0,c=t.cut||0;if(c===want)continue;
    let n=c+Math.max(-k,Math.min(k,want-c));if(Math.abs(n-want)<1e-3)n=want;t.cut=n;sprSet(i);}}
  // světelná mapa: přepočet jen při posunu okna, skácení stromu nebo změně denní doby
@@ -1637,7 +1659,7 @@ addEventListener('beforeunload',save);
 {let base=null,told=false;const chk=()=>fetch('index.html',{cache:'no-store'}).then(r=>r.text()).then(t=>{if(base==null)base=t.length;else if(t.length!==base&&!told){told=true;toast('Je tu nová verze hry. Načti stránku znovu (F5), postup se uloží.');}}).catch(()=>{});
  if(location.protocol.startsWith('http')){chk();setInterval(chk,120000);}}
 window.KOR={THREE,scene,P,S,DY,labels,person2,dk,scr,toast,fl,sfx,get run(){return run;},get viewLv(){return VIEWLV;},get time(){return time;},get night(){return night;},name:()=>ACT_INFO?ACT_INFO.name:null,fillStack,get GUEST(){return GUEST;},COOP,setNet:n=>{NET=n;},coopJoin,coopLeave,coopSt,coopEv,coopReq,snap,becomeHost,coopW,coopItems,hasGuests:()=>Object.keys(G).length>0};
-window.__dbg={GIANTP,SPR,hGo,routeLinks,digPick,DUG,UGT,ugSupported,digTarget,ugYield,stairAt,atStore,capStore,get BLV(){return BLV;},set BLV(v){BLV=v;},buildOp,applyOp,opWhy,FLOOR,BW,BUI,bMode,bTarget,bDo,scr,GIANTS,get pcsVer(){return pcsVer;},migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
+window.__dbg={get ANCM(){return ANCM;},bLvStep,GIANTP,SPR,hGo,routeLinks,digPick,DUG,UGT,ugSupported,digTarget,ugYield,stairAt,atStore,capStore,get BLV(){return BLV;},set BLV(v){BLV=v;},buildOp,applyOp,opWhy,FLOOR,BW,BUI,bMode,bTarget,bDo,scr,GIANTS,get pcsVer(){return pcsVer;},migrate,QIDS,storeMove,KW,KL,LMT,LVG,loots,TORCH,get lvShow(){return lvShow;},CUT,nodes,G,get GUEST(){return GUEST;},get ACTIVE(){return ACTIVE;},get red(){return redNight;},setStyle,S,P,get E(){return E;},startClimb,get SV(){return SV;},HPS,spawnSV,spawnE,arrow,ARR,ZAP};
 }
 </script>
 <script src="net.js"></script>
