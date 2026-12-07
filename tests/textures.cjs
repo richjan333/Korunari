@@ -23,7 +23,8 @@ const save = { v: 5, caps: 0, items: [], store: [], q: 20, time: 20, st: { bhint
   await pg.goto(URL); await pg.click('#bPlay');
   await pg.waitForFunction(() => window.__dbg && __dbg.TEXOK, null, { timeout: 10000 }).catch(() => {});
   ok(await pg.evaluate(() => __dbg.TEXOK), 'atlas textur se načetl');
-  ok(await pg.evaluate(() => __dbg.TEXV === 'soft' && __dbg.CUT.uTexK.value > 0 && __dbg.CUT.uTexK.value < 1), 'výchozí volba je Jemné');
+  ok(await pg.evaluate(() => __dbg.TEXV === 'full' && __dbg.CUT.uTexK.value === 1), 'výchozí volba je Výrazné');
+  ok(await pg.evaluate(() => __dbg.PIXS === 2), 'výchozí velikost pixelu je Jemný 2×');
   ok(await pg.evaluate(() => __dbg.CUT.uTexM.value.every(v => v > .3 && v < 1)), 'průměrné jasy dlaždic jsou rozumné (normalizace)');
   const snap = async v => { await pg.evaluate(v => __dbg.setTex(v), v); await pg.waitForTimeout(500); return pg.screenshot({ clip: { x: 200, y: 150, width: 400, height: 300 } }); };
   const off = await snap('off'), full = await snap('full');
