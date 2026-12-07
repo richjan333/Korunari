@@ -44,6 +44,7 @@ services:
     ports:
       - "18443:18443"        # HTTPS hra (router: 18443 -> 18443)
       - "18081:18081"        # ověřování certifikátu (router: 80 -> 18081)
+      - "80:18081"           # totéž pro router s pravidlem 80 -> .46:80 (Let's Encrypt HTTP-01)
     networks: [korunari]
 
 networks:

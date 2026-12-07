@@ -1,5 +1,5 @@
 # Caddy pro Korunáře zvenku: https://janca.hopto.org:18443/?k=KLÍČ
-# Běží v Dockeru (deploy/compose.yaml) bez rootu, read-only. Router: TCP 18443 -> .46:18443, TCP 80 -> .46:18081.
+# Běží v Dockeru (deploy/compose.yaml) bez rootu, read-only. Router: TCP 18443 -> .46:18443, TCP 80 -> .46:80 (host 80 i 18081 vedou na Caddy).
 # KOR_KEY (klíč pro testery) je v ~/.config/korunari/caddy.env, NE v repu.
 {
 	admin off
