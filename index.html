@@ -89,6 +89,7 @@ body.act #toast{bottom:84px}
 #store .col b{display:block;color:var(--y);font-weight:400;margin-bottom:4px}
 #store .it{display:flex;gap:8px;align-items:center;width:100%;min-height:44px;margin:0 0 5px;font:inherit;font-size:19px;color:var(--ink);background:#241640;border:2px solid #4a3a78;padding:3px 8px;cursor:pointer;text-align:left;touch-action:manipulation}
 #store .it:active{background:#3a2a60}#store .it i{width:12px;height:12px;flex:none;box-shadow:0 0 0 2px #1b1030}#store .it em{margin-left:auto;font-style:normal;color:var(--y)}
+.vols{display:flex;flex-direction:column;gap:6px;margin:4px 0 2px}.vols label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px}.vols input{flex:1;max-width:260px;accent-color:#ffd23a}
 #store .muted{color:#b9a8e0;font-size:17px;margin:2px 0 6px}#store .row{display:flex;gap:10px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
 #banner{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s}
 #banner.on{opacity:1}
@@ -163,6 +164,7 @@ body.act #toast{bottom:84px}
 <script src="light.js"></script>
 <script src="build.js"></script>
 <script src="power.js"></script>
+<script src="audio.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -324,10 +326,10 @@ const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const DY=4.65;
 const S0=()=>({v:6,pcs:[],floor:{},dug:{},piles:[],pcr:0,caps:0,items:[],q:0,built:{},paid:{},st:{chop:0,scrap:0,sold_plank:0,radio:0,climbed:0,nights:0,slept:0},mill:{i:0,o:0},shop:{i:0,o:0},lift:[],store:[],time:15,px:0,pz:10,lv:0,loot:{},helpers:0,looks:[],dem:{d:-1,log:0,plank:0,scrap:0,part:0,potato:0,iron:0},garden:{n:0,t:0},forge:{i:0,o:0}});
 const LS={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}},del:k=>{try{localStorage.removeItem(k);}catch(e){}}};
-let AC=null,MUTE=LS.get('kor_mute')==='1';
-function sfx(k){if(CUR){netTo(CUR.id,{k:'sfx',s:k});return;}if(!PERSONAL&&(k==='build'||k==='quest'||k==='level'))netAll({k:'sfx',s:k});if(MUTE)return;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
- const q={chop:['square',150,70,.07,.05],coin:['square',880,1320,.08,.035],build:['triangle',330,660,.25,.06],hurt:['sawtooth',170,60,.2,.06],shoot:['square',620,140,.09,.04],quest:['triangle',523,784,.3,.06],level:['triangle',392,988,.7,.07]}[k];if(!q)return;
- o.type=q[0];o.frequency.setValueAtTime(q[1],t);o.frequency.exponentialRampToValueAtTime(q[2],t+q[3]);g.gain.setValueAtTime(q[4],t);g.gain.exponentialRampToValueAtTime(.0001,t+q[3]);o.start(t);o.stop(t+q[3]+.03);}catch(e){}}
+let MUTE=LS.get('kor_mute')==='1';if(window.KA)KA.setMute(MUTE);
+function sfx(k){if(CUR){netTo(CUR.id,{k:'sfx',s:k});return;}if(!PERSONAL&&(k==='build'||k==='quest'||k==='level'))netAll({k:'sfx',s:k});if(!MUTE&&window.KA)KA.play(k);}
+// zvuk ve světě: hlasitost podle vzdálenosti od hráče, stereo podle strany (jen místně, po síti se neposílá)
+function sfxAt(k,x,z){if(MUTE||!window.KA)return;const dx=x-P.x,dz=z-P.z;KA.play(k,{d:Math.hypot(dx,dz),dx});}
 const getProfiles=()=>{try{return JSON.parse(LS.get('kor_profiles'))||[];}catch(e){return [];}},setProfiles=a=>LS.set('kor_profiles',JSON.stringify(a));
 {const old=LS.get('korunari2');if(old&&!LS.get('kor_profiles')){const id='p'+Date.now().toString(36);setProfiles([{id,name:'Hráč'}]);LS.set('kor_'+id+'_1',old);LS.set('kor_active','kor_'+id+'_1');}if(old)LS.del('korunari2');}
 const V3IDS=['chop','plat','climb','caps','lift','mill','planks','hut','sleep','tower','helper','walk','bridge','scrap','shop','panel','solar','zap','radio'];
@@ -937,7 +939,7 @@ function collide(o,r,lv,en){lv=lv||0;if(WALLS.length)wallCollide(o,r,lv);for(con
  if(!lv){o.x=clamp(o.x,WB.x0+1,S.built.gate?WB.x1-1:80);o.z=clamp(o.z,WB.z0+1,WB.z1-1);}}
 function moveTo(o,tx,tz,s,dt,en){const dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);if(d<.01)return false;const st=Math.min(d,s*dt);o.x+=dx/d*st;o.z+=dz/d*st;o.face=Math.atan2(dx,dz);collide(o,.3,0,en);return true;}
 function nearNode(o,reach){let best=null,bd=1e9;for(const n of nodes){if(!n.alive)continue;const d=Math.hypot(n.x-o.x,n.z-o.z)-n.r;if(d<reach&&d<bd){bd=d;best=n;}}return best;}
-function hitNode(n,who){n.hp--;n.shake=.3;if(who==='p'){S.items.push(n.item);fl('+1 '+NM[n.item],n.x,n.z,hex(C[n.item]));if(n.item==='log')S.st.chop++;if(n.item==='scrap')S.st.scrap++;if(n.item==='battery')S.st.bat=(S.st.bat||0)+1;if(n.item==='stone')S.st.stone=(S.st.stone||0)+1;sfx('chop');}
+function hitNode(n,who){n.hp--;n.shake=.3;if(who==='p'){S.items.push(n.item);fl('+1 '+NM[n.item],n.x,n.z,hex(C[n.item]));if(n.item==='log')S.st.chop++;if(n.item==='scrap')S.st.scrap++;if(n.item==='battery')S.st.bat=(S.st.bat||0)+1;if(n.item==='stone')S.st.stone=(S.st.stone||0)+1;sfx(n.item==='log'?'chop':n.item==='stone'?'rock':n.item==='potato'?'dig':'clink');}
  if(n.hp<=0){n.alive=false;n.t=n.regrow;treeF(n,-1);if(n.type==='tree'){SPR[n.ti].k=0;SPR[n.ti].sh=0;sprSet(n.ti);}else if(n.type==='scrap')n.top.scale.set(1,.35,1);else n.top.visible=false;}}
 let nightMsg=0;
 const LIM={log:15,plank:25,scrap:20,part:30,potato:20,iron:15};
@@ -1081,7 +1083,7 @@ function hurtP(e){let k=-1;for(let i=S.items.length-1;i>=0;i--)if(PRICE[S.items[
  if(P.hp<=0)faint();}
 function faint(){if(redNight)redFail=true;S.items.length=0;P.hp=3;P.kx=P.kz=0;P.climb=null;if(S.built.plat){P.lv=1;P.y=DY;P.x=0;P.z=1.6;}else{P.lv=0;P.y=0;P.x=0;P.z=9;}
  toast('Omdlel jsi. Někdo tě vytáhl do bezpečí, ale batoh je pryč.');for(const e of E)if(Math.hypot(e.x-P.x,e.z-P.z)<6){e.x+=8;e.z+=8;}save();}
-function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;if(e.hp<=0){e.dead=true;unadd(e.g);const r={rat:2,zombie:3,dog:5,boss:30,brute:7}[e.type];if(e.type==='zombie'||e.type==='boss'||e.type==='brute')S.st.kills=(S.st.kills||0)+1;if(e.type==='boss'){S.st.boss=1;toast('Obr padl! Lékárna v nemocnici je volná.');sfx('level');}S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
+function dmg(e,d){if(e.dead)return;e.hp-=d;e.fl=.15;sfxAt(e.hp<=0?'kill':'hit',e.x,e.z);if(e.hp<=0){e.dead=true;unadd(e.g);const r={rat:2,zombie:3,dog:5,boss:30,brute:7}[e.type];if(e.type==='zombie'||e.type==='boss'||e.type==='brute')S.st.kills=(S.st.kills||0)+1;if(e.type==='boss'){S.st.boss=1;toast('Obr padl! Lékárna v nemocnici je volná.');sfx('level');}S.caps+=r;fl('+'+r+' víčka',e.x,e.z,'#ffd23a');}}
 // vis = jen obrázek u hosta (zásah počítá zakladatel); zakladatel posílá šípy a blesky hostům jako 'fx'
 const ZONEMSG=[['wild',(x,z)=>x<-58,'Divoký les. Stromy tu rostou hustě a v noci se tu toulá víc mrtvoláků.'],['giant2',(x,z)=>Math.hypot(x+72,z+20)<9,'Mýtina se čtyřmi obřími smrky. Místo na druhou základnu!'],
  ['lake',(x,z)=>inLake(x,z,5),'Jezero. U mola stojí rybářská bouda.'],['swamp',(x,z)=>Math.hypot(x-SWAMP.x,z-SWAMP.z)<SWAMP.r,'Bažina. V bahně se jde pomalu a z mlhy je slyšet šplouchání.'],
@@ -1830,7 +1832,7 @@ function update(dt){
  const ph=(S.time%DAYL)/DAYL,nn=sm(.6,.68,ph)*(1-sm(.95,1,ph)),du=Math.max(0,1-Math.abs(ph-.63)/.06);night=nn>.5;phase=ph;nightK=nn;
  if(!prevNight&&night&&S.built.signal&&!S.st.redmoon){redNight=true;redFail=false;banner('RUDÝ MĚSÍC','Vydrž do rána');sfx('level');}
  if(prevNight&&!night){S.st.nights++;if(redNight){redNight=false;for(const e of E)if(e.type==='boss'){e.dead=true;unadd(e.g);}if(!redFail){S.st.redmoon=1;}else toast('Rudou noc jsi nevydržel. Signální oheň hoří dál, zkus to příští noc.');}else toast('Svítá. Mrtvoláci se rozpadají, dole je zase bezpečněji.');}prevNight=night;
- const dayN=Math.floor(S.time/DAYL);if(ph>.54&&ph<.6&&warnDay!==dayN){warnDay=dayN;toast('Stmívá se. Než padne tma, vylez nahoru!');}
+ const dayN=Math.floor(S.time/DAYL);if(ph>.54&&ph<.6&&warnDay!==dayN){warnDay=dayN;toast('Stmívá se. Než padne tma, vylez nahoru!');sfx('dusk');}
  scene.background.copy(cDay).lerp(cDusk,du*.7).lerp(redNight?cRed:cNight,nn);sun.intensity=(1.0-nn*.55)*LK;sun.color.copy(sDay).lerp(sNight,nn);hemi.intensity=(.55-nn*.12)*LK;if(VIEWLV<0)scene.background.setHex(0x07060c);// pod zemí místo oblohy tma
  if(scene.fog)scene.fog.color.copy(scene.background);hemi.color.copy(hDay).lerp(hNight,nn);
  $('#vig').style.opacity=.75+nn*.25;if(redNight){sun.color.setHex(0xff5a4a);hemi.color.setHex(0xff7a6a);}$('#vig').style.background=redNight?'radial-gradient(ellipse at 50% 55%,transparent 35%,rgba(120,10,20,.6) 100%)':'';
@@ -1986,8 +1988,12 @@ function drawMap(){if(MBIG)MB=MBW.slice();else{const hw=MSW/2,hh=MSW*MH/MW/2,cx=
  if(window.KOR_MAP)KOR_MAP(dot);
  dot(P.x,P.z,2,'#ffffff','#1b1030');}
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(run)update(dt);render(run?dt:.016);if(window.KOR_TICK)KOR_TICK(dt);mapT-=dt;if(mapT<=0){mapT=.12;drawMap();}}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(run)update(dt);render(run?dt:.016);audioTick(run?dt:0);if(window.KOR_TICK)KOR_TICK(dt);mapT-=dt;if(mapT<=0){mapT=.12;drawMap();}}
 requestAnimationFrame(loop);
+// ambient: noc, podzemí, výška, zóny a nepřátelé kolem hráče (audio.js)
+let audT=0,audAcc=0;function audioTick(dt){if(!window.KA||MUTE)return;audAcc+=dt;audT-=dt;if(audT>0)return;audT=.25;const el=audAcc;audAcc=0;
+ const en=[];for(const e of E){if(e.dead||(e.lv|0)!==(P.lv|0))continue;const dx=e.x-P.x,d=Math.hypot(dx,e.z-P.z);if(d<30)en.push({t:e.type,d,dx,chase:!!e.chase});}
+ KA.tick(el,{night:nightK,under:VIEWLV<0||P.lv<0,lv:P.lv|0,wild:P.x<-58,lake:inLake(P.x,P.z)?0:Math.min(...LAKE.map(([a,b,r])=>Math.max(0,Math.hypot(P.x-a,P.z-b)-r))),swamp:Math.max(0,Math.hypot(P.x-SWAMP.x,P.z-SWAMP.z)-SWAMP.r),en});}
 // host ve skrytém okně: prohlížeč zastaví animace, ale svět musí běžet dál pro ostatní (časovač tiká aspoň 1× za s)
 setInterval(()=>{if(!document.hidden||GUEST||!NET||!NET.host||!Object.keys(G).length)return;const now=performance.now();let d=Math.min(2,(now-last)/1000);last=now;while(d>0){const s=Math.min(.05,d);d-=s;if(run)update(s);}if(window.KOR_TICK)KOR_TICK(.2);},250);
 renderTerm();renderHud('Den 1');
@@ -2042,7 +2048,10 @@ function openLook(){const wasRun=run;run=false;$('#look').classList.remove('hide
  {const lp=$('#lookP');lp.innerHTML='';for(const [v,n] of [[4,'Retro 4×'],[3,'Výchozí 3×'],[2,'Jemný 2×'],[1,'HD pixel 1×']]){const bt=document.createElement('button');bt.className='btn'+(v===PIXS?'':' alt');bt.textContent=n;bt.disabled=!PIXEL;bt.onclick=()=>{setPix(v);openLook();};lp.append(bt);}}
  {const lt=$('#lookT');lt.innerHTML='';for(const [v,n] of TEXL){const bt=document.createElement('button');bt.className='btn'+(v===TEXV?'':' alt');bt.textContent=n;bt.onclick=()=>{setTex(v);openLook();};lt.append(bt);}}
  STY.forEach((t,k)=>{const bt=document.createElement('button');bt.className='btn'+(k===styI?'':' alt');bt.textContent=t.n;bt.disabled=!PIXEL;bt.onclick=()=>{setStyle(k);LS.set('kor_style',String(k));openLook();};f.append(bt);});
- $('#lookM').textContent=MUTE?'Zvuk: vypnutý':'Zvuk: zapnutý';$('#lookM').onclick=()=>{MUTE=!MUTE;LS.set('kor_mute',MUTE?'1':'0');openLook();};
+ $('#lookM').textContent=MUTE?'Zvuk: vypnutý':'Zvuk: zapnutý';$('#lookM').onclick=()=>{MUTE=!MUTE;LS.set('kor_mute',MUTE?'1':'0');if(window.KA)KA.setMute(MUTE);openLook();};
+ if(window.KA){let v=$('#lookV');if(!v){const h=document.createElement('div');h.className='sub';h.textContent='Zvuk (vše se tvoří v prohlížeči, bez nahrávek)';v=document.createElement('div');v.id='lookV';v.className='vols';$('#lookM').parentNode.before(h,v);}v.innerHTML='';
+  for(const [k,n] of [['m','Hlasitost'],['s','Efekty'],['a','Okolí']]){const l=document.createElement('label'),r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=Math.round(KA.vol[k]*100);r.id='vol_'+k;r.disabled=MUTE;
+   r.oninput=()=>{KA.setVol(k,r.value/100);if(k!=='a')KA.play(k==='s'?'coin':'chop');};l.append(n,r);v.append(l);}}
  $('#lookX').onclick=()=>{$('#look').classList.add('hide');run=wasRun||$('#intro').classList.contains('hide')&&$('#menu').classList.contains('hide');last=performance.now();};}
 $('#bStyle').addEventListener('click',openLook);
 if(GUEST){$('#intro').classList.add('hide');toast('Připojuji se ke hře spolu…');}

@@ -58,8 +58,18 @@ zaoblená svislá = kůra, zelená = tráva, šedá = plech nebo beton, rudá = 
 Mapuje se ve světových souřadnicích podle dominantní osy normály, jeden texel odpovídá zhruba jednomu pixelu (při 3×), takže textura nezrní.
 Textury mají stavby a stromy (define `KTEX`) a zem (`KGND`), postavy a předměty ne. Volba Vypnuté / Jemné / Výrazné se ukládá do `kor_tex`.
 
+## Zvuk (`audio.js`)
+
+Všechny zvuky se syntetizují přes WebAudio, hra nemá žádné zvukové soubory. `sfx(k)` v `index.html` dál řeší síť a ztlumení,
+samotný zvuk hraje `KA.play(k, {d, dx})` (d = vzdálenost pro ztišení, dx = strana pro stereo). Efekty: sekání, šrot a kov, kámen,
+kopání, víčka, stavba, zranění, výstřel, zásah a skolení nepřítele, úkol, level, stmívání, sténání mrtvoláka a štěkot psa.
+Ambient (`KA.tick`, 4× za sekundu) míchá vítr a šumění listí (silnější v divokém lese a nahoře na plošině), vodu u jezera,
+bažinu, hukot v podzemí a náhodné drobnosti: ptáky ve dne, cvrčky a vytí v noci, žáby v bažině, kapky pod zemí.
+Nejbližší mrtvolák v okolí občas zasténá a pes štěká, obojí podle vzdálenosti a ze správné strany.
+Ve *Vzhledu* jsou posuvníky Hlasitost / Efekty / Okolí (`kor_vol`) a tlačítko Zvuk (`kor_mute`).
+
 ## Testy
-`tests/run-all.sh` spustí dočasný server na portu 18099 a všechny `tests/*.cjs` (Node + Playwright).
-Proměnné: `PW` (cesta k playwright-core), `CHROME` (binárka prohlížeče) a `CHROME_ARGS`. Bez GPU běží SwiftShader,
+`tests/run-all.sh` spustí dočasný server na portu 18099 a všechny `tests/*.cjs` (Node + Playwright), nebo jen zadané (`tests/run-all.sh tests/sound.cjs`).
+Proměnné: `PW` (cesta k playwright-core), `CHROME` (binárka prohlížeče) a `CHROME_ARGS`. `PW` a `CHROME` se dohledají samy (npx cache, globální npm, ms-playwright, systémový chromium). Bez GPU běží SwiftShader,
 který je pomalý a časové testy na něm padají; s GPU třeba:
 `CHROME_ARGS="--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist"`.
