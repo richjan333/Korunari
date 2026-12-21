@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Designér UI – fixture</title><link rel="stylesheet" href="night.css"><link rel="stylesheet" href="platform.css">
+<style>#fx{position:fixed;inset:0;width:100%;height:100%;display:block;background:#2b3a2a;touch-action:none}#bar{position:fixed;top:10px;left:10px;z-index:3}</style></head>
+<body><canvas id="fx"></canvas><div id="bar"><button id="openBtn">Navrhnout plošinu</button></div>
+<script src="platform-designer.js"></script>
+<script>
+// Mock hry: mřížka 8×6, katalog, sklad a pravidla (okraj, překryv, pevné zařízení na 0,0).
+const catalog={chair:{cells:[1,1]},table:{cells:[2,2]},shelf:{cells:[2,1]},torch:{cells:[1,1]},'fix:fire':{cells:[2,2]}};
+const names={chair:'Židle',table:'Stůl',shelf:'Regál',torch:'Louč'};
+const S={deck:{id:'workshop',name:'Dílna',cols:8,rows:6},stock:{chair:2,table:1,shelf:1,torch:0},items:[{id:'i1',type:'chair',col:5,row:4,rot:0}],serial:1,pinned:[[0,0,1,1]],fixed:[],roof:null};
+const log={previews:[],applies:[],zooms:[],closes:0,gameDown:0,gameClick:0};addEventListener('korunari-designer-zoom',e=>log.zooms.push(e.detail.dir));window.__fx={S,log};
+const fp=(type,rot)=>{const [w,d]=catalog[type].cells;return rot%2?[d,w]:[w,d]};
+const rect=c=>{const [w,d]=fp(c.type,c.rot|0);return [c.col,c.row,c.col+w,c.row+d]};
+const hit=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+function check(c){
+ if(c.op==='remove')return S.items.some(i=>i.id===c.id)?{ok:true}:{ok:false,reason:'Ten kus tu není.'};
+ const it=c.op==='move'?(S.items.find(i=>i.id===c.id)||S.fixed.find(i=>i.id===c.id)):null,type=it?it.type:c.type;
+ if(c.op==='place'&&!(S.stock[type]>0))return{ok:false,reason:'Tenhle kus nemáš ve skladu.'};
+ const r=rect({type,col:c.col,row:c.row,rot:c.rot});
+ if(r[0]<0||r[1]<0||r[2]>S.deck.cols||r[3]>S.deck.rows)return{ok:false,reason:'Sem se to nevejde, kus by přesahoval plošinu.'};
+ if(S.pinned.some(p=>hit(r,p)))return{ok:false,reason:'Tady stojí pevné zařízení, kus se nesmí položit.'};
+ if(S.items.some(i=>i.id!==c.id&&hit(r,rect(i))))return{ok:false,reason:'Tady už něco stojí.'};
+ return{ok:true};
+}
+const model=()=>({deck:S.deck,stock:Object.keys(names).map(t=>({type:t,name:names[t],count:S.stock[t]})),items:[...S.items.map(i=>({...i,name:names[i.type]})),...S.fixed],catalog,roof:S.roof});
+const cv=document.getElementById('fx'),g=cv.getContext('2d');let prev=null,cs=40,ox=0,oy=0;
+function layout(){cv.width=innerWidth;cv.height=innerHeight;const freeH=innerHeight*.58;cs=Math.floor(Math.min((innerWidth-24)/S.deck.cols,(freeH-70)/S.deck.rows,64));ox=Math.round((innerWidth-cs*S.deck.cols)/2);oy=Math.round(70+(freeH-70-cs*S.deck.rows)/2);draw();}
+function draw(){g.clearRect(0,0,cv.width,cv.height);g.fillStyle='#6b5a3a';g.fillRect(ox,oy,cs*S.deck.cols,cs*S.deck.rows);g.strokeStyle='#00000055';
+ for(let c=0;c<=S.deck.cols;c++){g.beginPath();g.moveTo(ox+c*cs,oy);g.lineTo(ox+c*cs,oy+cs*S.deck.rows);g.stroke()}for(let r=0;r<=S.deck.rows;r++){g.beginPath();g.moveTo(ox,oy+r*cs);g.lineTo(ox+cs*S.deck.cols,oy+r*cs);g.stroke()}
+ const box=(r,col,txt)=>{g.fillStyle=col;g.fillRect(ox+r[0]*cs+3,oy+r[1]*cs+3,(r[2]-r[0])*cs-6,(r[3]-r[1])*cs-6);if(txt){g.fillStyle='#fff';g.font='12px sans-serif';g.fillText(txt,ox+r[0]*cs+6,oy+r[1]*cs+18)}};
+ for(const p of S.pinned)box(p,'#8a8f98','postel');for(const i of S.items)box(rect(i),'#c98a3d',names[i.type]);
+ if(prev){const base=prev.cmd.op==='move'?{...(S.items.find(i=>i.id===prev.cmd.id)||S.fixed.find(i=>i.id===prev.cmd.id)),...prev.cmd}:prev.cmd;g.globalAlpha=.6;box(rect(base),prev.ok?'#3fbf4f':'#d03a2a');g.globalAlpha=1}}
+addEventListener('resize',layout);
+// „hra“: posluchači, které designér nesmí vyvolat kliknutím na panel ani na plochu
+addEventListener('pointerdown',()=>log.gameDown++);addEventListener('touchstart',()=>log.gameDown++);cv.addEventListener('click',()=>log.gameClick++);
+let D;
+D=PlatformDesigner.init({root:document.body,
+ onPick(x,y){const c=Math.floor((x-ox)/cs),r=Math.floor((y-oy)/cs);return c<0||r<0||c>=S.deck.cols||r>=S.deck.rows?null:{col:c,row:r,x:c*.5+.25,z:r*.5+.25}},
+ onPreview(cmd){log.previews.push(cmd);if(!cmd){prev=null;draw();return{ok:true}}const r=check(cmd);prev={cmd,ok:r.ok};draw();return r},
+ onApply(cmd){if(cmd.op==='roof'){log.applies.push({cmd,ok:true});S.roof={...S.roof,built:true};D.update(model());return{ok:true}}
+  const r=check(cmd);log.applies.push({cmd,ok:r.ok});if(!r.ok)return r;
+  if(cmd.op==='place'){S.stock[cmd.type]--;S.items.push({id:'i'+(++S.serial),type:cmd.type,col:cmd.col,row:cmd.row,rot:cmd.rot})}
+  else if(cmd.op==='move'){Object.assign(S.items.find(i=>i.id===cmd.id)||S.fixed.find(i=>i.id===cmd.id),{col:cmd.col,row:cmd.row,rot:cmd.rot})}
+  else{const i=S.items.find(x=>x.id===cmd.id);S.stock[i.type]++;S.items=S.items.filter(x=>x!==i)}
+  prev=null;draw();D.update(model());return r},
+ onClose(){log.closes++;prev=null;draw()}});
+document.getElementById('openBtn').onclick=()=>D.open(model());window.__fx.D=D;layout();D.open(model());
+</script></body></html>

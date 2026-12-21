@@ -1,0 +1,7 @@
+/* Klidný vizuální předěl: hra řídí vlastní spánek a ranní přechod. */
+#night-transition{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .55s ease,visibility 0s linear .55s;color:#f7ecd5;background:radial-gradient(circle at 18% 22%,#ece7c4 0 1px,transparent 1.8px),radial-gradient(circle at 72% 18%,#e6d9ac 0 1px,transparent 1.8px),radial-gradient(circle at 84% 40%,#c4cbb9 0 1px,transparent 1.8px),radial-gradient(circle at 35% 36%,#e6d9ac 0 1px,transparent 1.8px),linear-gradient(180deg,#0d1822 0%,#1b2c2d 66%,#2b3629 100%)}
+#night-transition.visible{opacity:1;visibility:visible;transition:opacity .65s ease}
+.night-transition-moon{width:53px;height:53px;border-radius:50%;box-shadow:-11px 5px 0 0 #e6d7a2;transform:rotate(-20deg);margin:0 0 14px 12px}
+.night-transition-title{margin:0;color:#eeca86;font:600 clamp(24px,4vw,36px)/1.2 Georgia,serif;letter-spacing:.03em}
+.night-transition-subtitle{margin:0;color:#d4c7a8;font:400 14px/1.5 system-ui,sans-serif}
+@media(prefers-reduced-motion:reduce){#night-transition,#night-transition.visible{transition:none}}

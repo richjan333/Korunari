@@ -1,0 +1,98 @@
+/* Tycoon panel – compact right side panel only
+ * Golden Autumn theme: #202820 surface, #F2E9D3 light text, #F4BD60 amber,
+ * reserved red for urgent threats.
+ * Panel default closed; desktop does not steal time from the world.
+ * Safe escaped DOM; focus visible; 44px min; Esc closes.
+ * No top bar – the game already provides one. No duplicate IDs.
+ */
+
+/* --Root vars-- */
+:root{
+  --tycoon-surface:#202820;
+  --tycoon-ink:#F2E9D3;
+  --tycoon-dim:#a99f84;
+  --tycoon-amber:#F4BD60;
+  --tycoon-red:#e0463a;
+  --tycoon-panel-width:360px;
+  --tycoon-panel-max-h:calc(100vh - 160px);
+}
+
+/* --Right side tycoon panel (default closed)-- */
+#tycoon-panel{
+  position:fixed;z-index:7;top:max(84px,calc(env(safe-area-inset-top) + 84px));
+  right:max(28px,env(safe-area-inset-right));width:var(--tycoon-panel-width);
+  max-height:var(--tycoon-panel-max-h);overflow:auto;pointer-events:none;
+  background:var(--tycoon-surface);border:1px solid var(--tycoon-amber);
+  box-shadow:0 6px 24px #0a110e80;touch-action:manipulation;
+  opacity:0;transform:translateX(100%) translateY(0);transition:opacity .2s,transform .2s;
+}
+body.tycoon-open #tycoon-panel{pointer-events:auto;opacity:1;transform:none}
+body.tycoon-closed #tycoon-panel{pointer-events:none;opacity:0;transform:translateX(100%) translateY(0)}
+#tycoon-panel[hidden]{display:none}
+
+/* Panel header */
+#tycoon-panel header{display:flex;justify-content:space-between;align-items:center;margin:8px 12px 4px}
+#tycoon-panel h2{margin:0;font:700 18px/1.1 Georgia,serif;color:var(--tycoon-ink)}
+#tycoon-panel .close{width:36px;height:36px;display:grid;place-items:center;font-size:24px;color:var(--tycoon-dim);cursor:pointer;border:none;background:none}
+#tycoon-panel .close:hover,
+#tycoon-panel .close:focus-visible{color:var(--tycoon-ink)}
+#tycoon-panel .close:focus-visible{outline:2px solid var(--tycoon-amber);outline-offset:2px}
+
+/* Tabs – keyboard accessible */
+#tycoon-panel .tabs{display:flex;gap:4px;margin:0 12px 8px;tab-size:4}
+#tycoon-panel .tab{
+  flex:1;padding:8px 4px;font:600 11px/1.3 system-ui,sans-serif;
+  color:var(--tycoon-dim);text-transform:uppercase;letter-spacing:.06em;
+  cursor:pointer;background:none;border:none;
+  user-select:none;-webkit-user-select:none;
+  position:relative
+}
+#tycoon-panel .tab-active{
+  color:var(--tycoon-amber);border-bottom:2px solid var(--tycoon-amber)
+}
+#tycoon-panel .tab:focus-visible{
+  outline:2px solid var(--tycoon-amber);outline-offset:2px
+}
+#tycoon-panel .tab-inactive{color:var(--tycoon-dim);pointer-events:none}
+
+/* Only one panel-active at a time */
+#tycoon-panel > .panel{display:none}
+#tycoon-panel > .panel-active{display:block}
+
+/* Stocks table */
+#tycoon-panel .stocks-table{width:100%;border-collapse:collapse;margin:8px 12px}
+#tycoon-panel .stocks-table th,
+#tycoon-panel .stocks-table td{padding:3px 4px;text-align:right;border-bottom:1px solid #ffffff12}
+#tycoon-panel .stocks-table th:first-child{text-align:left}
+#tycoon-panel .stocks-table thead th{color:var(--tycoon-dim);font-size:11px}
+#tycoon-panel .stocks-table b{color:var(--tycoon-amber)}
+#tycoon-panel .stocks-table .note{margin:8px 12px;font:500 12px/1.4 system-ui,sans-serif;color:var(--tycoon-dim)}
+
+/* Work tab */
+#tycoon-panel .work-list{margin:8px 12px}
+#tycoon-panel .work-item{display:flex;justify-content:space-between;margin:4px 0;padding:3px 0;border-bottom:1px solid #ffffff0a}
+#tycoon-panel .work-label{font:600 11px system-ui,sans-serif;color:var(--tycoon-dim)}
+#tycoon-panel .work-value{font:700 13px/ui-monospace,monospace;color:var(--tycoon-ink)}
+
+/* People tab */
+#tycoon-panel .people-list{margin:8px 12px}
+#tycoon-panel .person{display:flex;align-items:center;margin:4px 0;font:600 11px system-ui,sans-serif;color:var(--tycoon-ink)}
+#tycoon-panel .person-name{flex:1}
+#tycoon-panel .person-status{color:var(--tycoon-dim);font-size:10px}
+
+/* Focus + input */
+#tycoon-panel:focus-visible{outline:2px solid var(--tycoon-amber);outline-offset:2px}
+#tycoon-panel *:focus-visible{outline:2px solid var(--tycoon-amber);outline-offset:2px}
+
+/* 44px min size for interactive */
+#tycoon-panel .tycoon-btn,
+#tycoon-panel .tycoon-input{min-height:44px;min-width:44px;padding:0;font:inherit;background:none;border:1px solid var(--tycoon-amber);color:var(--tycoon-ink);cursor:pointer}
+#tycoon-panel .tycoon-input{width:100%;accent-color:var(--tycoon-amber)}
+
+/* Reduced motion */
+@media (prefers-reduced-motion:reduce){#tycoon-panel{transition:none}}
+@media (orientation:landscape) and (max-height:520px){
+  #tycoon-panel{right:calc(max(12px,env(safe-area-inset-right)) + 174px)}
+}
+
+/* No body keydown in CSS – Esc handled by JS only */

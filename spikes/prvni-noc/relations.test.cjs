@@ -1,0 +1,5 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict'),C=require('./campaign.js'),K=require('./community.js');
+const mk=()=>({day:5,stage2:'d5day',inv:{klady:2,prkna:8},d2:{...C.fresh(),marta:{here:true,level:1},saw:true,stock:0,deck2:true,beds:true}});
+test('Spolupráce Jirky a Marty roste nanejvýš jednou denně, bez Jirky nikoliv',()=>{const s=mk();K.ensure(s);a.equal(K.relationship(s).score,0);a.ok(C.use(s,'logs'));a.equal(K.relationship(s).score,0);s.d2.community.members.push({id:'jirka'});s.inv.klady=2;a.ok(C.use(s,'logs'));a.equal(K.relationship(s).score,1);s.inv.klady=2;a.ok(C.use(s,'logs'));a.equal(K.relationship(s).score,1);s.day++;s.inv.klady=2;a.ok(C.use(s,'logs'));a.equal(K.relationship(s).score,2);});
+test('Vztah přežije JSON migraci a bezpečně začíná ve staré hře',()=>{const s=mk();K.ensure(s).members.push({id:'jirka'});C.use(s,'logs');const t=JSON.parse(JSON.stringify(s));K.migrate(t);a.equal(K.relationship(t).score,1);const old=mk();K.migrate(old);a.equal(K.relationship(old).score,0);});

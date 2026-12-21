@@ -1,0 +1,253 @@
+#view{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#camera-controls{position:fixed;z-index:4;right:max(12px,env(safe-area-inset-right));top:46%;display:grid;grid-template-columns:44px 44px;gap:4px;touch-action:manipulation}#camera-controls button{min-width:44px;min-height:44px;padding:0;font-size:25px}#camera-controls small{grid-column:span 2;text-align:center;color:var(--ink);font-size:11px;text-shadow:0 1px 3px #000}body.designer-open #camera-controls,body.wires-open #camera-controls,body.beams-open #camera-controls{display:none}
+
+/* d2ui – druhý den: sytost + inventář (vpravo nahoře místo počítadla prken), Martina bublina v panelu mise */
+body[data-day="2"] .supply{display:none}body[data-day="2"] #gear{right:max(28px,env(safe-area-inset-right))}
+#d2ui{box-sizing:border-box;position:fixed;z-index:2;top:max(84px,calc(env(safe-area-inset-top) + 84px));right:max(28px,env(safe-area-inset-right));width:176px;padding:11px 14px 9px;background:var(--panel);border:1px solid var(--edge);pointer-events:none}
+#d2ui .eyebrow{display:flex;justify-content:space-between}#d2ui .eyebrow b{color:var(--ink)}
+.d2bar{height:7px;margin:6px 0 9px;background:#0d120e;border:1px solid var(--edge)}.d2bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c98a3d,var(--gold));transition:width .4s}
+#d2ui.hlad .d2bar i{background:#c4553a}#d2ui.hlad .eyebrow b{color:#f08a6a}
+#d2ui dl{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:0}#d2ui dl div{display:flex;justify-content:space-between;gap:6px}
+#d2ui dt{font:600 11px/1.4 system-ui,sans-serif;color:var(--dim)}#d2ui dd{margin:0;font:700 13px/1.3 ui-monospace,monospace;color:var(--ink)}
+footer .mission .d2say{margin:0 0 10px;padding:8px 12px;max-width:340px;background:#f4e6c6;color:#2a2118;border-left:3px solid var(--gold);font-size:14px;line-height:1.35;box-shadow:0 6px 16px #0a110e70;text-shadow:none}footer .mission .d2say b{margin-right:6px;color:#7a4a1c}
+@media(max-width:650px){#d2ui{top:max(62px,calc(env(safe-area-inset-top) + 62px));right:max(12px,env(safe-area-inset-right));width:152px;padding:8px 10px 6px;box-sizing:border-box}#d2ui dl{gap:3px 9px}#d2ui dt{font-size:10px}#d2ui dd{font-size:12px}body[data-day="2"] #gear{right:max(12px,env(safe-area-inset-right))}footer .mission .d2say{font-size:13px;padding:6px 10px;margin-bottom:6px}}
+#stick{position:fixed;z-index:3;pointer-events:none;width:92px;height:92px;transform:translate(-50%,-50%);border:1px solid #e8d5a5a0;border-radius:50%;background:#272c2480;box-shadow:0 0 0 3px #1a201b66;display:grid;place-items:center}#stick i{width:34px;height:34px;border-radius:50%;border:1px solid #eeca86;background:#eeca8677;box-shadow:0 0 12px #242b23b0}footer .controls small{display:none}
+#gear{position:fixed;z-index:4;top:max(24px,env(safe-area-inset-top));right:max(150px,calc(env(safe-area-inset-right) + 150px));width:46px;height:46px;min-height:46px;padding:0;display:grid;place-items:center;background:var(--panel);border-color:var(--edge);color:var(--gold)}#settings{position:fixed;z-index:5;top:max(80px,calc(env(safe-area-inset-top) + 80px));right:max(28px,env(safe-area-inset-right));width:min(320px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--edge);padding:15px 16px;box-shadow:0 10px 24px #0a110e80}#settings h2{margin:4px 0 12px}#settings label{display:block;margin:0 0 14px}#settings label span{display:flex;justify-content:space-between;font-weight:700;font-size:14px}#settings b{color:var(--gold);font:700 12px/1.4 ui-monospace,monospace}#settings input{width:100%;accent-color:var(--gold);margin:8px 0 2px;min-height:28px}#settings small{color:var(--dim);font-size:11px}#settings button{width:100%}@media(max-width:650px){#gear{top:max(14px,env(safe-area-inset-top));right:max(104px,calc(env(safe-area-inset-right) + 104px));width:40px;height:40px;min-height:40px}#settings{top:max(64px,calc(env(safe-area-inset-top) + 64px));right:max(12px,env(safe-area-inset-right))}}#settings .switch input{width:22px;height:22px;min-height:22px;margin:8px 8px 2px 0;vertical-align:middle}
+/* šipka k cíli úkolu (den 2) + značka přichycená k okraji, když je cíl mimo obraz */
+#arrow{position:fixed;z-index:2;width:34px;height:34px;pointer-events:none;display:grid;place-items:center;filter:drop-shadow(0 2px 4px #0a110ecc)}
+#arrow[hidden]{display:none}
+#arrow i{width:0;height:0;border-left:22px solid var(--gold);border-top:12px solid transparent;border-bottom:12px solid transparent;animation:arrowNudge 1s ease-in-out infinite}
+@keyframes arrowNudge{50%{transform:translateX(5px)}}
+#marker.edge{opacity:.85}
+
+#campaign-guide{position:fixed;left:max(.85rem,env(safe-area-inset-left));top:7.1rem;z-index:7;max-width:min(47vw,19rem);color:#fff4d2;background:#272419;border:1px solid #a48a56;border-radius:.5rem;padding:0 .6rem;box-sizing:border-box}
+#campaign-guide summary{display:flex;align-items:center;min-height:44px;cursor:pointer}#campaign-guide summary::before{content:'◇';margin-right:.45rem;color:var(--gold)}
+#campaign-goal{max-width:100%;width:100%;color:inherit;background:#272419;border:1px solid #a48a56;border-radius:.3rem;min-height:44px;font:inherit}
+#campaign-guide small{display:block;color:var(--dim);margin:.45rem 0}#campaign-guide[hidden],#build-progress[hidden]{display:none}
+#nearby-actions{display:grid;gap:.35rem}#nearby-actions:empty{display:none}#nearby-actions button{pointer-events:auto;min-height:44px}
+#nearby-actions.dialogue-options{grid-template-columns:repeat(2,minmax(0,1fr));max-width:380px}#nearby-actions.dialogue-options button{white-space:normal;padding:.35rem .5rem;font-size:.86rem}
+#build-progress{accent-color:var(--gold);width:100%;height:.65rem}
+/* splash při načítání */
+#splash{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#3a3a24 0%,#1d241c 55%,#121712 100%);transition:opacity .5s}
+#splash.pryc{opacity:0;pointer-events:none}
+.sp-box{width:min(340px,calc(100vw - 48px));text-align:left}
+.sp-box h1{margin:.3em 0 .6em;font:700 44px/1.05 Georgia,serif;color:var(--ink);text-shadow:0 2px 10px #0a0e0a}
+.sp-bar{height:8px;background:#0d120e;border:1px solid var(--edge)}.sp-bar i{display:block;height:100%;width:3%;background:linear-gradient(90deg,#c98a3d,var(--gold));transition:width .3s}
+#spText{margin:10px 0 18px;font:600 13px/1.3 ui-monospace,monospace;color:var(--dim)}
+.sp-box small{display:block;color:#a99f84;font-size:13px;line-height:1.4}
+
+/* zdraví + zásah */
+.d2bar.hp i{background:linear-gradient(90deg,#8e2f22,#d0573c)}#d2ui.rana .eyebrow:first-child b{color:#f08a6a}
+body.zasah::after{box-shadow:inset 0 0 160px 20px #b0201add;z-index:1}
+#settings{z-index:9;max-height:calc(100dvh - max(80px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));overflow:auto;box-sizing:border-box}
+#settings .save-controls{margin-top:12px;padding-top:12px;border-top:1px solid var(--edge)}
+#settings .save-controls button{min-height:44px}
+#settings #saveStatus{display:block;margin:.5rem 0}
+#d2ui dl div[hidden]{display:none}
+#campaign-nav{position:fixed;left:max(.85rem,env(safe-area-inset-left));top:7.1rem;z-index:7;max-width:min(47vw,19rem);display:grid;justify-items:start;gap:.32rem}
+#campaign-nav #campaign-guide{position:static;max-width:100%}
+#marta-queue{max-width:100%;color:#fff4d2;background:#272419;border:1px solid #a48a56;border-radius:.5rem;padding:0 .6rem;box-sizing:border-box}
+#marta-queue[hidden]{display:none}#marta-queue summary{cursor:pointer;min-height:44px;display:list-item;padding:.65rem 0;box-sizing:border-box}
+#marta-queue ol{padding-left:1.2rem;margin:0 0 .45rem;font-size:.86rem;max-height:24vh;overflow:auto}#marta-queue li+li{margin-top:.4rem}#marta-queue small{display:block;color:var(--dim)}
+.d2bar.pack i{width:0;background:linear-gradient(90deg,#6b5a3a,#a88d5a)}#d2ui.pretizeny .d2bar.pack i{background:#c4553a}#d2ui.pretizeny [data-k=pack]{color:#f08a6a}
+
+/* designér */ /* spodní panel pro rozmístění nábytku na plošině (#designer, .designer-*) */
+#designer{box-sizing:border-box;position:fixed;z-index:8;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100vw - 24px));max-height:40vh;overflow:auto;padding:10px 14px 12px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 -6px 24px #0a110e80;touch-action:manipulation}
+#designer[hidden]{display:none}
+#designer .designer-head{display:flex;justify-content:space-between;align-items:center}#designer .designer-title{margin:0 0 6px;font:700 20px/1.1 Georgia,serif;color:var(--ink)}
+#designer .designer-stock{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;touch-action:pan-x}
+#designer .designer-card{flex:0 0 auto;min-width:92px;min-height:56px;padding:6px 10px;position:relative;display:grid;gap:1px;text-align:left;font-weight:600}
+#designer .designer-card b{font-size:14px;color:var(--ink)}#designer .designer-card span{font:600 11px/1.3 ui-monospace,monospace;color:var(--dim)}
+#designer .designer-count{position:absolute;top:5px;right:8px;font:700 13px/1 ui-monospace,monospace;font-style:normal;color:var(--gold)}
+#designer .designer-card.on{background:#4a4326;border-color:var(--gold);box-shadow:0 0 0 2px #eeca8666}
+#designer .designer-card:disabled{opacity:.45;cursor:default}#designer .designer-empty{color:var(--dim);align-self:center}
+#designer .designer-info{margin:2px 0 4px;font-size:13px;line-height:1.35;color:var(--dim)}
+#designer .designer-msg{min-height:1.4em;margin:0 0 8px;font:700 14px/1.4 system-ui,sans-serif;color:var(--ink)}#designer .designer-msg[data-kind=ok]{color:#a8d98a}#designer .designer-msg[data-kind=bad]{color:#f08a6a}
+#designer .designer-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#designer .designer-actions button{min-height:46px;padding:7px 6px}
+#designer .designer-actions button:disabled{opacity:.4;cursor:default}#designer .designer-actions .designer-done{border-color:var(--gold);color:var(--gold)}
+@media(max-width:650px){#designer{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0}#designer .designer-title{font-size:17px;margin-bottom:4px}#designer .designer-info{font-size:12px}#designer .designer-actions{gap:6px}}
+#designer .designer-zoom{display:flex;gap:6px}#designer .designer-zoom button{min-width:44px;min-height:44px;padding:0;font:700 22px/1 system-ui,sans-serif}#designer .designer-zoom [data-a=zoom-reset]{font-size:20px}
+#designer .designer-help{margin:0 0 4px;font-size:12px;line-height:1.35;color:var(--gold)}#designer .designer-help[hidden]{display:none}
+/* designér ve hře: herní UI se schová, zůstane jen karta zdraví/inventáře a panel designéru */
+body.designer-open header,body.designer-open footer,body.designer-open #campaign-nav,body.designer-open #marker,body.designer-open #arrow,body.designer-open #stick{display:none!important}
+@media(max-width:650px){body.designer-open #d2ui{display:none!important}}
+/* designér: střecha plošiny */
+#designer .designer-roof{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px;padding:6px 8px;border:1px solid var(--edge);border-radius:.4rem;background:#00000022}
+#designer .designer-roof[hidden]{display:none}#designer .designer-roof-text{display:grid;gap:1px;min-width:0}#designer .designer-roof-text b{font-size:13px;color:var(--ink)}
+#designer .designer-roof-state{font-size:12px;line-height:1.35;color:var(--dim)}#designer .designer-roof[data-state=built] .designer-roof-state{color:#a8d98a}#designer .designer-roof[data-state=no] .designer-roof-state{color:var(--gold)}
+#designer [data-a=roof]{flex:0 0 auto;min-height:46px;padding:7px 10px;font-weight:700}#designer [data-a=roof][hidden]{display:none}#designer [data-a=roof]:disabled{opacity:.45;cursor:default}
+@media(max-width:650px){#designer .designer-roof{flex-wrap:wrap}#designer [data-a=roof]{width:100%}}
+/* jedno rozbalovací menu: Kompas + Volitelné příležitosti + Martiny zakázky */
+#campaign-menu{max-width:100%;color:#fff4d2;background:#272419e6;border:1px solid #a48a56;border-radius:.5rem;box-sizing:border-box}
+#campaign-menu[hidden]{display:none}
+#campaign-menu>summary{display:flex;align-items:center;gap:.45rem;min-height:44px;padding:0 .75rem;cursor:pointer;list-style:none;font-weight:700}
+#campaign-menu>summary::-webkit-details-marker{display:none}#campaign-menu>summary::before{content:'☰';color:var(--gold)}
+#campaign-menu[open]>summary{border-bottom:1px solid #a48a5666}
+#campaign-menu-body{display:grid;gap:.6rem;padding:.55rem .75rem .75rem;max-height:min(58vh,26rem);overflow:auto;overscroll-behavior:contain}
+#campaign-menu section{position:static;max-width:100%;padding:0;border:0;background:none;box-sizing:border-box}#campaign-menu section[hidden]{display:none}
+#campaign-menu .menu-h{margin:0 0 .3rem;font:700 .74rem/1.3 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+#campaign-menu #marta-queue ol{max-height:none;margin:0;padding-left:1.1rem}#campaign-menu #opportunities p{margin:.3rem 0}
+#campaign-nav{max-width:min(62vw,21rem)}
+@media(max-width:650px){#campaign-nav{top:5.4rem;max-width:min(54vw,17rem)}#campaign-menu-body{max-height:48vh}}
+/* PC: jeden panel Osada vedle světa; využívá původní inventář i přehled zásob. */
+@media(min-width:651px){
+ #campaign-nav{left:auto;right:max(12px,env(safe-area-inset-right));top:max(66px,calc(env(safe-area-inset-top) + 66px));width:min(360px,calc(100vw - 24px));max-width:none;justify-items:end}
+ #campaign-menu{width:100%;background:#202820ed;border-color:#a48a56}
+ #campaign-menu>summary{color:#f2e9d3;min-height:44px}
+ #campaign-menu>summary:focus-visible,#campaign-menu button:focus-visible,#campaign-menu select:focus-visible{outline:2px solid #f4bd60;outline-offset:2px}
+ #campaign-menu-body{max-height:max(150px,calc(100vh - 280px));gap:.8rem}
+ #campaign-menu #d2ui{position:static;width:auto;max-width:none;padding:.55rem .2rem;border:0;border-bottom:1px solid var(--edge);background:none}
+ #campaign-menu #d2ui .d2stock{min-height:44px}
+ #campaign-menu #stocks{position:static;width:auto;max-width:none;max-height:none;overflow:visible;padding:.6rem 0;border:0;border-bottom:1px solid var(--edge);background:none;box-shadow:none}
+ body:has(#campaign-menu[open]) #camera-controls{visibility:hidden}
+ body:has(#settings:not([hidden])) #campaign-nav{visibility:hidden}
+}
+#settings .profile-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#settings .profile-controls select,#settings .profile-controls input{min-height:44px;font:inherit;max-width:100%}
+#settings .profile-controls input{flex:1 1 9rem;min-width:0}
+#settings .profile-controls small{flex-basis:100%}
+/* komunita: dialog s příchozím / členem a palandou */
+#community-dialog{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);z-index:40;width:min(36rem,calc(100vw - 20px));max-height:min(62vh,34rem);overflow:auto;box-sizing:border-box;padding:14px 16px;background:rgba(24,22,16,.94);border:1px solid var(--edge,#6b5a3a);border-radius:10px;color:#efe4c8;box-shadow:0 8px 30px rgba(0,0,0,.55)}
+#community-dialog[hidden]{display:none}
+#community-dialog h2{margin:0 0 6px;font-size:1.25rem}#community-dialog h2 small{font-size:.8rem;font-weight:400;color:#cabb97}
+#community-dialog p{margin:.35rem 0;line-height:1.35}#community-dialog .cd-say{font-style:italic;white-space:pre-line}#community-dialog .cd-trait{color:#cabb97;font-size:.9rem}
+#community-dialog .cd-status{font-size:.88rem;color:#e6d9ae}#community-dialog .cd-why{color:#f0b48a;font-size:.9rem}
+#community-dialog ul.cd-skills{margin:.3rem 0;padding-left:1.1rem;font-size:.9rem}#community-dialog em{font-style:normal;font-size:.8rem;padding:0 .35rem;border-radius:4px;background:#3a4a2c;color:#d8f0b8}#community-dialog em.future{background:#4a3a2c;color:#e8cfa8}
+#community-dialog .cd-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;position:sticky;bottom:-14px;padding:6px 0 2px;background:rgba(24,22,16,.94)}
+#community-dialog .cd-actions button{min-height:44px;flex:1 1 11rem;font:inherit;cursor:pointer}#community-dialog .cd-actions button:disabled{opacity:.45;cursor:not-allowed}
+#community-panel p{margin:.3rem 0;font-size:.86rem;line-height:1.3}
+
+/* Legenda mřížky designéru: barvy odpovídají zeleným/červeným/žlutým ploškám na plošině (+ text, ne jen barva) */
+.designer-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0;font-size:.72rem;line-height:1.25;color:#d9cfae}
+.designer-legend .lg::before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:.35em;border:1px solid rgba(255,255,255,.55);vertical-align:-.1em}
+.designer-legend .lg-free::before{background:#58d05a}.designer-legend .lg-blocked::before{background:#e0463a}.designer-legend .lg-busy::before{background:#e0b03a}
+@media (max-width:640px){.designer-legend{font-size:.68rem;gap:2px 8px}}
+
+/* editor kabelů (#wires, wires-ui.js) */
+#wires{box-sizing:border-box;position:fixed;z-index:8;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 14px 12px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 -6px 24px #0a110e80;touch-action:manipulation}
+#wires[hidden]{display:none}
+#wires .wires-head{display:flex;justify-content:space-between;align-items:center;gap:10px}#wires .wires-title{margin:0 0 4px;font:700 20px/1.1 Georgia,serif;color:var(--ink)}
+#wires .wires-stock{font-weight:700;color:var(--gold);white-space:nowrap}#wires p{margin:4px 0;font-size:.88rem;color:var(--dim)}#wires .wires-status{color:var(--ink)}
+#wires .wires-info{min-height:2.4em;padding:6px 8px;border:1px solid var(--edge);color:var(--ink)}#wires .wires-info.ok{border-color:#62e06a}#wires .wires-info.bad{border-color:#e85a48}
+#wires .wires-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86rem;padding:3px 0}#wires .wires-row.empty{color:var(--dim)}#wires .wires-row button{min-height:40px}
+#wires .wires-power summary{cursor:pointer;color:var(--ink);font-size:.9rem;padding:4px 0;min-height:32px}#wires .wires-detail{font-size:.8rem}
+#wires .wires-actions{position:sticky;bottom:-12px;padding:8px 0 4px;background:var(--panel);display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-top:8px}#wires .wires-actions button{min-height:46px;padding:7px 6px}#wires .wires-actions button:disabled{opacity:.4}#wires .wires-done{border-color:var(--gold);color:var(--gold)}
+body.wires-open header,body.wires-open footer,body.wires-open #campaign-nav,body.wires-open #marker,body.wires-open #arrow,body.wires-open #stick{display:none!important}
+@media(max-width:650px){body.wires-open #d2ui{display:none!important}}
+@media(max-width:650px){#wires{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0;max-height:46vh}#wires .wires-title{font-size:17px}#wires .wires-help{display:none}}
+
+/* ukazatel energie (#power-hud) */
+#power-hud{position:fixed;z-index:6;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:5px 12px;background:var(--panel);border:1px solid var(--edge);color:var(--gold);font:600 .82rem/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+#power-hud[hidden]{display:none}body.designer-open #power-hud{display:none}
+@media(max-width:650px){#power-hud{top:auto;bottom:244px;left:12px;transform:none;font-size:.74rem;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}}body.wires-open #power-hud{display:none}
+
+/* editor kabelů (#beams, wires-ui.js) */
+#beams{box-sizing:border-box;position:fixed;z-index:8;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 14px 12px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 -6px 24px #0a110e80;touch-action:manipulation}
+#beams[hidden]{display:none}
+#beams .wires-head{display:flex;justify-content:space-between;align-items:center;gap:10px}#beams .wires-title{margin:0 0 4px;font:700 20px/1.1 Georgia,serif;color:var(--ink)}
+#beams .wires-stock{font-weight:700;color:var(--gold);white-space:nowrap}#beams p{margin:4px 0;font-size:.88rem;color:var(--dim)}#beams .wires-status{color:var(--ink)}
+#beams .wires-info{min-height:2.4em;padding:6px 8px;border:1px solid var(--edge);color:var(--ink)}#beams .wires-info.ok{border-color:#62e06a}#beams .wires-info.bad{border-color:#e85a48}
+#beams .wires-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86rem;padding:3px 0}#beams .wires-row.empty{color:var(--dim)}#beams .wires-row button{min-height:40px}
+#beams .wires-power summary{cursor:pointer;color:var(--ink);font-size:.9rem;padding:4px 0;min-height:32px}#beams .wires-detail{font-size:.8rem}
+#beams .wires-actions{position:sticky;bottom:-12px;padding:8px 0 4px;background:var(--panel);display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-top:8px}#beams .wires-actions button{min-height:46px;padding:7px 6px}#beams .wires-actions button:disabled{opacity:.4}#beams .wires-done{border-color:var(--gold);color:var(--gold)}
+body.beams-open header,body.beams-open footer,body.beams-open #campaign-nav,body.beams-open #marker,body.beams-open #arrow,body.beams-open #stick{display:none!important}
+@media(max-width:650px){body.beams-open #d2ui{display:none!important}}
+@media(max-width:650px){#beams{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0;max-height:46vh}#beams .wires-title{font-size:17px}#beams .wires-help{display:none}}
+
+
+/* zásoby základny: stálý souhrn v kartě (#d2ui .d2stock) + detail (#stocks) */
+#d2ui .d2stock{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;margin-top:8px;padding:6px 8px;min-height:40px;background:transparent;border:1px solid var(--edge);color:var(--ink);cursor:pointer;text-align:left}
+#d2ui .d2stock[hidden]{display:none}#d2ui .d2stock:hover,#d2ui .d2stock[aria-expanded=true]{border-color:var(--gold)}
+#d2ui .d2stock-t{font:600 11px/1.3 system-ui,sans-serif;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}#d2ui .d2stock-s{font:700 12px/1.3 system-ui,sans-serif;color:var(--gold)}
+#stocks{box-sizing:border-box;position:fixed;z-index:7;top:max(84px,calc(env(safe-area-inset-top) + 84px));right:calc(max(28px,env(safe-area-inset-right)) + 188px);width:min(380px,calc(100vw - 260px));max-height:calc(100vh - 160px);overflow:auto;padding:10px 14px 12px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 6px 24px #0a110e80;touch-action:manipulation}
+#stocks[hidden]{display:none}#stocks .d2stocks-head{display:flex;justify-content:space-between;align-items:center}#stocks h2{margin:0 0 6px;font:700 18px/1.1 Georgia,serif;color:var(--ink)}
+#stocks .d2stocks-x{min-width:40px;min-height:40px;font-size:22px;line-height:1;background:transparent;border:1px solid var(--edge);color:var(--ink);cursor:pointer}
+#stocks table{width:100%;border-collapse:collapse;font:600 12px/1.4 system-ui,sans-serif;color:var(--ink)}#stocks th,#stocks td{padding:3px 4px;text-align:right;border-bottom:1px solid #ffffff12}#stocks th:first-child{text-align:left}
+#stocks thead th{color:var(--dim);font-size:11px}#stocks tr.nula{opacity:.55}#stocks tr.regaly td{text-align:left;color:var(--dim);font-size:11px;padding-top:0}#stocks b{color:var(--gold)}
+#stocks .d2stocks-note{margin:8px 0 0;font:500 12px/1.4 system-ui,sans-serif;color:var(--dim)}#stocks .sr{position:absolute;left:-9999px}
+body.designer-open #stocks,body.wires-open #stocks{display:none!important}
+@media(max-width:650px){#d2ui .d2stock{margin-top:6px;padding:4px 6px;min-height:44px}#stocks{left:0;right:0;bottom:0;top:auto;width:auto;max-height:55vh;border-width:1px 0 0;padding:8px 12px max(10px,env(safe-area-inset-bottom))}}
+
+/* podlaha mezi stromy (#floors, floors.js) */
+#floors{box-sizing:border-box;position:fixed;z-index:8;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100vw - 24px));max-height:52vh;overflow:auto;padding:10px 14px 12px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 -6px 24px #0a110e80;touch-action:manipulation;color:var(--ink)}
+#floors[hidden]{display:none}#floors .floors-head{display:flex;justify-content:space-between;align-items:center;gap:10px}#floors .floors-title{margin:0 0 4px;font:700 20px/1.1 Georgia,serif}#floors .floors-stock{color:var(--gold);white-space:nowrap}
+#floors h3{margin:8px 0 2px;font:700 13px/1.3 system-ui,sans-serif;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}#floors .floors-note{margin:4px 0;font-size:.82rem;color:var(--dim)}#floors .floors-msg{margin:4px 0;font-size:.9rem;color:var(--gold)}
+#floors .floors-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86rem;padding:3px 0}#floors .floors-row.sel{color:var(--gold)}#floors .floors-row.empty{color:var(--dim)}#floors button{min-height:40px;padding:6px 10px;background:transparent;border:1px solid var(--edge);color:var(--ink);cursor:pointer}#floors button:disabled{opacity:.4}#floors button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#floors .floors-info{min-height:2.4em;padding:6px 8px;margin:6px 0;border:1px solid var(--edge);font-size:.88rem}#floors .floors-info.ok{border-color:#62e06a}#floors .floors-info.bad{border-color:#e85a48}
+#floors .floors-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}#floors .floors-actions button{min-height:46px}#floors .floors-done{border-color:var(--gold);color:var(--gold)}
+@media(max-width:650px){#floors{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0;max-height:50vh}#floors .floors-title{font-size:17px}}
+
+/* editor lávek (#spans = WiresUI, popisky stanic ve 3D) */
+#spans{box-sizing:border-box;position:fixed;z-index:8;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100vw - 24px));max-height:46vh;overflow:auto;padding:10px 14px 12px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 -6px 24px #0a110e80;touch-action:manipulation}
+#spans[hidden]{display:none}
+#spans .wires-head{display:flex;justify-content:space-between;align-items:center;gap:10px}#spans .wires-title{margin:0 0 4px;font:700 20px/1.1 Georgia,serif;color:var(--ink)}#spans .wires-stock{font-weight:700;color:var(--gold);white-space:nowrap}
+#spans p{margin:4px 0;font-size:.88rem;color:var(--dim)}#spans .wires-status{color:var(--ink)}#spans .wires-info{min-height:2.4em;padding:6px 8px;border:1px solid var(--edge);color:var(--ink)}#spans .wires-info.ok{border-color:#62e06a}#spans .wires-info.bad{border-color:#e85a48}
+#spans .wires-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86rem;padding:3px 0}#spans .wires-row.empty{color:var(--dim)}#spans .wires-row button{min-height:40px}
+#spans .wires-power summary{cursor:pointer;color:var(--ink);font-size:.9rem;padding:4px 0;min-height:32px}#spans .wires-detail{font-size:.8rem}
+#spans .wires-actions{position:sticky;bottom:-12px;padding:8px 0 4px;background:var(--panel);display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px}#spans .wires-actions button{min-height:46px;padding:7px 6px}#spans .wires-actions button:disabled{opacity:.4}#spans .wires-done{border-color:var(--gold);color:var(--gold)}
+#span-labels{position:fixed;inset:0;pointer-events:none;z-index:7}#span-labels[hidden]{display:none}#span-labels button{pointer-events:auto;position:fixed;transform:translate(-50%,-50%);min-height:26px;padding:2px 6px;font:700 11px/1.3 system-ui,sans-serif;background:#10170fee;color:var(--gold);border:1px solid var(--edge);white-space:nowrap;touch-action:manipulation}#span-labels button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:650px){#spans{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0;max-height:44vh}#spans .wires-title{font-size:17px}#spans .wires-help{display:none}#span-labels button{min-height:30px;font-size:10px;padding:2px 4px}}
+
+#spans .spans-pick{margin:6px 0;border:1px solid var(--edge);padding:4px 8px}#spans .spans-pick summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--ink);font-size:.9rem}
+#spans .spans-pick label{display:flex;flex-direction:column;gap:2px;margin:6px 0;font-size:.82rem;color:var(--dim)}#spans .spans-pick select{min-height:44px;width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--edge);font:inherit;padding:4px 6px}
+/* kompaktní mobilní HUD (≤650 px): karta nezakrývá žebřík ani hru; zásoby, zdraví, sytost, batoh zůstávají čitelné a zásoby klikací (min. 36 px) */
+@media(max-width:650px){#d2ui{top:max(56px,calc(env(safe-area-inset-top) + 56px));width:132px;padding:5px 8px 4px}
+ #d2ui .eyebrow{font-size:9px;line-height:1.1}#d2ui .eyebrow b{font-size:10px}#d2ui .d2bar{height:4px;margin:2px 0 4px}
+ #d2ui dl{gap:1px 7px}#d2ui dt{font-size:9px;line-height:1.2}#d2ui dd{font-size:11px;line-height:1.2}
+ #d2ui .d2stock{margin-top:3px;padding:2px 5px;min-height:36px;font-size:10px;line-height:1.2}#d2ui .d2stock *{font-size:10px;line-height:1.2}}
+/* Ovládání kamery – responzivní rozložení (camera-ui): tlačítka zůstávají 44×44 px a mimo HUD, dialogy, zásoby i akční tlačítko. */
+@media (orientation:landscape) and (max-height:520px){#camera-controls{top:max(10px,env(safe-area-inset-top));right:calc(max(12px,env(safe-area-inset-right)) + 72px);grid-template-columns:44px 44px;gap:4px}#camera-controls small{font-size:10px;line-height:1.1;max-width:92px;white-space:nowrap}}
+@media (max-width:650px){body:has(#community-dialog:not([hidden])) #camera-controls{visibility:hidden;pointer-events:none}}
+body:has(#settings:not([hidden])) #camera-controls{visibility:hidden;pointer-events:none}
+/* Jednoduchý výběr nástupu a skutečného cílového kmene. */
+#expedition{position:fixed;z-index:9;left:50%;bottom:12px;transform:translateX(-50%);width:min(620px,calc(100vw - 24px));max-height:48vh;overflow:auto;box-sizing:border-box;padding:12px;background:var(--panel);border:1px solid var(--edge);color:var(--ink)}
+#expedition[hidden]{display:none}#expedition h2{margin:0;font:700 20px Georgia,serif}#expedition p{font-size:.85rem;margin:6px 0}#expedition label{display:block;font-size:.85rem;margin:5px 0}#expedition select{width:100%;min-height:44px;background:var(--panel);color:var(--ink);border:1px solid var(--edge)}#expedition button{min-height:44px}#expedition button:disabled{opacity:.45}
+@media(max-width:650px){#expedition{left:0;right:0;bottom:0;transform:none;width:auto;max-height:55vh}}
+/* designér: objednávky u Marty */
+#designer .designer-order{display:grid;gap:6px;padding:4px 0}
+#designer .designer-order-title{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+#designer .designer-orderable{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;touch-action:pan-x}
+#designer .designer-card.order{border-style:dashed}
+#designer .designer-orders{display:grid;gap:4px}
+#designer .designer-order-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+#designer .designer-order-row button{min-height:44px;min-width:64px}
+
+/* karta „co Marta žádá“ (#build-need): ukazuje cenu zakázky, dostupný materiál a jeho zdroj */
+#build-need{box-sizing:border-box;max-width:100%;padding:.5rem .65rem;color:#fff4d2;background:#272419f2;border:1px solid #a48a56;border-left:4px solid var(--gold);border-radius:.5rem;font-size:.86rem;line-height:1.35;pointer-events:none}
+#build-need[hidden]{display:none}#build-need[data-ok="0"]{border-left-color:#e0735a}#build-need[data-ok="1"]{border-left-color:#8fcf7a}
+#build-need .bn-head{display:block;font-size:.9rem;margin-bottom:.25rem}#build-need ul{list-style:none;margin:0;padding:0}
+#build-need li{display:flex;flex-wrap:wrap;gap:0 .45rem;align-items:baseline}#build-need li[data-ok="0"] .bn-n{color:#f4a58d}#build-need li[data-ok="1"] .bn-n{color:#b8e8a4}
+#build-need .bn-src{flex-basis:100%;color:var(--dim);padding-left:1.1rem}#build-need .bn-foot{display:block;margin-top:.3rem;color:#e6d9ae}
+@media(max-width:650px){#build-need{font-size:.8rem;padding:.4rem .5rem}}
+
+/* nenápadné bubliny mezi postavami: nad hlavou mluvčího, bez ovládání, pod dialogy */
+#npc-chat{position:fixed;inset:0;z-index:5;pointer-events:none}
+#npc-chat .npc-bubble{position:fixed;margin:0;transform:translateX(-50%);max-width:min(15rem,60vw);padding:5px 9px;border-radius:10px;background:rgba(24,30,24,.78);color:#f1ead6;font-size:.82rem;line-height:1.25;box-shadow:0 1px 6px #0007;pointer-events:none;text-align:left}
+#npc-chat .npc-bubble b{color:#e8c46a;font-weight:600}
+#npc-chat .npc-bubble[hidden]{display:none}
+@media (max-width:650px){#npc-chat .npc-bubble{font-size:.78rem;max-width:min(13rem,66vw)}}
+
+/* Plošina na stromě (tree-decks.js): stejný vzhled jako panel podlahy */
+#treedeck{box-sizing:border-box;position:fixed;z-index:8;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100vw - 24px));max-height:52vh;overflow:auto;padding:10px 14px 12px;background:var(--panel);border:1px solid var(--edge);box-shadow:0 -6px 24px #0a110e80;touch-action:manipulation;color:var(--ink)}
+#treedeck[hidden]{display:none}
+#treedeck .floors-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#treedeck .floors-title{margin:0 0 4px;font:700 20px/1.1 Georgia,serif}
+#treedeck .floors-stock{color:var(--gold);white-space:nowrap}
+#treedeck h3{margin:8px 0 2px;font:700 13px/1.3 system-ui,sans-serif;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+#treedeck .floors-note{margin:4px 0;font-size:.82rem;color:var(--dim)}
+#treedeck .floors-msg{margin:4px 0;font-size:.9rem;color:var(--gold)}
+#treedeck .floors-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86rem;padding:3px 0}
+#treedeck .floors-row.sel{color:var(--gold)}
+#treedeck .floors-row.empty{color:var(--dim)}
+#treedeck button{min-height:40px;padding:6px 10px;background:transparent;border:1px solid var(--edge);color:var(--ink);cursor:pointer}
+#treedeck button:disabled{opacity:.4}
+#treedeck button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#treedeck .floors-info{min-height:2.4em;padding:6px 8px;margin:6px 0;border:1px solid var(--edge);font-size:.88rem}
+#treedeck .floors-info.ok{border-color:#62e06a}
+#treedeck .floors-info.bad{border-color:#e85a48}
+#treedeck .floors-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}
+#treedeck .floors-actions button{min-height:46px}
+#treedeck .floors-done{border-color:var(--gold);color:var(--gold)}
+@media(max-width:650px){#treedeck{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0;max-height:50vh}}
+@media(max-width:650px){#treedeck .floors-title{font-size:17px}}
+#treedeck .td-opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#treedeck .td-opts button{display:inline-flex;align-items:center;gap:6px;min-width:44px;justify-content:center}#treedeck .td-dims{margin-top:8px;gap:10px}#treedeck .td-dims>button{white-space:nowrap}#treedeck .td-dims span{display:inline-flex;align-items:center;gap:4px;font-size:.88rem}#treedeck .td-field{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.9rem}#treedeck select{min-height:40px;flex:1;background:var(--panel);color:var(--ink);border:1px solid var(--edge);padding:4px 8px}

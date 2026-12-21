@@ -1,0 +1,23 @@
+'use strict';
+// Přehled zásob základny. Čistá pravidla, jen čtení: nic nemění a nic nevymýšlí.
+// Počítá jen skutečný majetek: batoh/ruce hráče (s.inv), obsah skutečně stojících regálů (s.d2.store) a klády předané Martě k řezání (s.d2.stock).
+// NEpočítá: d2.planks (jen počítadlo vyrobených prken – ta jsou už v inv.prkna), nábytek a dekorace ve skladu, klády na zemi v lese, pozůstatky po zrušených regálech.
+// Pro vlastní stavění platí jen zásoby u hráče (usable); Martiny zakázky čerpají i z regálu u Marty (martaUsable).
+(() => {
+ const isNode=typeof module!=='undefined';const C=isNode?require('./campaign.js'):window.Campaign,BL=isNode?require('./base-layout.js'):window.BaseLayout;
+ const n=v=>Number.isInteger(v)&&v>0?v:0;
+ const BASE=[['klady','Klády','ks'],['prkna','Prkna','ks'],['konzervy','Konzervy','ks'],['brambory','Brambory','ks']];
+ const OTHER=[['pecene','Pečené brambory','ks'],['osivo','Osivo','ks'],['hrebiky','Hřebíky','ks'],['plachty','Plachty','ks'],['soucastky','Součástky','ks'],['kabel','Kabel','m'],['voda','Voda','vědro']];
+ const NOTE='Pro stavění a výrobu, kterou děláš sám, se počítají jen zásoby u tebe. Na zakázky zadané Martě použije Marta prkna, klády a hřebíky z batohu a ze zásob v Martině regálu (regál u Marty, nejdřív z něj). Regál v dílně a ostatní regály jsou zvlášť: věci z nich musíš nejdřív vzít. Klády u Marty zpracuje na prkna.';
+ function shelves(s){const d=s?.d2||{},out=[];if(d.shelf1)out.push({id:'shelf1',name:'Regál v dílně'});if(d.shelf2)out.push({id:'shelf2',name:'Regál u Marty'});
+  for(const it of d.furnishing?.items||[]){if(it?.type!=='shelf')continue;const dk=BL.decks[it.deck];if(!dk||(dk.key&&!d[dk.key]))continue;out.push({id:it.id,name:`Regál (${dk.name})`});}
+ const F=isNode?require('./floors.js'):window.Floors;if(F?.active(s)?.shelf)out.push({id:'annexShelf',name:'Regál na přístavbě'});
+  return out;}
+ function overview(s){const inv=s?.inv&&typeof s.inv==='object'?s.inv:{},d=s?.d2&&typeof s.d2==='object'?s.d2:{},store=d.store&&typeof d.store==='object'?d.store:{},sh=shelves(s),rows=[];
+  const mk=([key,name,unit])=>{const shelfList=sh.map(x=>({id:x.id,name:x.name,n:n(store[x.id]?.[key])})).filter(x=>x.n>0),shelf=shelfList.reduce((t,x)=>t+x.n,0),player=n(inv[key]),marta=key==='klady'?n(d.stock):0;
+   return {key,name,unit,player,shelf,shelves:shelfList,marta,total:player+shelf+marta,usable:player,martaUsable:(isNode?C:window.Campaign)?.martaStock?(isNode?C:window.Campaign).martaStock(s,key).have:player};};
+  for(const b of BASE)rows.push(mk(b));for(const o of OTHER){const r=mk(o);if(r.total>0)rows.push(r);}
+  const g=k=>rows.find(r=>r.key===k)?.total||0;
+  return {rows,shelves:sh,summary:{klady:g('klady'),prkna:g('prkna'),jidlo:g('konzervy')+g('brambory')+g('pecene')},note:NOTE};}
+ const api={overview,NOTE};if(isNode)module.exports=api;else window.Stocks=api;
+})();
