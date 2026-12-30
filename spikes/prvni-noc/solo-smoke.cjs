@@ -29,7 +29,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  const clicks=[];
  const click=async label=>{await release();clicks.push(((Date.now()-t0)/1000|0)+' '+label);await p.getByRole('button',{name:label,exact:true}).first().click({timeout:3000}).catch(()=>{});};
  // Návrháře jsou volitelné panely a nepředstavují krok automatického průchodu úvodní kampaní.
- const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík)$/;
+ const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
  const log=[],deaths=[];let lastKey='',lastProgress=Date.now(),lastPos=null,stuckSince=0,side=0,t0=Date.now(),day1Leg=0,shotDay=0,tdOpened=0,tdClicks=0,crossing=null;
  const progressKey=v=>JSON.stringify([v.stage,v.day,v.stage2,v.inv,v.d2&&{...v.d2,grow:Math.floor((v.d2.grow||0)*2)}]);
  try{
@@ -73,7 +73,13 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    const eat=b.find(x=>/^Sníst/.test(x));if(eat&&v.sytost<45){await click(eat);continue;}
    if(v.sytost<45||/sadbu/.test(v.hint)){const take=b.find(x=>/sadbu/.test(v.hint)?/^Vzít: (Brambory|Osivo)/.test(x):/^Vzít: (Konzervy|Brambory)/.test(x));if(take){await click(take);continue;}
     if(/sadbu/.test(v.hint)){const open=b.find(x=>/^Otevřít regál/.test(x));if(open){await click(open);continue;}}}
-   const store=/Ulož/.test(v.hint);
+   // večeře pro osadu: upéct u ohně, vyzvednout a uložit do regálu
+   if(/nejedla|odešla hladová/.test(v.hint)){
+    const meal=/Ulož uvařené/.test(v.hint)?b.find(x=>/^Uložit: (Pečené|Kořínky|Připravené)/.test(x)):/Vezmi z regálu/.test(v.hint)?b.find(x=>/^Vzít: Brambory/.test(x)):b.find(x=>x==='Vzít pečenou bramboru z ohně')||b.find(x=>x==='Opéct bramboru na ohni');
+    if(meal){await click(meal);await p.waitForTimeout(250);continue;}
+    if(/regálu? *\.|z regálu/.test(v.hint)){const open=b.find(x=>/^Otevřít regál/.test(x));if(open){await click(open);continue;}}
+    if(/se opéká/.test(v.hint)){await release();await p.waitForTimeout(400);continue;}}
+   const store=/Ulož/.test(v.hint)&&!/uvařené/.test(v.hint);
    if(store){const put=b.find(x=>/^Uložit: Brambory/.test(x))||b.find(x=>/^Otevřít regál/.test(x));if(put){await click(put);await p.waitForTimeout(200);continue;}}
    if(b.some(x=>/^Uložit:/.test(x))&&!(v.sytost<45)){await click('Zavřít regál');continue;}
    const t=v.target,dist=t?Math.hypot(t[0]-v.x,t[2]-v.z):0;

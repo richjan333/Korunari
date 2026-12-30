@@ -187,3 +187,15 @@ test('Déšť se od 7. dne vrací každý třetí den a ráno je ohlášený; p�
  const sleep=t=>{t.stage2='d7rest';t.d2.rest=2.39;C.tick(t,.1,true);return t.d2;};
  const dry=structuredClone(s);a.equal(sleep(dry).wet,false);a.equal(dry.d2.tank,3);
  s.d2.ownBed={id:'p1',rot:0,pos:[0,3.2,0]};a.match(C.rainForecast(s),/přenes ji/);a.equal(sleep(s).wet,true);});
+test('Rada včas řekne nakrmit osadu a sehnat prkna na vodní kolo',()=>{const a=require('node:assert/strict'),s=withDeck();
+ Object.assign(s,{day:4,stage2:'d4day',sytost:90,zdravi:100,level:1});Object.assign(s.inv,{klady:0,prkna:0,brambory:3,hrebiky:12,konzervy:0});
+ Object.assign(s.d2,{stones:true,firePit:true,fuel:.8,tarp:true,cover:true,beds:true,deck2:true,saw:true,shelf1:true,cans:true,barrel:true,dynamo:true,collector:true,garden:true,planted:true,watered:true,harvested:false,grow:.2,piles:[6,6,6],store:{shelf1:{}}});s.d2.marta.here=true;
+ let n=C.next(s);a.equal(n.key,'fire');a.match(n.text,/nejedla/);
+ s.d2.fuel=0;n=C.next(s);a.equal(n.key,'wood');a.match(n.text,/vyhasl/);s.d2.fuel=.8;
+ s.d2.fuel=0;s.d2.roast={progress:3};n=C.next(s);a.equal(n.key,'wood');s.inv.klady=1;n=C.next(s);a.equal(n.key,'fuel','hlavní tlačítko má být Přiložit, ne Předat Martě');
+ s.sytost=20;s.inv.klady=0;a.equal(C.next(s).key,'wood');s.inv.klady=1;a.equal(C.next(s).key,'fuel');s.inv.klady=0;s.sytost=90;s.d2.roast=null;s.d2.fuel=.8;
+ s.inv.pecene=1;n=C.next(s);a.equal(n.key,'shelf1');
+ s.inv.pecene=0;s.d2.store.shelf1.pecene=1;n=C.next(s);a.match(n.text,/vodní kolo/);
+ s.d2.store.shelf1.pecene=0;s.d2.marta.here=false;s.d2.community={members:[],foodAbsent:['marta']};n=C.next(s);a.match(n.text,/Marta odešla hladová/);
+ s.inv.brambory=0;n=C.next(s);a.match(n.text,/Marta odešla hladová/);a.doesNotMatch(n.text,/kouř/);
+ s.day=3;s.stage2='d3day';s.d2.marta.here=true;a.equal(C.mealNeed(s),null);});

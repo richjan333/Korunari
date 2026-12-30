@@ -361,7 +361,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   if(inv.brambory>0&&s.sytost<60)add('Sníst syrovou bramboru',()=>{inv.brambory--;s.sytost=Math.min(100,s.sytost+15);});
   if(d.garden&&d.grow>=1&&!d.harvested&&near(sites.garden,.85))add('Sklidit brambory',()=>{d.harvested=true;inv.brambory+=4;});
   // Hlavní tlačítko = akce, kterou právě radí nápověda (jinak by u kozlíku vyhrálo „Předat klády“ nad „Přiložit“).
-  const tip=!d.talking&&!d.shelfOpen&&C.isDay(s)&&C.next(s)?.key,want=tip==='harvest'?'Sklidit brambory':tip==='fire'&&s.sytost<40?(d.roast?.progress>=C.ROAST_TIME?'Vzít pečenou bramboru z ohně':'Opéct bramboru na ohni'):C.labels[tip];
+  const tip=!d.talking&&!d.shelfOpen&&C.isDay(s)&&C.next(s)?.key,want=tip==='harvest'?'Sklidit brambory':tip==='fire'&&d.firePit?(d.roast?.progress>=C.ROAST_TIME?'Vzít pečenou bramboru z ohně':'Opéct bramboru na ohni'):C.labels[tip];
   const at=want?list.findIndex(a=>a.label===want):-1;if(at>0)list.unshift(...list.splice(at,1));
   communityActions(add); // rozhovory s lidmi jsou až za hlavními akcemi (žebřík, stavba)
   return list;
@@ -883,7 +883,7 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   else{m.pose='idle';m.idleWait=0;}
  }
  function updateCommunity(dt){
-  const d=s.d2;if(!Com||!d||s.day<2||s.d2dead)return;const c=Com.ensure(s);if(!atNight()&&s.day>=Com.FIRST_DAY)Com.foodReturn(s,mealStock());
+  const d=s.d2;if(!Com||!d||s.day<2||s.d2dead)return;const c=Com.ensure(s);if(!atNight()&&s.day>=Com.FIRST_DAY)for(const id of Com.foodReturn(s,mealStock()).returned)say2(id==='marta'?'Marta':Com.byId(id)?.name||id,'Jídlo je cítit až do lesa. Jestli je tu pro mě pořád místo, zůstanu.',7000);
   if(!c.visitor&&!atNight()&&Com.arrivalDue(s,fast)){const id=Com.pickNext(s);if(id&&Com.spawnVisitor(s,id,{x:comFrom[0],y:0,z:comFrom[2]}).ok){
    say2(d.marta.here?'Marta':'Ty',d.marta.here?'Někdo se motá dole u žebříku. Jde sem sám. Nedělá nic zlého… zatím.':'Dole u žebříku stojí cizí člověk. Sám.',7500);}}
   const v=c.visitor;
@@ -1108,8 +1108,9 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
    else if(job==='wheel')say2(d.marta.here?'Marta':'Ty',d.marta.here?'Slyšíš to? Ten potok konečně pracuje i pro nás. Teď ještě lampu a kabel.':'Kolo se točí a dynamo hučí. Teď lampu a kabel.',8000);
    else if(job==='collector')say2(d.marta.here?'Marta':'Ty',d.marta.here?(d.cover?'Pod plachtou to bude stékat rovnou do sudu. Teď už jen aby pršelo.':'Bez střechy toho moc nenachytá. Ale i trocha je lepší než lézt dolů.'):'Sud stojí. Až zaprší, bude voda.',7000);}
   if(!hadBeds&&d.beds)say2('Marta','Dvě postele. Ta u kraje je moje. Když neusnu, aspoň uvidím hvězdy.',8000);
-  if(!wasNight&&atNight()&&s.day>=Com.FIRST_DAY)Com.foodEndDay(s);
-  if(!wasNight&&atNight()&&d.marta.level){const rain=C.rainyNight(s.day);say2('Marta',rain?(d.cover?'Slyšíš ty kapky? Aspoň dneska zůstanou venku.':'Začíná kapat. Zalez nahoru. Mokrá prkna přežijeme.'):s.level?'Dneska je ticho. Jen ten les dole nespí.':'Je tma! Nahoru, hned!',8000);}
+  const gone=!wasNight&&atNight()&&s.day>=Com.FIRST_DAY?Com.foodEndDay(s).departed:[];
+  if(gone.length)say2('Osada',`${gone.map(id=>id==='marta'?'Marta':Com.byId(id)?.name||id).join(', ')}: odchod z osady. Tři dny bez jídla. Ulož hotové jídlo do regálu a návrat je možný.`,11000);
+  else if(!wasNight&&atNight()&&d.marta.level){const rain=C.rainyNight(s.day);say2('Marta',rain?(d.cover?'Slyšíš ty kapky? Aspoň dneska zůstanou venku.':'Začíná kapat. Zalez nahoru. Mokrá prkna přežijeme.'):s.level?'Dneska je ticho. Jen ten les dole nespí.':'Je tma! Nahoru, hned!',8000);}
   const len=C.dayLength(s.day,fast);
   if(s.day>=2&&C.isDay(s)&&!d.duskWarned&&d.clock>len*.72){d.duskWarned=true;say2(d.marta.here?'Marta':'Ty',s.level?'Stmívá se. Dodělej, co musíš, a pak spát.':'Stmívá se! Vrať se nahoru, než z lesa vylezou.',7000);}
   if(vBefore&&!d.community.visitor&&atNight()&&!leavers.some(L=>L.id===vBefore.id)){leavers.push({...vBefore,key:'l',moving:true,t:0});if(dlgState&&dlgState.mode==='visitor')closeDialog();}

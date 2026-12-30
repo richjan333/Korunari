@@ -623,6 +623,23 @@
  // Pořadí: noc → zdraví → hlad → oheň (přivede Martu) → příběh dne → střecha → postele → rozvoj základny.
  const plan=['deck','bridgeEast','soil','garden','shelf1','playerDeck','bridgeWest','bridgeFar'];
  const planCost={deck:4,bridgeEast:5,soil:0,garden:catalog.planter.cost.prkna,shelf1:2,playerDeck:4,bridgeWest:5,bridgeFar:6};
+ // Večeře osady: od Com.FIRST_DAY potřebuje každý obyvatel denně jednu hotovou porci v regálu, po třech dnech bez jídla odejde.
+ const MEALS=['pecene','korinky','maso'];
+ function mealNeed(s){const d=s.d2,c=d?.community;if(!Com||!d||s.day<Com.FIRST_DAY||!isDay(s))return null;
+  const ids=[...(d.marta?.here?['marta']:[]),...(c?.members||[]).map(m=>m.id)],left=!!c?.foodAbsent?.includes('marta')&&!d.marta?.here;
+  const ready=shelves(s).filter(q=>reachable(s,q.deck)).reduce((n,q)=>n+MEALS.reduce((t,k)=>t+countOf(d.store?.[q.id]?.[k]),0),0);
+  const need=left?ids.length+1:ids.filter(id=>c?.foodServed?.[id]!==s.day).length;
+  return {need,ready,left,missing:Math.max(0,need-ready)};}
+ function mealHint(s){const d=s.d2,i=s.inv,m=mealNeed(s),sh=d.shelf1?'shelf1':d.shelf2?'shelf2':null;if(!m?.missing||!sh)return null;
+  const why=m.left?'Marta odešla hladová. Vrátí se, až bude v regálu hotové jídlo.':`Osada dnes ještě nejedla (hotové porce ${m.ready}/${m.need}). Kdo tři dny nejí, odejde.`;
+  const noLogs=()=>Array.isArray(d.piles)&&!d.piles.some(x=>x>0)?null:{key:'wood',text:why+' Oheň vyhasl: přines kládu od padlých kmenů.'};
+  if(MEALS.some(k=>i[k]>0))return {key:sh,text:why+' Ulož uvařené jídlo do regálu.'};
+  if(d.roast&&d.roast.progress<ROAST_TIME&&!(d.fuel>0)&&!(i.klady>0)){const w=noLogs();if(w)return w;}
+  if(d.roast)return {key:d.roast.progress>=ROAST_TIME||d.fuel>0?'fire':'fuel',text:why+(d.roast.progress>=ROAST_TIME?' Vyzvedni upečenou bramboru u ohně.':d.fuel>0?' Brambora se opéká u ohně.':' Oheň vyhasl, přilož kládu.')};
+  const spare=d.garden&&d.harvested?1:0; // jedna brambora zůstává na sadbu
+  if(i.brambory>spare)return d.fuel>0?{key:'fire',text:why+' Upeč bramboru u ohně.'}:i.klady>0?{key:'fuel',text:why+' Přilož do ohně a upeč bramboru.'}:noLogs();
+  const raw=['shelf1','shelf2'].find(k=>countOf(d.store?.[k]?.brambory)>spare);
+  return raw?{key:raw,text:why+' Vezmi z regálu brambory a upeč je.'}:null;}
  function next(s){const d=s.d2,i=s.inv,hungry=s.sytost<40;
   if(!d||isRest(s))return null;
   if(isNight(s))return {key:'sleep',text:'Je noc. Dojdi na označené místo na plošině a zvol „Jít spát“.'};
@@ -635,7 +652,8 @@
   if(hungry){const ripe=d.garden&&d.grow>=1&&!d.harvested;
   if(i.konzervy>0)return {key:null,text:'Máš hlad. Sněz konzervu (tlačítko dole).'};
    if(i.pecene>0)return {key:null,text:'Máš hlad. Sněz pečenou bramboru (tlačítko dole).'};
-   if(d.roast)return {key:'fire',text:d.roast.progress>=ROAST_TIME?'Brambora je upečená. Vyzvedni ji u ohně.':d.fuel>0?'Brambora se opéká u ohně.':'Oheň vyhasl. Přilož a brambora se dopeče.'};
+   if(d.roast&&d.roast.progress<ROAST_TIME&&!(d.fuel>0))return i.klady>0?{key:'fuel',text:'Oheň vyhasl. Přilož a brambora se dopeče.'}:wood(1,'Oheň vyhasl a brambora není dopečená. Přines kládu na přiložení.');
+   if(d.roast)return {key:'fire',text:d.roast.progress>=ROAST_TIME?'Brambora je upečená. Vyzvedni ji u ohně.':'Brambora se opéká u ohně.'};
    if(i.brambory>0)return d.fuel>0?{key:'fire',text:'Máš hlad. Upeč si bramboru u ohně.'}:i.klady>0?{key:'fuel',text:'Máš hlad. Přilož do ohně a upeč bramboru.'}:{key:null,text:'Máš hlad. Sněz bramboru syrovou, nebo přines kládu a upeč ji na ohni (zasytí víc).'};
    if(ripe)return {key:'harvest',text:'Máš hlad. Brambory na záhonku dozrály, skliď je.'};
    if(s.day>=3&&!d.cans)return {key:'cans',text:'Máš hlad. U kapradí na druhé straně mýtiny by měla být bedýnka s konzervami.'};
@@ -654,6 +672,7 @@
    if(i.prkna>=n)return {key:'deck',text:b.built||b.pending?'V dílně postav lávku k Martině plošině.':'V editoru postav navrženou Martinu plošinu.'};
    return planks(n,b.built||b.pending?'přístupovou lávku k Martě':'Martinu plošinu')||{key:'deck',text:'Marta chystá kozlík. Pak jí přines klády na prkna.'};
   }
+  {const meal=mealHint(s);if(meal)return meal;}
   if(s.day>=5&&!d.shed)return {key:'shed',text:'Daleko na jihozápadě, hluboko v lese, stojí kůlna s rudým hadrem na tyči. Cesta tam trvá dlouho: vyraz brzy a vrať se před setměním.'};
   if(s.day>=4&&d.barrel&&!d.dynamo&&d.cover)return {key:'dynamo',text:'U potoka leží naplavené dřevo a v něm se cosi leskne. Prohledej ho: mohlo by se hodit na světlo.'};
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
@@ -667,8 +686,9 @@
   if(d.planted&&!d.harvested&&!d.watered&&d.bucket)return i.voda>0?{key:'waterGarden',text:'Zalij záhonek, poroste rychleji.'}:
    d.collector&&d.tank>0?{key:'drawTank',text:'Naber vodu ze sběrače a zalij záhonek.'}:{key:'fetchStream',text:'Naber vědro vody z potoka a zalij záhonek.'};
   if(s.day>=4&&d.barrel&&!d.collector)return i.prkna>=2?{key:'collector',text:'Postav sběrač dešťové vody pod okraj plachty.'}:planks(2,'sběrač vody')||wood(1,'Na sběrač potřebuješ prkna.');
+  if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&(i.hrebiky||0)>=3&&d.marta.here){const p=planks(4,'vodní kolo');if(p)return p;}
   if(s.day>=3){
-   if(!d.marta.here)return {key:null,text:'Bez Marty nebudou prkna. Zapal oheň, kouř ji přivede.'};
+   if(!d.marta.here)return {key:null,text:d.community?.foodAbsent?.includes('marta')?'Marta odešla hladová. Vypěstuj brambory, upeč je a ulož do regálu, pak se vrátí.':'Bez Marty nebudou prkna. Zapal oheň, kouř ji přivede.'};
    for(const k of plan){
     if(d.freePlatforms&&fixedPlatformJobs.has(k))continue;
     if(d[k==='soil'?'garden':k==='deck'?'deck2':k]||(k==='soil'&&d.soil)||d.queue.includes(k)||d.job?.key===k)continue;
@@ -720,5 +740,5 @@
    const g=SC.glow(s);out.push({id:'glow',title:'Večerní světlušky',optional:true,done:false,detail:g.available?'Dnes v noci se na západním okraji dílny rojí světlušky. Posaď se a dívej se, uleví se ti.':`Každou třetí noc od 5. dne se na západním okraji dílny rojí světlušky (viděno: ${g.seen}×).`});}}
   return out;
  }
- const api={rainForecast,bunkAccess,deckFor,canBuildBeds,martaPool,martaStock,martaNeeds,projectCost,canMarta,hasMaterials,blockInfo,queueStatus,sourceHint,haul,haulReconcile,setHauler,makeRequires:t=>makes['make:'+t]?.requires||null,ORDER_MAX,orderable,orderStatus,readyOrder,syncOrders,reachable,ROAST_TIME,validRoast,roastStart,roastTake,eatRoasted,FOOD_ENERGY,eatFood,HUNGER_RATE,HUNGER_RATE_FAST,GROW_TIME,GROW_TIME_FAST,FORAGE_FOOD,FORAGE_BELOW,brookMoment,watchBrook,setPinExtra:f=>{if(typeof f==='function')pinExtras.push(f);},extraItems,roofPlan,isRoofDeck,shapeCells,rectsOf,WORLD,routes,fresh,sites,labels,can,use,tick,builds,begin,assignable,assign,cancel,martaProject,beginMarta,projects,martaNames,reserve,phase,isDay,isNight,isRest,dayLength,rainyNight,pack,shelfItems,shelfNames,stash,unstash,next,opportunities,catalog,checkFurniture,applyFurniture,furnitureView,useFurniture,migrate,fixturePos,fixtureView,pinnedView,gardenPlace,syncFixtures,roofStatus,fixtureBox,fixtureRot,shelfContents,shelfVisual,shelves};if(typeof module!=='undefined')module.exports=api;else window.Campaign=api;
+ const api={mealNeed,rainForecast,bunkAccess,deckFor,canBuildBeds,martaPool,martaStock,martaNeeds,projectCost,canMarta,hasMaterials,blockInfo,queueStatus,sourceHint,haul,haulReconcile,setHauler,makeRequires:t=>makes['make:'+t]?.requires||null,ORDER_MAX,orderable,orderStatus,readyOrder,syncOrders,reachable,ROAST_TIME,validRoast,roastStart,roastTake,eatRoasted,FOOD_ENERGY,eatFood,HUNGER_RATE,HUNGER_RATE_FAST,GROW_TIME,GROW_TIME_FAST,FORAGE_FOOD,FORAGE_BELOW,brookMoment,watchBrook,setPinExtra:f=>{if(typeof f==='function')pinExtras.push(f);},extraItems,roofPlan,isRoofDeck,shapeCells,rectsOf,WORLD,routes,fresh,sites,labels,can,use,tick,builds,begin,assignable,assign,cancel,martaProject,beginMarta,projects,martaNames,reserve,phase,isDay,isNight,isRest,dayLength,rainyNight,pack,shelfItems,shelfNames,stash,unstash,next,opportunities,catalog,checkFurniture,applyFurniture,furnitureView,useFurniture,migrate,fixturePos,fixtureView,pinnedView,gardenPlace,syncFixtures,roofStatus,fixtureBox,fixtureRot,shelfContents,shelfVisual,shelves};if(typeof module!=='undefined')module.exports=api;else window.Campaign=api;
 })();
