@@ -89,3 +89,13 @@ test('chybí hřebíky: rada vede na dnes neprobraný šrot, po probrání dál 
  a.ok(X.apply(s,'mid').ok);a.ok(X.apply(s,'far').ok);s.inv.hrebiky=2;t=S.next(s);a.equal(t.key,null);a.match(t.text,/hřebíky 2\/6/);
  s.inv.hrebiky=6;a.equal(S.next(s).key,'beacon');
 });
+test('rada k reflektoru vede lampou a baterií krok po kroku a počítá i jejich materiál',()=>{
+ const s=mk({prkna:8,klady:4,hrebiky:6,soucastky:0,plachty:0});S.apply(s,'plan');S.apply(s,'mast');s.inv.prkna=0;
+ let t=S.next(s);a.match(t.text,/1 prkno \+ 2 hřebíky \+ 2 součástky/);a.match(t.text,/hřebíky 0\/4/);a.match(t.text,/součástky 0\/4/);a.equal(t.planks,2);a.equal(t.key,'salvage');
+ s.d2.salvaged=true;a.notEqual(S.next(s).key,'salvage');
+ Object.assign(s.inv,{prkna:2,hrebiky:4,soucastky:4,plachty:1});s.d2.queue=['make:lamp','make:battery'];a.match(S.next(s).text,/lampu Marta vyrábí.*baterii Marta vyrábí/);
+ s.d2.queue=[];s.d2.furnishing.stock.lamp=1;a.match(S.next(s).text,/lampa je hotová: polož ji/);
+ const lamp=place(s,'lamp');a.match(S.next(s).text,/nesvítí.*od dynama/);a.ok(W.apply(s,{op:'connect',a:'wheel',b:'lamp:'+lamp}).ok);
+ const bat=place(s,'battery');a.match(S.next(s).text,/baterie stojí bez kabelu/);a.doesNotMatch(S.next(s).text,/lampa/);
+ a.ok(W.apply(s,{op:'connect',a:'battery:'+bat,b:'lamp:'+lamp}).ok);a.equal(S.next(s).key,'beacon');
+});

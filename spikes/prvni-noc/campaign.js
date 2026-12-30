@@ -683,7 +683,7 @@
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
   // Finále má přednost před záhonkem, dokud je v zásobě aspoň pár porcí; jinak by rada hráče vracela z půli cesty.
   const larder=['brambory',...MEALS].reduce((n,k)=>n+countOf(i[k])+Object.values(d.store||{}).reduce((t,st)=>t+countOf(st?.[k]),0),0);
-  const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const v=voiceRef()?.next(s);if(v)return v.need&&planks(v.need,'anténu')||v;const b=beaconRef()?.next(s);if(!b||b.op!=='mast')return b;
+  const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const v=voiceRef()?.next(s);if(v)return v.need&&planks(v.need,'anténu')||v;const b=beaconRef()?.next(s);if(b?.planks)return planks(b.planks,'lampu a baterii')||b;if(!b||b.op!=='mast')return b;
    if(i.prkna<8)return planks(8,'signální stožár')||b;
    return i.klady<4?wood(4,'Na signální stožár chybí klády.'):b;};
   // Růst osady: příchozí hned; o lůžka se hlásí ráno (do čtyř lidí), aby rada nezakryla cíl na celý den.

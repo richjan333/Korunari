@@ -10,6 +10,11 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  p.on('pageerror',e=>errors.push(e.stack||e.message));p.on('console',m=>{if(m.type()==='error'&&!/favicon/.test(m.location().url||''))errors.push(m.text());});
  const u=new URL(process.argv[2]||'http://127.0.0.1:18130/spikes/prvni-noc/');u.searchParams.set('menu','0');if(process.env.RYCHLE)u.searchParams.set('rychle','1');
  await p.goto(u.href);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
+ // SAVE=soubor: běh naváže na uloženou hru z minulého běhu (tlačítky Uložit hru / Načíst hru) a průběžně ji ukládá.
+ const fs=require('node:fs'),SAVE=process.env.SAVE,KEY='korunari.prvniNoc.save',prior=SAVE&&fs.existsSync(SAVE)?JSON.parse(fs.readFileSync(SAVE,'utf8')):null;
+ const press=async name=>{await p.getByRole('button',{name,exact:true}).first().click({timeout:3000}).catch(()=>{});};
+ const closeSettings=async()=>{if(await p.locator('#settings').isVisible())await p.locator('#settingsClose').click({timeout:3000}).catch(()=>{});};
+ if(prior){await p.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,prior.save]);await press('Nastavení');await press('Načíst hru');await p.getByRole('status').filter({hasText:'Hra načtena'}).waitFor({timeout:8000});await closeSettings();}
  const O=[640,450];let held=false;
  async function steer(dx,dz){const n=Math.hypot(dx,dz);if(n<1e-6)return release();const mx=O[0]+Math.round(52*(.786*dx-.618*dz)/n),my=O[1]+Math.round(52*(.618*dx+.786*dz)/n);
   if(!held){await p.mouse.move(...O);await p.mouse.down();held=true;}await p.mouse.move(mx,my);}
@@ -24,23 +29,80 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
   const bridges=BridgeWalk.bridges(s),ends=bridges.flatMap(b=>[[b.a,b.b],[b.b,b.a]]).filter(([e])=>e.level===s.level).map(([e,o])=>({at:e.pos,to:o.pos}));
   const on=s.bridgeWalk&&bridges.find(b=>b.id===s.bridgeWalk.id);
   return {...base,ends,span:on&&{a:on.a.pos,b:on.b.pos},x:s.x,z:s.z,level:s.level,day:s.day,stage2:s.stage2,target:s.target,bridgeWalk:s.bridgeWalk,sytost:s.sytost,zdravi:s.zdravi,dead:s.dead,inv:s.inv,
-   d2:{firePit:s.d2.firePit,tarp:s.d2.tarp,cover:s.d2.cover,saw:s.d2.saw,beds:s.d2.beds,cans:s.d2.cans,deck2:s.d2.deck2,gardenDeck:s.d2.gardenDeck,garden:s.d2.garden,soil:s.d2.soil,shelf1:s.d2.shelf1,playerDeck:s.d2.playerDeck,
+   clock:Math.round(s.d2.clock||0),d2:{wheel:s.d2.wheel,furnishing:s.d2.furnishing,wires:s.d2.wires,queue:s.d2.queue,jobKey:s.d2.job?.key||null,beacon:s.d2.beacon,community:s.d2.community&&{members:s.d2.community.members.map(m=>m.id),free:Community.freeBeds(secondDay()).length},energy:s.d2.energy,firePit:s.d2.firePit,tarp:s.d2.tarp,cover:s.d2.cover,saw:s.d2.saw,beds:s.d2.beds,cans:s.d2.cans,deck2:s.d2.deck2,gardenDeck:s.d2.gardenDeck,garden:s.d2.garden,soil:s.d2.soil,shelf1:s.d2.shelf1,playerDeck:s.d2.playerDeck,
     barrel:s.d2.barrel,collector:s.d2.collector,shed:s.d2.shed,harvested:s.d2.harvested,grow:+(s.d2.grow||0).toFixed(1),stock:s.d2.stock,piles:s.d2.piles,marta:s.d2.marta.here,job:s.d2.job&&s.d2.job.key,bridgeWest:s.d2.bridgeWest,mb:s.d2.martaBuild&&{plan:!!s.d2.martaBuild.plan,built:!!s.d2.martaBuild.built},draft:s.d2.treeDeckDraft&&{plan:!!s.d2.treeDeckDraft.plan,pending:!!s.d2.treeDeckDraft.pending}}};});
  const clicks=[];
  const click=async label=>{await release();clicks.push(((Date.now()-t0)/1000|0)+' '+label);await p.getByRole('button',{name:label,exact:true}).first().click({timeout:3000}).catch(()=>{});};
  // Návrháře jsou volitelné panely a nepředstavují krok automatického průchodu úvodní kampaní.
- const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
- const log=[],deaths=[];let lastKey='',lastProgress=Date.now(),lastPos=null,stuckSince=0,side=0,t0=Date.now(),shotDay=0,tdOpened=0,tdClicks=0,crossing=null;
- const progressKey=v=>JSON.stringify([v.stage,v.day,v.stage2,v.inv,v.d2&&{...v.d2,grow:Math.floor((v.d2.grow||0)*2)}]);
+ const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Obchodovat|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
+ const log=[],deaths=[];let wasDead=false,lastKey='',lastProgress=Date.now(),lastPos=null,stuckSince=0,side=0,t0=Date.now(),shotDay=0,tdOpened=0,tdClicks=0,crossing=null;
+ const progressKey=v=>JSON.stringify([v.stage,v.day,v.stage2,v.inv,v.d2&&{...v.d2,energy:0,community:v.d2.community?.members,grow:Math.floor((v.d2.grow||0)*2)}]);
+ // ---- finále: milníky, návrhář, kabely, příchozí, role – jen skutečnými tlačítky ----
+ const miles={};let roleSig='',designTry=0,goTo=null,lastWire=0,beat=0;const before=prior?.s||0;Object.assign(miles,prior?.miles||{});
+ async function persist(){if(!SAVE)return;await release();await press('Nastavení');await press('Uložit hru');await p.waitForTimeout(200);const save=await p.evaluate(k=>localStorage.getItem(k),KEY);await closeSettings();if(save)fs.writeFileSync(SAVE,JSON.stringify({save,miles,s:sec()}));}
+ const sec=()=>(before||0)+(((Date.now()-t0)/1000)|0);
+ const note=(k,v)=>{if(!miles[k]){miles[k]={den:v.day,hodiny:v.clock,faze:(v.stage2||'').replace(/^d\d+/,''),s:sec()};console.log('MILNÍK',k,JSON.stringify(miles[k]));}};
+ const say=(...a)=>{log.push([sec(),'finále',a.join(' ')]);console.log('·',sec(),...a);};
+ function milestones(v){const d=v.d2,b=d.beacon||{},it=d.furnishing?.items||[],w=d.wires||[],wired=type=>it.some(i=>i.type===type&&w.some(x=>x.a===type+':'+i.id||x.b===type+':'+i.id));
+  if(d.shed)note('kůlna',v);if(d.wheel)note('kolo',v);if(b.stage>=1)note('náčrt',v);if(b.stage>=2)note('stožár',v);if(wired('lamp'))note('lampa zapojená',v);if(wired('battery'))note('baterie zapojená',v);
+  if(b.stage>=3)note('reflektor',v);if(b.calm>=1||b.stage>=4)note('klidné ráno 1',v);if(b.stage>=4)note('klidné ráno 2',v);if(b.attempt)note('signál rozsvícen',v);if(b.doneDay!=null)note('odpověď (hotovo)',v);}
+ const visible=sel=>p.locator(sel).first().isVisible().catch(()=>false);
+ // návrhář: vybrat kartu a zkoušet buňky, dokud panel nepovolí potvrzení (jako hráč klikáním po plošině)
+ async function design(kind,type){await click('Navrhnout plošinu');await p.waitForTimeout(900);
+  if(!await visible('#designer'))return false;const card=p.locator(kind==='order'?`#designer .designer-card[data-order="${type}"]`:`#designer .designer-card[data-type="${type}"]`).first();
+  let ok=false;if(await card.isVisible()&&await card.isEnabled()){await card.click({timeout:3000});await p.waitForTimeout(800);
+   const pts=await p.evaluate(()=>{const L=BaseLayout.decks[korunariDesigner().deck],[l,b,r,f]=L.rect,k=BaseLayout.cellSize,out=[];for(let row=Math.floor((f-b)/k)-1;row>=0;row--)for(let col=0;col<Math.floor((r-l)/k+1e-8);col++){const [x,y]=korunariProject([l+(col+.5)*k,L.y,b+(row+.5)*k]);if(!document.elementFromPoint(x,y)?.closest('#designer'))out.push([x,y]);}return out;});
+   for(let rot=0;rot<2&&!ok;rot++){for(const [x,y] of pts){await p.mouse.click(x,y);await p.waitForTimeout(60);if(await p.locator('#designer [data-a=place]').isEnabled()){ok=true;break;}
+      if(await card.getAttribute('aria-selected')!=='true')await card.click({timeout:2000}); /* klepnutí na položený kus ho vybralo */}
+    if(!ok&&await p.locator('#designer [data-a=rotate]').isEnabled())await p.locator('#designer [data-a=rotate]').click();}
+   if(ok){await p.locator('#designer [data-a=place]').click({timeout:3000});await p.waitForTimeout(300);}}
+  say(kind==='order'?'objednávka':'umístění',type,ok?'OK':'NEJDE: '+(await p.locator('#designer').innerText()).replace(/\s+/g,' ').slice(0,600));
+  if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/finale-${kind}-${type}.png`});
+  await p.locator('#designer [data-a=done]').click({timeout:3000});await p.waitForTimeout(700);return ok;}
+ const terminals=()=>p.evaluate(()=>Wires.terminals(secondDay()).map(t=>({id:t.id,pos:t.pos})));
+ async function connect(a,b){for(const id of [a,b]){const t=(await terminals()).find(x=>x.id===id),xy=await p.evaluate(q=>{const [x,y]=korunariProject(q),r=document.querySelector('canvas').getBoundingClientRect();return [x+r.left,y+r.top];},t.pos);await p.mouse.click(...xy);await p.waitForTimeout(400);}
+  const btn=p.locator('#wires [data-wa=connect]'),ok=await btn.isEnabled();if(ok){await btn.click({timeout:3000});await p.waitForTimeout(400);}
+  say('kabel',a,'↔',b,ok?'OK':'NEJDE: '+await p.locator('#wires .wires-info').innerText());
+  const clear=p.locator('#wires [data-wa=clear]');if(await clear.isEnabled())await clear.click({timeout:2000});}
+ // Vrací true, když v tomhle kroku něco udělal. Řídí se kartou cíle: co rada jmenuje, to zařídí.
+ async function finale(v){goTo=null;const d=v.d2,f=d.furnishing||{items:[],stock:{},orders:[]},h=v.objective+' '+v.hint,b=d.beacon||{},com=d.community;
+  if(await visible('#community-dialog')){await release();const admit=p.locator('#community-dialog').getByRole('button',{name:'Povolit vstup'});
+   if(await admit.isVisible()&&await admit.isEnabled()){await admit.click({timeout:3000});say('přijat příchozí');}
+   else await p.locator('#community-dialog button').filter({hasText:/^(Zavřít|Ještě se rozmyslím)$/}).first().click({timeout:3000}).catch(()=>{});
+   await p.waitForTimeout(400);return true;}
+  const visit=v.buttons.find(x=>/^Promluvit s přišedším/.test(x));if(visit&&com?.free>0){await click(visit);await p.waitForTimeout(400);return true;}
+  // role: po přijetí lidí rozdělit v panelu Osada kuchyni, zahradu a hlídku
+  if(com?.members.length&&com.members.join()!==roleSig){roleSig=com.members.join();await release();await p.locator('#campaign-menu > summary').click({timeout:3000});await p.waitForTimeout(500);
+   const want=['kuchyne','zahrada','hlidka'];let i=0;for(const id of com.members){const sel=p.locator('#role-'+id);if(want[i]&&await sel.isVisible().catch(()=>false)){await sel.selectOption(want[i]);say('role',id,want[i]);i++;}}
+   await p.locator('#campaign-menu > summary').click({timeout:3000});return true;}
+  const has=t=>f.items.some(i=>i.type===t),inStock=t=>(f.stock?.[t]||0)>0,pending=t=>(f.orders||[]).some(o=>o.type===t)||d.queue.includes('make:'+t)||d.jobKey==='make:'+t;
+  let task=null;
+  if(/Palanda je hotová/.test(h)&&inStock('bed'))task=['place','bed'];
+  else if(/zadej palandu/.test(h)&&!pending('bed')&&!inStock('bed'))task=['order','bed'];
+  else if(b.stage===2){for(const t of ['lamp','battery']){if(has(t))continue;if(inStock(t)){task=['place',t];break;}if(!pending(t)&&(t==='lamp'?/lamp/i:/bateri/i).test(h)){task=['order',t];break;}}}
+  const unwired=t=>f.items.find(i=>i.type===t&&!(d.wires||[]).some(w=>w.a===t+':'+i.id||w.b===t+':'+i.id));
+  const lamp=unwired('lamp'),bat=unwired('battery'),wire=!task&&d.wheel&&b.stage>=2&&(lamp||bat)&&/kab|zapoj/i.test(h)&&Date.now()-lastWire>15000;
+  if(!task&&!wire)return false;
+  if(v.level!==1){goTo={level:1};return false;}
+  if(task){if(!v.buttons.includes('Navrhnout plošinu')||Date.now()-designTry<8000)return false;designTry=Date.now();await design(...task);return true;}
+  if(v.buttons.includes('Upravit kabely a světla')){lastWire=Date.now();await click('Upravit kabely a světla');await p.waitForTimeout(2600);
+   if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/finale-kabely.png`});
+   if(lamp)await connect('wheel','lamp:'+lamp.id);
+   if(bat){const l=(await terminals()).find(t=>t.id.startsWith('lamp:'));await connect('battery:'+bat.id,l?l.id:'wheel');}
+   await p.locator('#wires [data-wa=done]').click({timeout:3000});await p.waitForTimeout(1500);return true;}
+  const t=(await terminals()).find(x=>x.id===(lamp?'lamp:'+lamp.id:'battery:'+bat.id));goTo={level:1,pos:[t.pos[0],t.pos[2]]};return false;}
+ // návrat na hlavní plošinu (hráč ví, kde bydlí): po žebřících zpět
+ function homeward(v){const m={0:[[-1.42,1.66],/^Vylézt nahoru$/],2:[[-3.6,-1.75],/^Slézt na hlavní plošinu$/],4:[[-3.14,-3.56],/^Slézt na Martinu plošinu$/]}[v.level];return m&&{pos:m[0],button:v.buttons.find(x=>m[1].test(x))};}
+ const table=()=>{console.log('Milníky (milník | den | herní hodiny | fáze | s):');for(const k of ['kůlna','kolo','náčrt','stožár','lampa zapojená','baterie zapojená','reflektor','klidné ráno 1','klidné ráno 2','signál rozsvícen','odpověď (hotovo)']){const m=miles[k];console.log(' ',[k,...(m?[m.den,m.hodiny,m.faze,m.s]:['—'])].join(' | '));}};
  try{
   while(true){
    const v=await look();
    if(Date.now()-t0>LIMIT)throw new Error('Časový limit, stav: '+JSON.stringify(v));
    const key=progressKey(v);if(key!==lastKey){lastKey=key;lastProgress=Date.now();log.push([((Date.now()-t0)/1000)|0,v.stage2||v.stage,v.hint.slice(0,90)]);}
    // volný den s hotovou základnou (nebo čekání na Martu) není uvíznutí – hra jen čeká na soumrak
-   if(/Základna stojí|Na noc je hotovo|Marta (řeže|staví)/.test(v.hint))lastProgress=Date.now();
+   if(/Základna stojí|Na noc je hotovo|Marta (řeže|staví)|Baterie má|Signál svítí/.test(v.hint))lastProgress=Date.now();
    if(Date.now()-lastProgress>STALL){if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/solo-zaseknuto.png`});throw new Error(`Bez pokroku ${STALL/1000} s: `+JSON.stringify(v));}
-   if(v.day>=DAYS&&/day$/.test(v.stage2||''))break;
+   if(v.day>DAYS&&/day$/.test(v.stage2||''))break;
    if(v.day&&v.day!==shotDay&&process.env.SHOTS){shotDay=v.day;await p.screenshot({path:`${process.env.SHOTS}/solo-den${v.day}.png`});}
    // ---- den 1: značka útěku a prken ----
    if(v.d1){
@@ -52,12 +114,15 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
     if(g&&near>(/počkej|nehni/i.test(v.hint)?.5:.35))await steer(g[0]-v.x,g[2]-v.z);else await release();
     await p.waitForTimeout(120);continue;}
    // ---- den 2+: smrt, boj, jídlo, značka, akce ----
-   if(v.dead){if(!deaths.length||deaths.at(-1)!==v.day+':'+v.hint)deaths.push(v.day+': '+v.objective);await release();await p.waitForTimeout(500);continue;}
+   if(v.dead){if(!wasDead){wasDead=true;deaths.push(v.day+': '+v.objective);}await release();await p.waitForTimeout(500);continue;}
+   wasDead=false;
    // Značka se při chůzi po lávce schová, ale hráč musí držet směr až na konec.
    if(v.bridgeWalk&&v.span){if(crossing?.id!==v.bridgeWalk.id)crossing={id:v.bridgeWalk.id,to:v.bridgeWalk.t<.5?v.span.b:v.span.a};
     await steer(crossing.to[0]-v.x,crossing.to[2]-v.z);await p.waitForTimeout(80);continue;}
    crossing=null;
    const b=v.buttons;
+   if(Date.now()-beat>20000){beat=Date.now();const d=v.d2,x=d.beacon||{};console.log('…',sec(),'den',v.day,v.stage2,v.clock,'L'+v.level,(v.x||0).toFixed(1)+','+(v.z||0).toFixed(1),'syt',v.sytost|0,'sig',x.stage,x.calm,JSON.stringify(v.inv),'stock',JSON.stringify(d.furnishing?.stock),'q',d.queue.join(),d.jobKey||'','|',v.hint.slice(0,170),'|',b.join(' / ').slice(0,200));await persist();}
+   milestones(v);if(v.d2.beacon?.doneDay!=null)break;
    // panel plošiny na stromě: jako hráč kliknout na další povolený krok (výchozí strom a patro), jinak zavřít
    const td=await p.evaluate(()=>{const el=document.getElementById('treedeck');if(!el||el.hidden||!el.getClientRects().length)return null;
     return ['link','build','plan','rope'].find(k=>{const x=el.querySelector(`[data-ta="${k}"]`);return x&&!x.disabled&&x.offsetParent;})||'';});
@@ -70,6 +135,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    // jiný volitelný editor (třeba kabely po stavbě vodního kola): zavřít jako hráč tlačítkem Hotovo
    if(!b.length){const done=p.getByRole('button',{name:'Hotovo',exact:true}).first();if(await done.isVisible()){await release();await done.click({timeout:3000}).catch(()=>{});log.push([((Date.now()-t0)/1000)|0,'panel','jiný editor zavřen']);await p.waitForTimeout(300);continue;}}
    if(b.includes('Udeřit klackem')){await click('Udeřit klackem');await p.waitForTimeout(150);continue;}
+   if(!(v.sytost<45)&&await finale(v))continue;
    const eat=b.find(x=>/^Sníst/.test(x));if(eat&&v.sytost<45){await click(eat);continue;}
    if(v.sytost<45||/sadbu/.test(v.hint)){const take=b.find(x=>/sadbu/.test(v.hint)?/^Vzít: (Brambory|Osivo)/.test(x):/^Vzít: (Konzervy|Brambory)/.test(x));if(take){await click(take);continue;}
     if(/sadbu/.test(v.hint)){const open=b.find(x=>/^Otevřít regál/.test(x));if(open){await click(open);continue;}}}
@@ -82,7 +148,12 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    const store=/Ulož/.test(v.hint)&&!/uvařené/.test(v.hint);
    if(store){const put=b.find(x=>/^Uložit: Brambory/.test(x))||b.find(x=>/^Otevřít regál/.test(x));if(put){await click(put);await p.waitForTimeout(200);continue;}}
    if(b.some(x=>/^Uložit:/.test(x))&&!(v.sytost<45)){await click('Zavřít regál');continue;}
-   const t=v.target,dist=t?Math.hypot(t[0]-v.x,t[2]-v.z):0;
+   let t=v.target;
+   // finále chce jinam než značka (nebo značka chybí): jen ve dne
+   if(goTo&&/day$/.test(v.stage2)&&!(v.sytost<45)){const home=goTo.level!==v.level&&homeward(v);
+    if(home){if(home.button&&Math.hypot(home.pos[0]-v.x,home.pos[1]-v.z)<1){await click(home.button);await p.waitForTimeout(600);continue;}t=[home.pos[0],v.level,home.pos[1]];}
+    else if(goTo.pos&&goTo.level===v.level)t=[goTo.pos[0],v.level,goTo.pos[1]];}
+   const dist=t?Math.hypot(t[0]-v.x,t[2]-v.z):0;
    // u cíle, kam se nedá dojít až na střed (ohniště, kozlík), stačí, že se objeví akce, která není přesun
    const work=b.find(x=>!skip.test(x)&&!/^(Sníst|Otevřít|Vylézt|Slézt|Přejít|Zavřít|Vzít|Uložit)/.test(x));
    if(work&&t&&dist<1.3){await click(work);await p.waitForTimeout(300);continue;}
@@ -105,10 +176,10 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
   await release();
   const end=await look();
   console.log('Průběh (s, fáze, rada):');for(const r of log)console.log(' ',r.join(' | '));
-  console.log('Smrti:',deaths.length?deaths.join('; '):'žádné');
+  console.log('Smrti:',deaths.length?deaths.join('; '):'žádné');table();
   console.log('Konec:',JSON.stringify({day:end.day,sytost:end.sytost|0,zdravi:end.zdravi|0,inv:end.inv,d2:end.d2}));
   assert.deepEqual(errors,[]);
   console.log(`PASS samostatný hráč došel do ${end.day}. dne za ${((Date.now()-t0)/60000).toFixed(1)} min, smrtí ${deaths.length}`);
- }catch(e){console.log('Průběh (s, fáze, rada):');for(const r of log)console.log(' ',r.join(' | '));console.log('Smrti:',deaths.join('; ')||'žádné');console.log('Poslední kliknutí:',clicks.slice(-14).join(' > '));console.log('Chyby stránky:',errors.join('\n')||'žádné');throw e;}
+ }catch(e){console.log('Průběh (s, fáze, rada):');for(const r of log)console.log(' ',r.join(' | '));console.log('Smrti:',deaths.join('; ')||'žádné');console.log('Poslední kliknutí:',clicks.slice(-14).join(' > '));console.log('Chyby stránky:',errors.join('\n')||'žádné');table();throw e;}
  finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

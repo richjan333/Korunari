@@ -111,6 +111,20 @@
   }
   const op=Object.keys(OPS).find(k=>OPS[k].stage===b.stage);
   return {stage:b.stage,title:done?'Světlo pro ostatní':TITLES[b.stage],rows,ready:!!op&&!done&&check(s,op).ok,done,attempt:b.attempt};}
+ // Lampa a baterie pro reflektor: co hráči ještě zbývá a kolik materiálu stojí kusy, které Marta teprve vyrobí.
+ const PARTS={lamp:{name:'lampa',start:'svítící lampa',order:'zadej ji Martě přes „Co umíš vyrobit?“, polož v „Navrhnout plošinu“ a zapoj v „Upravit kabely a světla“',making:'lampu Marta vyrábí, pak ji polož v „Navrhnout plošinu“',stock:'lampa je hotová: polož ji v „Navrhnout plošinu“',placed:'lampa stojí, ale nesvítí: v „Upravit kabely a světla“ natáhni kabel od dynama u kola k lampě'},
+  battery:{name:'baterie',start:'baterie',order:'vyrobí ji Marta, polož ji a zapoj kabelem v „Upravit kabely a světla“',making:'baterii Marta vyrábí, pak ji polož v „Navrhnout plošinu“',stock:'baterie je hotová: polož ji v „Navrhnout plošinu“',placed:'baterie stojí bez kabelu: v „Upravit kabely a světla“ ji spoj s lampou nebo dynamem'}};
+ const UNIT={prkna:['prkno','prkna','prken'],hrebiky:['hřebík','hřebíky','hřebíků'],soucastky:['součástka','součástky','součástek']};
+ const costText=c=>Object.entries(c).map(([k,n])=>`${n} ${UNIT[k]?.[n===1?0:n<5?1:2]||k}`).join(' + ');
+ const campaignRef=()=>isNode?require('./campaign.js'):window.Campaign;
+ function parts(s){const p=power(s),f=s.d2.furnishing||{},out={text:[],cost:{}},want={lamp:!p.lamp,battery:!p.batteries.length};
+  for(const [type,t] of Object.entries(PARTS)){if(!want[type])continue;const key='make:'+type;
+   if((f.items||[]).some(i=>i.type===type)){out.text.push(t.placed);continue;}
+   if(f.stock?.[type]>0){out.text.push(t.stock);continue;}
+   const cost=campaignRef().catalog[type].cost,making=s.d2.job?.key===key,asked=making||(s.d2.queue||[]).includes(key)||(f.orders||[]).some(o=>o.type===type);
+   out.text.push(asked?t.making:`${t.start} (${costText(cost)}; ${t.order})`);
+   if(!making)for(const [k,n] of Object.entries(cost))out.cost[k]=(out.cost[k]||0)+n;}
+  return out;}
  function next(s){if(!open(s))return null;const b=read(s);
   if(b.doneDay!==null){if(b.haven.doneDay!==null)return null;const [n,l]=haven(s).rows;
    if(!n.ok)return {key:null,text:`Přístav v korunách: ${n.have}/${n.need} lidí. Světlo přivádí nové tváře k žebříku; Marta vyrobí palandy a ty je rozestavíš.`};
@@ -123,11 +137,15 @@
    const c=check(s,'light');return c.ok?act('Baterie je nabitá. Rozsviť u stožáru signál.'):wait(c.reason);}
   const op=b.stage===1?'mast':'reflector',c=check(s,op);
   if(c.ok)return act(labels[op]+'.');
-  const miss=Object.entries(c.cost).filter(([k,n])=>have(s,k)<n).map(([k,n])=>`${NEED[k][0].toLowerCase()} ${have(s,k)}/${n} (${NEED[k][1]})`);
-  if(op==='reflector'){const p=power(s);if(!p.lamp)miss.unshift('svítící lampa (zadej ji Martě přes „Co umíš vyrobit?“, polož v „Navrhnout plošinu“ a zapoj v „Upravit kabely a světla“)');if(!p.batteries.length)miss.unshift('baterie (vyrobí ji Marta, polož ji a zapoj kabelem)');}
-  const need=['hrebiky','soucastky','plachty'].filter(k=>c.cost[k]&&have(s,k)<c.cost[k]),found=need.length?scrapRef()?.find(s,need):null;
-  if(found)return {op,key:found.key,text:`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}. Značka vede na šrot: ${found.name}.`};
-  return {op,...wait(miss.length?`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}.`:c.reason)};}
+  const extra=op==='reflector'?parts(s):{text:[],cost:{}},total={...c.cost};for(const [k,n] of Object.entries(extra.cost))total[k]=(total[k]||0)+n;
+  const lack=Object.entries(total).filter(([k,n])=>have(s,k)<n),miss=[...extra.text,...lack.map(([k,n])=>`${NEED[k][0].toLowerCase()} ${have(s,k)}/${n} (${NEED[k][1]})`)];
+  const need=lack.map(([k])=>k).filter(k=>['hrebiky','soucastky','plachty'].includes(k)),planks=extra.cost.prkna&&have(s,'prkna')<total.prkna?total.prkna:0;
+  const what=op==='mast'?'Na stožár':'Na reflektor',text=miss.length?`${what} chybí: ${miss.join('; ')}.`:c.reason;
+  // Dodávka u potoka dá součástky jednou a hodně; šrot jen po troškách, proto má dodávka přednost.
+  if(need.includes('soucastky')&&!s.d2.salvaged)return {op,planks,key:'salvage',text:`${text} Značka vede k rozbité dodávce.`};
+  const found=need.length?scrapRef()?.find(s,need):null;
+  if(found)return {op,planks,key:found.key,text:`${text} Značka vede na šrot: ${found.name}.`};
+  return {op,planks,...wait(text)};}
  const api={HAVEN,haven,havenEpilogue,UNLOCK_DAY,CALM_MORNINGS,MIN_SYTOST,LIGHT_CHARGE,labels,epilogue,ensure,status,next,check,apply,morning,migrate};
  if(isNode)module.exports=api;else window.Beacon=api;
 })();
