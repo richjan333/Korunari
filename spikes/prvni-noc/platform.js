@@ -186,6 +186,7 @@
   if(window.NpcBridgeVisit)for(const m of st.d2.community?.members||[])NpcBridgeVisit.restore(st,m);
   if(window.MemberWork)MemberWork.migrate(st,C); // práce členů: neplatný náklad/stav pryč, nic se nepřipisuje
   if(window.Scrap)Scrap.migrate(st); // šrot a světlušky: denní stavy se zkontrolují, poškozené se zahodí, zásoby se nikdy nepřipisují
+  if(window.Story)Story.migrate(st);
   if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
   if(window.Wires)Wires.migrate(st); // kabely: nic nepřepisuje, jen vyčistí osiřelé/poškozené spoje
   return st;}
@@ -336,6 +337,11 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   if(window.Beacon&&!(d.job&&!d.job.actor)&&!d.talking&&!C.isRest(s)){const op=[null,'mast','reflector',null,'light'][Beacon.ensure(s).stage];
    if(Beacon.check(s,'plan').ok&&near(sites.beaconPlan,1.1))beaconAction(add,'plan');
    else if(op&&near(sites.beacon,1)&&Beacon.check(s,op).ok)beaconAction(add,op);}
+  // Příběh „Pětka z autobusu“ (story.js): vysílačka na dílně, balík u cesty.
+  if(window.Story&&!d.talking&&C.isDay(s)&&d.beacon?.doneDay!=null){const act=op=>{if(Story.check(s,op).ok)add(Story.labels[op],()=>{clear();const r=Story.apply(s,op);if(!r.ok){say2('Ty',r.reason,5000);return;}
+    const ep=s.d2.story.stage===4?Story.epilogue(s):null;if(ep)s.d2.story.seen=true;openDialog({mode:'result',title:ep?ep.title:op==='call'?'Hlas ve vysílačce':Story.TITLE,text:r.text+(ep?'\n\n'+ep.text:'')});});};
+   if(near(sites.storyRadio,1))for(const op of ['radio','call','tools','food'])act(op);
+   if(!s.level&&near(sites.storyDrop,1.6)){act('parcel');if(d.story?.pending)add('Vzít balík od sousedů',()=>{const r=Story.collect(s);say2('Ty',r.ok?r.text:r.reason,6000);});}}
   if(wiresUI&&d.wheel&&!d.job&&!d.talking&&!C.isRest(s)&&(near(sites.wheel,2.2)||Wires.terminals(s).some(t=>t.id!=='wheel'&&near(t.pos,1.6))))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
   if(beamsUI&&(d.beams||[]).length&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&Beams.anchors(s).some(a=>Math.hypot(s.x-a.tree[0],s.z-a.tree[1])<3.5))add('Spravovat stávající trámy',openBeams);
