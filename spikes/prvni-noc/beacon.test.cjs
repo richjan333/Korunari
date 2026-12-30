@@ -77,3 +77,8 @@ test('přístav: začíná až po epilogu, potřebuje lidi, lampy a tři klidná
  a.equal(s.d2.beacon.haven.doneDay,s.day);a.equal(S.next(s),null);
  const t=JSON.parse(JSON.stringify(s));S.migrate(t);a.deepEqual(t.d2.beacon,s.d2.beacon);
 });
+test('rada: finále má přednost před záhonkem, jen když je zásoba jídla; na stožár pošle pro prkna i klády',()=>{
+ const s=mk({prkna:0,klady:0,brambory:5});Object.assign(s.d2,{garden:true,planted:true,harvested:false,grow:1,cans:true,collector:true,shelf1:true,piles:[6,6,6],store:{shelf1:{pecene:1}}});
+ a.equal(C.next(s).key,'beaconPlan');s.inv.brambory=0;a.equal(C.next(s).key,'harvest','bez zásob napřed jídlo');
+ s.inv.brambory=5;a.ok(S.apply(s,'plan').ok);a.match(C.next(s).text,/stožár chybí prkna/);
+ s.inv.prkna=8;s.inv.klady=0;a.equal(C.next(s).key,'wood');s.inv.klady=4;a.equal(C.next(s).key,'beacon');});

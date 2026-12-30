@@ -123,8 +123,8 @@
   const op=b.stage===1?'mast':'reflector',c=check(s,op);
   if(c.ok)return act(labels[op]+'.');
   const miss=Object.entries(c.cost).filter(([k,n])=>have(s,k)<n).map(([k,n])=>`${NEED[k][0].toLowerCase()} ${have(s,k)}/${n} (${NEED[k][1]})`);
-  if(op==='reflector'){const p=power(s);if(!p.lamp)miss.unshift('svítící lampa (vyrob ji a spoj kabelem se zdrojem)');if(!p.batteries.length)miss.unshift('baterie (vyrob ji a spoj kabelem)');}
-  return wait(miss.length?`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}.`:c.reason);}
+  if(op==='reflector'){const p=power(s);if(!p.lamp)miss.unshift('svítící lampa (zadej ji Martě přes „Co umíš vyrobit?“, polož v „Navrhnout plošinu“ a zapoj v „Upravit kabely a světla“)');if(!p.batteries.length)miss.unshift('baterie (vyrobí ji Marta, polož ji a zapoj kabelem)');}
+  return {op,...wait(miss.length?`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}.`:c.reason)};}
  const api={HAVEN,haven,havenEpilogue,UNLOCK_DAY,CALM_MORNINGS,MIN_SYTOST,LIGHT_CHARGE,labels,epilogue,ensure,status,next,check,apply,morning,migrate};
  if(isNode)module.exports=api;else window.Beacon=api;
 })();

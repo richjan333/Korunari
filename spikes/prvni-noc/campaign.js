@@ -676,6 +676,12 @@
   if(s.day>=5&&!d.shed)return {key:'shed',text:'Daleko na jihozápadě, hluboko v lese, stojí kůlna s rudým hadrem na tyči. Cesta tam trvá dlouho: vyraz brzy a vrať se před setměním.'};
   if(s.day>=4&&d.barrel&&!d.dynamo&&d.cover)return {key:'dynamo',text:'U potoka leží naplavené dřevo a v něm se cosi leskne. Prohledej ho: mohlo by se hodit na světlo.'};
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
+  // Finále má přednost před záhonkem, dokud je v zásobě aspoň pár porcí; jinak by rada hráče vracela z půli cesty.
+  const larder=['brambory',...MEALS].reduce((n,k)=>n+countOf(i[k])+Object.values(d.store||{}).reduce((t,st)=>t+countOf(st?.[k]),0),0);
+  const goal=()=>{const b=beaconRef()?.next(s);if(!b||b.op!=='mast')return b;
+   if(i.prkna<8)return planks(8,'signální stožár')||b;
+   return i.klady<4?wood(4,'Na signální stožár chybí klády.'):b;};
+  if(larder>=4){const b=goal();if(b?.key)return b;}
   if(s.day>=4&&!d.barrel)return {key:'brook',text:'U potoka na východě leží starý sud a vědro. Prohledej břeh potoka.'};
   if(s.day>=3&&!d.cans)return {key:'cans',text:'Najdi konzervy: bedýnka je u kapradí na druhé straně mýtiny. Sleduj značku.'};
   if(d.garden&&d.grow>=1&&!d.harvested)return {key:'harvest',text:'Brambory na záhonku dozrály. Skliď je.'};
@@ -700,7 +706,7 @@
     const n=planCost[k],p=i.prkna<n&&planks(n,{deck:'Martinu plošinu',bridgeEast:'lávku k pěstební plošině',garden:'záhonek',shelf1:'regál',playerDeck:'vlastní plošinu'}[k]||'lávku');if(p)return p;
    }
   }
-  if(!(d.firePit&&d.fuel<.25&&i.klady>0)){const b=beaconRef()?.next(s);if(b)return b;} // Světlo pro ostatní (beacon.js): cíl od 6. dne
+  if(!(d.firePit&&d.fuel<.25&&i.klady>0)){const b=goal();if(b)return b;} // Světlo pro ostatní (beacon.js): cíl od 6. dne
   if(d.freePlatforms&&d.deck2&&s.day>=3&&!(d.firePit&&d.fuel<.25&&i.klady>0))return {key:null,text:'Další plošinu založ v návrháři: lano, návrh, stavba a lávka.'};
   if(d.firePit&&d.fuel<.25&&i.klady>0)return {key:'fuel',text:'Oheň dohasíná. Přilož kládu.'};
   return {key:null,text:s.day===2?'Na noc je hotovo. Až se setmí, dojdi na místo ke spánku.':'Základna stojí. Nos klády na prkna a šetři jídlo na další dny.'};
