@@ -245,6 +245,13 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  // Signální stožár (beacon.js): stojí zvenku u předního levého rohu dílny, takže nikde nepřekáží. Světlo hoří při pokusu a natrvalo po finále.
  // Vysílačka na kozlíku u stožáru a balík u cesty (story.js).
  const radioG=group([plan.left+.02,2.96,plan.front-.1]),parcelG=group([-14.6,0,25.2]);radioG.visible=parcelG.visible=false;
+ // Antény třetího hlasu (voice.js): rameno na kmeni ve výšce paluby + 1,9 m a kontrolka na vysílačce.
+ const radioLed=new T.MeshBasicMaterial({color:0x2a1c16});box(radioG,.09,.47,.115,.025,.025,.02,radioLed).castShadow=false;
+ const antennaG=[0,1,2].map(()=>{const g=group([0,0,0]);g.visible=false;beamBetween(g,[0,0,.2],[0,.12,1.5],.05,.05,beam);const mast=new T.Group();mast.position.set(0,.12,1.35);g.add(mast);
+  box(mast,0,.3,0,.03,.75,.03,metal);box(mast,0,.62,.05,.03,.03,.95,metal);for(let i=0;i<5;i++)box(mast,0,.62,-.36+i*.2,.95-i*.13,.025,.025,i===1?brass:metal);box(g,0,.02,.62,.2,.16,.16,boards[1]);return g;});
+ function updateVoice(s){const q=s.d2.voice,Tr=window.Trees,list=q&&Array.isArray(q.antennas)?q.antennas:[],now=performance.now()*.001;
+  antennaG.forEach((g,i)=>{const a=list[i],t=a&&Tr?.tree(a.tree);g.visible=!!t;if(!t)return;g.position.set(t.x,a.y+1.9,t.z);g.rotation.y=a.tree==='main'?.62:Math.atan2(-1.4-t.x,3-t.z);});
+  const talk=!!q&&!!window.Voice?.night(s)&&s.dark>.5;radioLed.color.setHex(talk?(now%1.4<.8?0xff8a4a:0x5a2a18):q?.stage===3?0x9fd07a:0x2a1c16);}
  const beaconG=group([plan.left-.12,2.35,plan.front+.12]);beaconG.visible=false;
  const beaconRefl=new T.Group(),beaconBulbM=new T.MeshBasicMaterial({color:0x4a3f30}),beaconLight=new T.PointLight(col(0xffd890),0,26,1.3);beaconLight.castShadow=false;
  box(radioG,0,.16,0,.34,.32,.26,boards[1]);box(radioG,0,.4,0,.3,.17,.18,metal);box(radioG,.09,.4,.1,.07,.07,.02,brass);box(radioG,-.07,.42,.1,.12,.02,.02,beam);box(radioG,-.13,.82,-.05,.018,.72,.018,metal);
@@ -571,7 +578,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
    if(gl){const t=performance.now()*.001;glowDots.forEach(m=>{const u=m.userData;m.position.set(Math.cos(t*u.sp+u.a)*u.r-.55,u.h+Math.sin(t*1.3+u.a)*.12,Math.sin(t*u.sp*.8+u.a)*u.r);});}}
   wheelG.visible=!!d.wheel;wreckG.visible=s.day>=4&&!!d.wheel&&!d.salvaged;dynamoFind.visible=s.day>=4&&!!d.barrel&&!d.dynamo;
   {const q=d.story;radioG.visible=!!q&&q.stage>=1;parcelG.visible=!!q&&(q.stage===3&&q.stageDay===s.day||!!q.pending);}
-  updateDefense(s);
+  updateDefense(s);updateVoice(s);
   {const b=d.beacon,on=!!b&&(!!b.attempt||b.doneDay!=null),night=Math.max(0,Math.min(1,(s.dark-.3)/.4));beaconG.visible=!!b&&b.stage>=2;beaconRefl.visible=!!b&&b.stage>=3;
    beaconBulbM.color.setHex(on?0xffe9b0:0x4a3f30);beaconLight.intensity=on?.7+2.6*night:0;if(on)beaconRefl.rotation.y=(performance.now()*.0004)%(Math.PI*2);}
   if(wheelRot&&d.wheel)wheelRot.rotation.x=-(performance.now()*.0012)%(Math.PI*2);

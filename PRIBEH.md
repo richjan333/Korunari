@@ -18,11 +18,15 @@ Držíme pravidlo ze [GAME_DESIGN.md](GAME_DESIGN.md): každá kapitola začín�
 
 Závěr: v rádiu se občas ozve třetí hlas, který neodpovídá.
 
-## Kapitola 8: Třetí hlas (návrh)
-- **Potřeba:** každou třetí noc vysílačka hodinu opakuje stejná čísla. Osada nespí, klesá nálada.
-- **Hra:** tři antény na různých stromech, čím výš, tím lepší signál. Zaměření ukáže výzkumný ústav, pro který pracovala Lenka.
-- **Postavy:** Tomáš dostane skutečnou schopnost (rádio), Lenka přizná, že čísla zná. Jsou to označení stromů.
-- **Změna:** vysílačka předem hlásí déšť a nájezdy.
+## Kapitola 8: Třetí hlas (hotovo, `voice.js`)
+Začne nejdřív dva dny po dohodě s Liborem. Dokud ji hráč neřeší, hra běží dál.
+1. **Potřeba:** každou třetí noc vysílačka opakuje čísla „12, 7, 31, 4“. Osada se nevyspí: nálada −4, další ráno se celá vrátí.
+2. **Čísla:** zapsat si je u vysílačky. Jsou to označení stromů, dvanáctka je strom s dílnou. Když v osadě žije Lenka, přizná to sama; jinak hráč najde plechový štítek.
+3. **Tři antény** na třech různých stromech (každá 1 součástka, 2 prkna, 2 hřebíky). Čím vyšší plošina, tím lepší signál; jde to i ze země. Anténu lze zdarma přendat výš nebo sundat a dostat materiál zpět.
+4. **Zaměření:** tři stopy a čtyři místa, sedí jen výzkumný ústav. Slabý signál jednu nebo dvě stopy zašumí. Vedle se dá zkusit znovu další den, s Tomášem hned (a Tomáš zlepší i příjem).
+5. **Změna natrvalo:** čísla ztichnou a vysílačka předem hlásí déšť a nájezdy podle skutečných rozvrhů hry (u vysílačky, v přehledu a v ranních zprávách).
+
+Závěr: u jednoho čísla hlas pokaždé jen mlčí. Je to strom u skladu na kraji města.
 
 ## Kapitola 9: Ticho ve skladu (návrh)
 - **Potřeba:** osada má nemocného a doktoru Hrubému došly léky. Ota ví, kde jsou: ve skladu, který hlídal.
@@ -41,4 +45,4 @@ Závěr: v rádiu se občas ozve třetí hlas, který neodpovídá.
 - **Tři závěry podle rozhodnutí:** *Jedna osada* (všichni spolu), *Dvě světla* (spojenci, každý doma), *Volání dál* (automat vysílá náš vzkaz a přicházejí další).
 
 ## Doporučené pořadí
-Kapitola 8, protože dá smysl Tomášovi a Lence, kteří jsou zatím bez účinku. Potom 9, která navazuje na obranu osady.
+Kapitoly 7 a 8 jsou hotové. Další je 9, která navazuje na obranu osady a na ticho u skladu.
