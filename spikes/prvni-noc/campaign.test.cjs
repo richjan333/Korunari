@@ -199,3 +199,11 @@ test('Rada včas řekne nakrmit osadu a sehnat prkna na vodní kolo',()=>{const 
  s.d2.store.shelf1.pecene=0;s.d2.marta.here=false;s.d2.community={members:[],foodAbsent:['marta']};n=C.next(s);a.match(n.text,/Marta odešla hladová/);
  s.inv.brambory=0;n=C.next(s);a.match(n.text,/Marta odešla hladová/);a.doesNotMatch(n.text,/kouř/);
  s.day=3;s.stage2='d3day';s.d2.marta.here=true;a.equal(C.mealNeed(s),null);});
+
+test('vyhaslý oheň: Marta nechá hráči kládu na topení a rada bez klády posílá pro dřevo',()=>{
+ const base=()=>({day:6,stage2:'d6day',sytost:90,zdravi:90,level:1,inv:{klady:3,prkna:0,konzervy:0,brambory:0,osivo:0,hrebiky:0,voda:0},
+  d2:{...C.fresh(),marta:{here:true,level:1},clock:20,tarp:true,stones:true,firePit:true,fuel:0,saw:true,cover:true,beds:true,deck2:true,shelf1:true,stock:0,planks:0,roast:{progress:1}}});
+ let s=base();a.ok(C.use(s,'logs'));a.deepEqual([s.inv.klady,s.d2.stock],[1,2]);
+ s=base();s.d2.fuel=.8;a.ok(C.use(s,'logs'));a.deepEqual([s.inv.klady,s.d2.stock],[0,3],'když hoří, vezme všechny');
+ s=base();s.inv.klady=1;a.equal(C.next(s).key,'fuel');s.inv.klady=0;const t=C.next(s);a.equal(t.key,'wood');s.d2.piles=[0,0,0];a.notEqual(C.next(s)?.key,'fuel','klády pro dnešek došly');
+});
