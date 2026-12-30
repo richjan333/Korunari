@@ -57,13 +57,20 @@
  if(window.D2UI&&window.D2UI.init)try{window.D2UI.init(document.body);}catch(e){console.warn('D2UI.init selhalo',e);}
  // Graphics settings (LOD + shadows), remembered on this device.
  const QN={lod:['','Nízký','Střední','Vysoký','Ultra'],shadows:['Vypnuté','Nízké','Střední','Vysoké']};
- const defQ={filtr:1,lod:Math.min(innerWidth,innerHeight)<700?2:3,shadows:Math.min(innerWidth,innerHeight)<700?1:2};
+ const defQ={filtr:1,efekty:1,lod:Math.min(innerWidth,innerHeight)<700?2:3,shadows:Math.min(innerWidth,innerHeight)<700?1:2};
  let q=defQ;try{q={...defQ,...JSON.parse(localStorage.getItem('korunari.prvniNoc.grafika')||'{}')};}catch(e){}
+ // ?filtr=0/1 (nebo a|b|c) přebije uložený přepínač jen pro tohle spuštění; uloží se až volba hráče v nastavení.
+ const filtrQ=qs.get('filtr');let filtrSaved=q.filtr;if(filtrQ!==null)q={...q,filtr:filtrQ==='0'?0:1};
+ const saveQ=()=>{try{localStorage.setItem('korunari.prvniNoc.grafika',JSON.stringify({...q,filtr:filtrSaved}));}catch(e){}};
  const gear=$('gear'),panel=$('settings');
- function applyQ(init){for(const k of ['lod','shadows']){$(k).value=q[k];$(k+'V').textContent=QN[k][q[k]];}$('filtr').checked=!!q.filtr;$('filtrV').textContent=q.filtr?'Zapnutý':'Vypnutý';if(art.setQuality)art.setQuality({...q,__init:init});}
- if(art.setQuality){applyQ(true);$('filtr').addEventListener('change',()=>{q={...q,filtr:$('filtr').checked?1:0};applyQ(false);try{localStorage.setItem('korunari.prvniNoc.grafika',JSON.stringify(q));}catch(e){}});
-  for(const k of ['lod','shadows'])$(k).addEventListener('input',()=>{q={...q,[k]:+$(k).value};applyQ(false);try{localStorage.setItem('korunari.prvniNoc.grafika',JSON.stringify(q));}catch(e){}});
- }else for(const id of ['lod','shadows','filtr'])$(id).closest('label').hidden=true;
+ const fxInfo=()=>art.effects?art.effects():{dostupne:false};
+ function applyQ(init){for(const k of ['lod','shadows']){$(k).value=q[k];$(k+'V').textContent=QN[k][q[k]];}if(art.setQuality)art.setQuality({...q,__init:init});
+  $('filtr').checked=!!q.filtr;$('filtrV').textContent=q.filtr?'Zapnutý':'Vypnutý';
+  const fx=fxInfo();$('efekty').checked=!!q.efekty&&fx.dostupne;$('efekty').disabled=!fx.dostupne;$('efektyV').textContent=!fx.dostupne?'Prohlížeč neumí':!q.efekty?'Vypnuté':q.lod<2?'Vypnuté (nízký detail)':'Zapnuté';}
+ if(art.setQuality){applyQ(true);$('filtr').addEventListener('change',()=>{q={...q,filtr:$('filtr').checked?1:0};filtrSaved=q.filtr;applyQ(false);saveQ();});
+  $('efekty').addEventListener('change',()=>{q={...q,efekty:$('efekty').checked?1:0};applyQ(false);saveQ();});
+  for(const k of ['lod','shadows'])$(k).addEventListener('input',()=>{q={...q,[k]:+$(k).value};applyQ(false);saveQ();});
+ }else for(const id of ['lod','shadows','filtr','efekty'])$(id).closest('label').hidden=true;
  if(!art.setQuality)$('graphicsTitle').hidden=true;
  function showSettings(v){if(v===!panel.hidden)return;clear();if(v)refreshSaveInfo();panel.hidden=!v;gear.setAttribute('aria-expanded',v);if(v)$('settingsClose').focus();else if(MainMenu.isOpen())MainMenu.focusSettings();else gear.focus();}
  gear.onclick=()=>showSettings(panel.hidden);$('settingsClose').onclick=()=>showSettings(false);

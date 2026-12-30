@@ -91,21 +91,17 @@ window.makeForestScene = function (mount, plan, assets = null) {
  const depthFor = (map, cut = .45) => new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map, alphaTest: cut});
 
  // ---------- materials ----------
- const barkMap = art('bark', true, 3, 7), barkN = art('bark-n', false, 3, 7);
- const barkMat = new T.MeshStandardMaterial({map: barkMap, normalMap: barkN, roughness: 1, vertexColors: true, color: col(0xa59a90)}); barkMat.normalScale.setScalar(1.35);
- const bgBark = new T.MeshStandardMaterial({map: barkMap, roughness: 1, color: col(0x7d7a74)});
- const cedar = art('cedar', true), cedarN = art('cedar-n', false), cedarR = art('cedar-r', false);
- const wood = tint => { const m = new T.MeshStandardMaterial({map: cedar, normalMap: cedarN, roughnessMap: cedarR, color: col(tint), roughness: 1}); m.normalScale.setScalar(.85); return m; };
- // cool grey tints pull the orange cedar texture towards weathered grey-brown
- const boards = [0xa9adb0, 0x9ea2a6, 0xb4b6b6, 0x92979c, 0xa6a9ab, 0xbabcba].map(wood), beam = wood(0x8a8a88), rung = wood(0xb8b2a6);
- const iron = new T.MeshStandardMaterial({color: col(0x2c2824), roughness: .6, metalness: .5});
+ // povrchy s reliéfem, opotřebením, mechem a vlhkostí (materials.js)
+ const surf = window.makeSurfaces({T, col, art});
+ const BARK_REP = [2, 13], bark = (tint, o = {}, extra = {}) => surf.bark(tint, {rep: BARK_REP, ...o}, extra);
+ const barkMat = bark(0xc2b6a6, {}, {vertexColors: true}), barkMap = barkMat.map;
+ const bgBark = () => { const m = bark(0xb4aa9c); m.normalScale.setScalar(.8); return m; };
+ // šestice prken s různým odstínem; další drobný rozptyl po kusech přidává shader
+ const boards = [0xc9b89c, 0xb7a68c, 0xd3c4aa, 0xa99a84, 0xc0ad92, 0xd9ccb4].map(t => surf.wood(t, {moss: .25})), beam = surf.wood(0x9a8870, {moss: .45}), rung = surf.wood(0xd8c6a4, {rep: [.35, 1]});
+ const iron = surf.metal(0x4a4640, {paint: .7}, {metalness: .6});
 
  // ---------- geometry helpers ----------
- const cube = new T.BoxGeometry(1, 1, 1), grain = {};
- function grainBox(axis) { if (grain[axis]) return grain[axis]; const g = cube.clone(), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) { const pos = [p.getX(i), p.getY(i), p.getZ(i)], f = [n.getX(i), n.getY(i), n.getZ(i)].findIndex(v => Math.abs(v) > .5), a = f === axis ? (axis + 1) % 3 : axis, b = 3 - f - a; uv.setXY(i, pos[b] * .6 + .5, pos[a] * 1.4 + .5); }
-  return grain[axis] = g; }
- function box(g, x, y, z, w, h, d, m, shadow = true) { const mesh = new T.Mesh(m.map === cedar ? grainBox(h >= w && h >= d ? 1 : w >= d ? 0 : 2) : cube, m); mesh.position.set(x, y, z); mesh.scale.set(w, h, d); mesh.castShadow = shadow; mesh.receiveShadow = true; g.add(mesh); return mesh; }
+ function box(g, x, y, z, w, h, d, m, shadow = true) { const mesh = new T.Mesh(surf.cube(), m); mesh.position.set(x, y, z); mesh.scale.set(w, h, d); mesh.castShadow = shadow; mesh.receiveShadow = true; g.add(mesh); return mesh; }
  function beamBetween(g, p, q, w, h, m) { const a = new T.Vector3(...p), b = new T.Vector3(...q), d = b.clone().sub(a), mesh = box(g, 0, 0, 0, w, d.length(), h, m); mesh.position.copy(a.addScaledVector(d, .5)); mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); return mesh; }
  function decal(x, z, w, d, o = .8) { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2})); m.rotation.x = -Math.PI / 2; m.position.set(x, -.005, z); scene.add(m); }
 
@@ -188,6 +184,7 @@ float groundMask(){vec2 w=groundW();float d=1e3;for(int i=1;i<4;i++)d=min(d,segD
    float speck=texture2D(map,w*2.1).r;
    diffuseColor.rgb*=mix(a,b,m*.85)*(.74+.34*speck);`); };
  }
+ surf.dress(groundMat, {ground: 1, wet: .5});
  const floorMesh = new T.Mesh(new T.PlaneGeometry(110, 110), groundMat); floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.y = -.02; floorMesh.receiveShadow = true; scene.add(floorMesh);
 
  // ---------- trees ----------
@@ -225,11 +222,11 @@ float groundMask(){vec2 w=groundW();float d=1e3;for(int i=1;i<4;i++)d=min(d,segD
  }
  const TX = plan.left + .9, TZ = plan.back + .65; // hero spruce goes through the back of the deck
  // Blender GLB spruces (spikes/prvni-noc/art/blender_assets.py); material names are the contract.
- const barkPlain = new T.MeshStandardMaterial({map: barkMap, normalMap: barkN, roughness: .97, color: col(0xa39a8a)}); barkPlain.normalScale.setScalar(1.25);
- const twigMat = new T.MeshStandardMaterial({color: col(0x4a3a2c), roughness: 1});
+ const barkPlain = bark(0xc2b6a6, {rep: [1, 1]});
+ const twigMat = bark(0x8a7864, {rep: [1, 2], trunk: 0});
 // kmeny GLB smrků mají vlastní klon kůry (barkMat sdílí procedurální stromy a day2 scéna – ty zůstávají beze změny); klon i větve se jen vykreslením rozpouštějí v pruhu kamera→hráč
-const barkGlb = barkMat.clone(); barkGlb.name = 'barkGlbFade';
- const glbNeedles = cardMat(needleTex, 0xffffff, .34), glbNeedleDepth = depthFor(needleTex, .34);
+const barkGlb = bark(0xcabdac, {rep: [1, 1]}, {vertexColors: true}); barkGlb.name = 'barkGlbFade';
+ const glbNeedles = surf.leaf(cardMat(needleTex, 0xffffff, .34)), glbNeedleDepth = depthFor(needleTex, .34);
  // Vyvětvení pásu kolem horní plošiny a v jejím záběru; kmen i vyšší koruna zůstanou.
  // Prořez i pro plošiny na sousedních smrcích a koridory visutých lávek (krabice x0,z0,x1,z1,y0,y1).
 const BL = window.BaseLayout, bDecks = BL ? [BL.decks.west, BL.decks.far, BL.decks.garden, BL.decks.player] : (plan.day2.bridges || []); // plošiny na stromech: prořez větví kolem nich
@@ -324,7 +321,7 @@ function glbTree(src, x, z, s, yaw) {
  // Distant trunks do not cast shadows: fewer hard stripes across the clearing.
  // Kmeny a větve mezi kamerou a hráčem (a těsně u kamery) se rozpustí ditherem, aby les nezakryl postavu.
  const fadeU = {uPV: {value: new T.Vector3(0, 0, -10)}, uTurn: {value: 0}}; // uTurn 0 = výchozí pohled (původní dither beze změny), 1 = ručně otočená kamera (čistý lokální průhled)
- const nearFade = (m, r0 = 3.5, r1 = 7.5) => { m.userData.nearFade = true; const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); sh.uniforms.uPV = fadeU.uPV; sh.uniforms.uTurn = fadeU.uTurn;
+ const nearFade = (m, r0 = 3.5, r1 = 7.5) => { m.userData.nearFade = true; const prev = m.onBeforeCompile, key0 = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); sh.uniforms.uPV = fadeU.uPV; sh.uniforms.uTurn = fadeU.uTurn;
   sh.fragmentShader = 'uniform vec3 uPV; uniform float uTurn;\nfloat nfB(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
  { float nfH=nfB(gl_FragCoord.xy*.5)*.25+nfB(gl_FragCoord.xy)+.03125; float nfD=length(vViewPosition); float keep=clamp((nfD-${r0.toFixed(1)})/${(r1 - r0).toFixed(1)},0.,1.);
    vec3 Q=-vViewPosition; float t=dot(Q,uPV)/max(dot(uPV,uPV),1e-3); if(t>0.&&t<.97){ float off=length(Q-t*uPV); keep=min(keep,clamp((off-(.55+.55*t))/.7,.12,1.)); }
@@ -332,21 +329,9 @@ function glbTree(src, x, z, s, yaw) {
     float L=length(uPV), tt=clamp(t,0.,1.), rIn=max(.5,.15*L*tt), off2=(t>0.&&t<.97)?length(Q-t*uPV):1e3;
     float k2=min(smoothstep(rIn,rIn+.4,off2), smoothstep(1.8,3.2,nfD)); keep=mix(keep,k2,uTurn); if(keep<.02) discard; }
    if(nfH>keep) discard; }`); };
-  m.customProgramCacheKey = () => 'nearFade3' + r0 + r1; return m; };
- // mech u paty kmenů GLB a vzdálených kmenů (jen barva, podle světové výšky)
- const mossFoot = m => { const prev = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r);
-   sh.vertexShader = 'varying vec3 vFoot;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
- { vec4 fw = vec4(transformed, 1.);
-   #ifdef USE_INSTANCING
-   fw = instanceMatrix * fw;
-   #endif
-   vFoot = (modelMatrix * fw).xyz; }`);
-   sh.fragmentShader = 'varying vec3 vFoot;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
- { float mh = .75 + .35 * sin(vFoot.x * 5.3 + vFoot.z * 4.1) + .2 * sin(vFoot.x * 11. - vFoot.z * 9.);
-   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, 1.35, .45) + vec3(.008, .022, .002), .85 * (1. - smoothstep(mh * .5, mh * 1.5, vFoot.y))); }`); };
-  m.customProgramCacheKey = () => key + 'moss'; return m; };
- nearFade(barkPlain); nearFade(glbNeedles); nearFade(barkGlb); nearFade(twigMat); mossFoot(barkGlb);
- const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), mossFoot(nearFade(bgBark.clone())), far.length);
+  m.customProgramCacheKey = () => 'nearFade3' + r0 + r1 + key0; return m; };
+ nearFade(barkPlain); nearFade(glbNeedles); nearFade(barkGlb); nearFade(twigMat);
+ const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), nearFade(bgBark()), far.length);
  const barkTones = [[1, 1, 1], [1.18, .98, .84], [.82, .86, .9], [1.02, 1.1, .92], [.86, .76, .68]].map(t => new T.Color(...t));
  far.forEach((m, i) => { farMesh.setMatrixAt(i, m); farMesh.setColorAt(i, barkTones[(i * 7 + (i >> 2)) % barkTones.length]); }); farMesh.castShadow = false; scene.add(farMesh); occluders.push(farMesh);
  // young spruces
@@ -355,7 +340,7 @@ function glbTree(src, x, z, s, yaw) {
    for (let i = 0; i < n; i++) addBough(x, y, z, i * 1.256 + k * .6, .18, len); } }
  const cardGeo = (() => { const g = new T.BufferGeometry(), v = [0, -.25, 0, 1, -.25, 0, 1, .25, 0, 0, .25, 0, 0, 0, -.25, 1, 0, -.25, 1, 0, .25, 0, 0, .25], uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
   g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); g.computeVertexNormals(); return g; })();
- const boughMesh = new T.InstancedMesh(cardGeo, nearFade(cardMat(needleTex, 0xffffff, .34)), bough.length); bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));
+ const boughMesh = new T.InstancedMesh(cardGeo, nearFade(surf.leaf(cardMat(needleTex, 0xffffff, .34))), bough.length); bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));
  // designér plošiny: jehličí a větve nad rovinou clipPlane se skryjí (výchozí rovina je v nekonečnu)
 const clipPlane = new T.Plane(new T.Vector3(0, -1, 0), 1e4); renderer.localClippingEnabled = true;
 for (const m of [glbNeedles, boughMesh.material, twigMat]) m.clippingPlanes = [clipPlane];
@@ -403,7 +388,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   const forestOnly = (x, z) => !groundMask || groundMask.meadow(x, z) < .3;
   const pts = (n, radius, rClear, s0, s1, ok = () => true) => { const out = []; for (let i = 0; i < n * 6 && out.length < n; i++) { const [x, z] = at(rr(-radius, radius), rr(-radius * .8, radius * .75)); if (clear(x, z, rClear) && ok(x, z)) out.push({x, z, s: rr(s0, s1), yaw: rand() * 6.28, v: Math.floor(rand() * 8)}); } return out; };
   const fernNames = ['fern_02_a', 'fern_02_b', 'fern_02_c', 'fern_02_d'];
-  ph.fern.traverse(m => { if (m.isMesh && m.material.alphaTest) m.material.alphaTest = .3; });
+  ph.fern.traverse(m => { if (m.isMesh && m.material.alphaTest && !m.material.userData.leaf) { m.material.alphaTest = .3; m.material.userData.leaf = true; surf.leaf(m.material, .7); } });
   lodProps.push(...scatter(ph.fern, fernNames, pts(90, 13, 1.0, 1.25, 2.1, forestOnly)));
   // ferns hugging the trunk base like in the concept
   scatter(ph.fern, fernNames, Array.from({length: 6}, (_, i) => { const a = i * .9 + 2.2; return {x: TX + Math.cos(a) * rr(1.3, 1.9), z: TZ + Math.sin(a) * rr(1.3, 1.9), s: rr(1.5, 2.1), yaw: rand() * 6.28, v: i}; }).filter(p => clear(p.x, p.z, .9) || Math.hypot(p.x - TX, p.z - TZ) > 1.25));
@@ -426,7 +411,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   g.computeVertexNormals(); const nn = g.attributes.normal, cs = [], stone = col(0xb0aea8), moss = col(0x4f5f2c), c = new T.Color();
   for (let i = 0; i < p.count; i++) { const m = Math.max(0, Math.min(1, (nn.getY(i) - .55) * 2.4 + .3 * Math.sin(p.getX(i) * 6 + k))); c.copy(stone).lerp(moss, m * .75); cs.push(c.r, c.g, c.b); }
   g.setAttribute('color', new T.Float32BufferAttribute(cs, 3)); return g; };
- const rockMat = new T.MeshStandardMaterial({map: lichenTex, vertexColors: true, roughness: .95});
+ const rockMat = surf.dress(new T.MeshStandardMaterial({map: lichenTex, vertexColors: true, roughness: .95}), {moss: .8});
  const rockSpots = [[3.6, 2.2, .75], [4.3, 4.8, .6], [-4.6, 7.6, .45], [5.5, -1, .5], [-6.2, -.5, .7], [1.8, -4.5, .6], [6.2, 6.4, .5], [-8, 3.5, .55]];
  if (ph) {
   scatter(ph.rocks, ['rock_moss_set_01_rock01', 'rock_moss_set_01_rock02', 'rock_moss_set_01_rock03', 'rock_moss_set_01_rock04', 'rock_moss_set_01_rock05', 'rock_moss_set_01_rock06'],
@@ -436,7 +421,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   const [x, z] = at(l, d), m = new T.Mesh(rockGeo(rand() * 9), rockMat); m.position.set(x, 0, z); m.scale.set(r * rr(1, 1.4), r, r * rr(.9, 1.2)); m.rotation.y = rand() * 6; m.castShadow = m.receiveShadow = true; scene.add(m); obstacles.push({x, z, r: r * 1.1, lv: 0}); decal(x, z, r * 3.6, r * 3.2, .6); }
 
  // Day-two set pieces share the scene's materials, placement plan and collision obstacles.
- const day2 = window.makeDay2Scene ? window.makeDay2Scene({T, scene, trunks, box, beamBetween, boards, beam, rung, iron, col, barkMat, decal, shadeTex, plan, TX, TZ, obstacles, occluders, assets, rand}) : null;
+ const day2 = window.makeDay2Scene ? window.makeDay2Scene({T, surf, scene, trunks, box, beamBetween, boards, beam, rung, iron, col, barkMat, decal, shadeTex, plan, TX, TZ, obstacles, occluders, assets, rand}) : null;
  const runProps = window.EscapeRun ? window.EscapeRun.props({T, scene, col, barkMat, decal}) : null; // závora a batoh na trase prvního útěku, jen první den
  const zones = day2 ? day2.zones : [];
  const inDay2Zone = (x, z) => zones.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
@@ -456,7 +441,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  const [lx, , lz] = plan.points.climb;
  if (assets && assets.platform) {
   // Blender planks with chipped ends, joists, braces, nails and a lashed ladder.
-  const p = assets.platform.clone(true), ropeMat = new T.MeshStandardMaterial({color: col(0x8a7650), roughness: 1});
+  const p = assets.platform.clone(true), ropeMat = surf.cloth(0xb59c6e, {rep: [1, 1], fold: 0});
   p.traverse(m => { if (!m.isMesh) return; const n = m.material.name; m.castShadow = m.receiveShadow = true;
    m.material = /^plank\d$/.test(n) ? boards[+n.slice(5)] : n === 'beam' ? beam : n === 'rung' ? rung : n === 'iron' ? iron : n === 'rope' ? ropeMat : m.material;
    occluders.push(m); });
@@ -575,8 +560,10 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  let last = {};
  // Look of the game: variant A ('Zlatý podzim') pixel filter is the default; ?filtr=0 or the settings switch turns it off.
  const filtrParam = new URLSearchParams(location.search).get('filtr');
- const pixelFx = window.makePixelFilter ? window.makePixelFilter(T, renderer, filtrParam && filtrParam !== '0' ? filtrParam : 'a') : null;
+ const pixelFx = window.makePixelFilter ? window.makePixelFilter(T, renderer, /^[abc]$/.test(filtrParam || '') ? filtrParam : 'a') : null;
  let pixel = filtrParam === '0' ? null : pixelFx;
+ // Stínění v koutech, záře a ladění v HDR (postfx.js); null = WebGL 1 nebo chybí plovoucí cíle, kreslí se po staru.
+ const postFx = window.makePostFx ? window.makePostFx(T, renderer) : null; let post = null;
  function render(s, dt) {
   // The first night stays at late golden hour / dusk, so the scene never goes black.
   // Druhá noc je opravdu noc (zombie dole): strop tmy roste až k .92, oheň v koši pak svítí.
@@ -642,6 +629,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   else { let dh = s.heading - shownHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); shownHeading += dh * Math.min(1, dt * 12); }
   player.rotation.y = shownHeading;
   contact.position.set(s.x, s.y + (s.level ? .01 : .004), s.z); contact.visible = !s.climbing || s.y < .3;
+  surf.update(s.d2 ? s.d2.rain : 0, dt, hemi);
   if (grass) grass.update(s.time, player.position); if (day2) day2.update(s, dt, cam.position); const stride = s.moving ? Math.sin(s.time * 14) : 0;
   const dbg = window.__survivorDebug || null; // QA only: {zoom, pose: 'run'|'pick'|'work'|'climb'}
   // Nejdřív se posadí s pokrčenými koleny, potom se opře a položí.
@@ -665,17 +653,19 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   if (sit) { body.position.y += -.5 * bend + (s.day>=2&&s.d2.beds?.37:.145) * lie; body.position.z = .68 * lie; }
   else body.position.z = 0;
   mark.visible = !!s.target && !s.busy; if (s.target) mark.position.set(s.target[0], s.target[1] + .03, s.target[2]);
-  if (pixel) pixel.render(scene, cam); else renderer.render(scene, cam);
+  const po = {msaa: quality.lod >= 3 ? 4 : 1, quality: quality.lod >= 3 ? 2 : 1};
+  if (pixel) pixel.render(scene, cam, post, po); else if (post) post.render(scene, cam, po); else renderer.render(scene, cam);
  }
  function project(p) { project3.set(...p).project(cam); return [(project3.x * .5 + .5) * mount.clientWidth, (-project3.y * .5 + .5) * mount.clientHeight]; }
  function ground(x, yy, level) { vec.set(x / mount.clientWidth * 2 - 1, -yy / mount.clientHeight * 2 + 1); ray.setFromCamera(vec, cam); plane.constant = -level; return ray.ray.intersectPlane(plane, hit) ? [hit.x, hit.z] : null; }
  // True when solid scenery sits between the camera and the survivor's chest.
  function occluded() { tmp.set(last.x, (last.y || 0) + 1, last.z); const d = tmp.distanceTo(cam.position); ray.set(cam.position, tmp.clone().sub(cam.position).normalize()); ray.far = d - .35; const r = ray.intersectObjects(occluders, false).length > 0; ray.far = Infinity; return r; }
  // ---------- quality: LOD (grass, undergrowth, pixel ratio) and shadow levels ----------
- let quality = {lod: 3, shadows: 2, filtr: 1};
+ let quality = {lod: 3, shadows: 2, filtr: 1, efekty: 1};
  function setQuality(q) {
-  const prev = quality, init = !!q.__init; quality = {lod: q.lod ?? quality.lod, shadows: q.shadows ?? quality.shadows, filtr: q.filtr ?? quality.filtr};
-  pixel = quality.filtr && filtrParam !== '0' ? pixelFx : null;
+  const prev = quality, init = !!q.__init; quality = {lod: q.lod ?? quality.lod, shadows: q.shadows ?? quality.shadows, filtr: q.filtr ?? quality.filtr, efekty: q.efekty ?? quality.efekty};
+  pixel = quality.filtr ? pixelFx : null; // ?filtr= z adresy řeší platform.js jako výchozí hodnotu přepínače
+  post = quality.efekty && quality.lod > 1 ? postFx : null; // na nejnižším detailu vždy vypnuto
   const lk = [0, .3, .6, .85, 1][quality.lod];
   if (grass) grass.setLod(quality.lod);
   for (const m of lodProps) m.count = Math.max(0, Math.round(m.userData.full * lk));
@@ -724,5 +714,5 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
    st.meshes++; if (o.isInstancedMesh) st.instanced++; if (o.castShadow) st.shadowCasters++; if (o.isSkinnedMesh) st.skinned++;
    o.getWorldPosition(v); const d = Math.hypot(v.x - f.x, v.z - f.z); if (d < 25) st.near25++; else st.far25++; if (d > 50) st.far50++;
    const k = (o.isInstancedMesh ? 'inst:' : '') + (o.geometry && o.geometry.type) + ':' + (o.material && o.material.name || ''); st.byKind[k] = (st.byKind[k] || 0) + 1; });
-  st.byKind = Object.fromEntries(Object.entries(st.byKind).sort((a, b) => b[1] - a[1]).slice(0, 12)); return st; }, perfCollect: on => { renderer.info.autoReset = !on; renderer.info.reset(); }, perfInfo: () => ({calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures}), shelfDebug: () => day2 && day2.shelfDebug ? day2.shelfDebug() : null, setPeople: l => { if (day2 && day2.setPeople) day2.setPeople(l); }, animDebug: () => day2 && day2.animDebug ? day2.animDebug() : null, setWires: e => { if (day2 && day2.setWires) day2.setWires(e); }, setEditorClip: y => { renderer.clippingPlanes = Number.isFinite(y) ? [new T.Plane(new T.Vector3(0, -1, 0), y)] : []; editorClipY = Number.isFinite(y) ? y : null; }, editorClip: () => editorClipY, setFloorPreview: p => { if (day2 && day2.setFloorPreview) day2.setFloorPreview(p); }, setTreeDeckPreview: p => { if (day2 && day2.setTreeDeckPreview) day2.setTreeDeckPreview(p); }, treeDeckDebug: () => day2 && day2.treeDeckDebug ? day2.treeDeckDebug() : null, setFloorRoofPreview: on => { if (day2 && day2.setFloorRoofPreview) day2.setFloorRoofPreview(on); }, wiresDebug: () => day2 && day2.wiresDebug ? day2.wiresDebug() : null, peopleDebug: () => day2 && day2.peopleDebug ? day2.peopleDebug() : [], canvas: renderer.domElement, trees: () => trunks.map(t => ({...t})), render, project, ground, occluded, obstacles, setQuality, setDesignerView, setDesignerPreview, designerPick, designerZoom, designerCamera:()=>({zoom:dZoom,dist:dDist,distT:dDistT,deck:dDeck?dDeck.id:null}), turnCamera:dir=>cameraTurn.turn(dir), cameraMovement:(dx,dz)=>window.CameraTurn.movement(dx,dz,cameraTurn.angle()), resetCamera:()=>{first=true;}, occlusionProbe:()=>{tmp.set(last.x,(last.y||0)+1,last.z);const d=tmp.distanceTo(cam.position);ray.set(cam.position,tmp.clone().sub(cam.position).normalize());ray.far=d-.35;ray.camera=cam;const hits=ray.intersectObjects(scene.children,true).filter(h=>h.object.isMesh&&h.object.visible).map(h=>({name:h.object.name||h.object.parent?.name||'',mat:h.object.material&&(h.object.material.name||h.object.material.type),inst:!!h.object.isInstancedMesh,which:h.object.material===barkMat?'barkMat':h.object.material===barkGlb?'barkGlb':h.object.material===barkPlain?'barkPlain':h.object.material===twigMat?'twigMat':h.object.material===glbNeedles?'glbNeedles':'other',pos:h.object.getWorldPosition(new T.Vector3()).toArray().map(v=>+v.toFixed(1)),fade:!!(h.object.material&&h.object.material.userData&&h.object.material.userData.nearFade),dist:+h.distance.toFixed(2),occ:occluders.includes(h.object)}));ray.far=Infinity;return {total:d,hits};},fadeAudit:()=>({hiddenTrees:bridgeSightTrees.filter(x=>!x.object.visible).length,trees:bridgeSightTrees.length,mats:Object.fromEntries([['barkMat',barkMat],['barkGlb',barkGlb],['barkPlain',barkPlain],['glbNeedles',glbNeedles],['twigMat',twigMat]].map(([n,m])=>[n,{transparent:m.transparent,opacity:m.opacity,visible:m.visible,fade:!!m.userData.nearFade}])),uPV:fadeU.uPV.value.toArray(),uTurn:fadeU.uTurn.value}),cameraState:()=>({focus:focus.toArray(),distance:dist,angle:cameraTurn.angle(),step:cameraTurn.step()}), get quality() { return {...quality}; }};
+  st.byKind = Object.fromEntries(Object.entries(st.byKind).sort((a, b) => b[1] - a[1]).slice(0, 12)); return st; }, perfCollect: on => { renderer.info.autoReset = !on; renderer.info.reset(); }, perfInfo: () => ({calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures}), shelfDebug: () => day2 && day2.shelfDebug ? day2.shelfDebug() : null, setPeople: l => { if (day2 && day2.setPeople) day2.setPeople(l); }, animDebug: () => day2 && day2.animDebug ? day2.animDebug() : null, setWires: e => { if (day2 && day2.setWires) day2.setWires(e); }, setEditorClip: y => { renderer.clippingPlanes = Number.isFinite(y) ? [new T.Plane(new T.Vector3(0, -1, 0), y)] : []; editorClipY = Number.isFinite(y) ? y : null; }, editorClip: () => editorClipY, setFloorPreview: p => { if (day2 && day2.setFloorPreview) day2.setFloorPreview(p); }, setTreeDeckPreview: p => { if (day2 && day2.setTreeDeckPreview) day2.setTreeDeckPreview(p); }, treeDeckDebug: () => day2 && day2.treeDeckDebug ? day2.treeDeckDebug() : null, setFloorRoofPreview: on => { if (day2 && day2.setFloorRoofPreview) day2.setFloorRoofPreview(on); }, wiresDebug: () => day2 && day2.wiresDebug ? day2.wiresDebug() : null, peopleDebug: () => day2 && day2.peopleDebug ? day2.peopleDebug() : [], canvas: renderer.domElement, effects: () => ({dostupne: !!postFx, zapnute: !!post, filtr: !!pixel, ...(postFx ? postFx.info() : {})}), trees: () => trunks.map(t => ({...t})), render, project, ground, occluded, obstacles, setQuality, setDesignerView, setDesignerPreview, designerPick, designerZoom, designerCamera:()=>({zoom:dZoom,dist:dDist,distT:dDistT,deck:dDeck?dDeck.id:null}), turnCamera:dir=>cameraTurn.turn(dir), cameraMovement:(dx,dz)=>window.CameraTurn.movement(dx,dz,cameraTurn.angle()), resetCamera:()=>{first=true;}, occlusionProbe:()=>{tmp.set(last.x,(last.y||0)+1,last.z);const d=tmp.distanceTo(cam.position);ray.set(cam.position,tmp.clone().sub(cam.position).normalize());ray.far=d-.35;ray.camera=cam;const hits=ray.intersectObjects(scene.children,true).filter(h=>h.object.isMesh&&h.object.visible).map(h=>({name:h.object.name||h.object.parent?.name||'',mat:h.object.material&&(h.object.material.name||h.object.material.type),inst:!!h.object.isInstancedMesh,which:h.object.material===barkMat?'barkMat':h.object.material===barkGlb?'barkGlb':h.object.material===barkPlain?'barkPlain':h.object.material===twigMat?'twigMat':h.object.material===glbNeedles?'glbNeedles':'other',pos:h.object.getWorldPosition(new T.Vector3()).toArray().map(v=>+v.toFixed(1)),fade:!!(h.object.material&&h.object.material.userData&&h.object.material.userData.nearFade),dist:+h.distance.toFixed(2),occ:occluders.includes(h.object)}));ray.far=Infinity;return {total:d,hits};},fadeAudit:()=>({hiddenTrees:bridgeSightTrees.filter(x=>!x.object.visible).length,trees:bridgeSightTrees.length,mats:Object.fromEntries([['barkMat',barkMat],['barkGlb',barkGlb],['barkPlain',barkPlain],['glbNeedles',glbNeedles],['twigMat',twigMat]].map(([n,m])=>[n,{transparent:m.transparent,opacity:m.opacity,visible:m.visible,fade:!!m.userData.nearFade}])),uPV:fadeU.uPV.value.toArray(),uTurn:fadeU.uTurn.value}),cameraState:()=>({focus:focus.toArray(),distance:dist,angle:cameraTurn.angle(),step:cameraTurn.step()}), get quality() { return {...quality}; }};
 };

@@ -3,11 +3,11 @@
 // Marta (second survivor, skinned MPFB rig) and her small higher platform with bed and roof, rain.
 // Everything is driven by the game state from platform.js (s.d2 = day-two state).
 window.makeDay2Scene = function (ctx) {
- const {T, scene, box, beamBetween, boards, beam, rung, iron, col, barkMat, decal, shadeTex, plan, TX, TZ, obstacles, occluders, assets, rand} = ctx;
+ const {T, surf, scene, box, beamBetween, boards, beam, rung, iron, col, barkMat, decal, shadeTex, plan, TX, TZ, obstacles, occluders, assets, rand} = ctx;
  const P = plan.day2, rr = (a, b) => a + (b - a) * rand();
  const root = new T.Group(); root.visible = false; scene.add(root);
- const logMat = barkMat.clone(); logMat.vertexColors = false; logMat.color = col(0x8a7a66);
- const cutMat = new T.MeshStandardMaterial({color: col(0xc9a77a), roughness: .9});
+ const logMat = surf.bark(0xb0a28c, {rep: [1, 1.6], trunk: 0, moss: .7});
+ const cutMat = surf.cut(0xe2c49a);
  const logGeo = new T.CylinderGeometry(.13, .15, 1.6, 12); logGeo.rotateZ(Math.PI / 2);
  function logMesh(g, x, y, z, yaw, len = 1, r = 1) { const m = new T.Mesh(logGeo, [logMat, cutMat, cutMat]); m.position.set(x, y, z); m.rotation.y = yaw; m.scale.set(len, r, r); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
  // CylinderGeometry groups: 0 side, 1 top cap, 2 bottom cap
@@ -15,24 +15,24 @@ window.makeDay2Scene = function (ctx) {
  const deadwood = P.logs.map(([x, , z], i) => { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rr(0, 3.1); root.add(g);
   const logs = []; for (let k = 0; k < P.perPile; k++) logs.push(logMesh(g, (k % 2 - .5) * .3, .14 + Math.floor(k / 2) * .24, (k % 2) * .04, rr(-.12, .12), rr(.85, 1.05)));
   // the rotten stump end they were cut from
-  logMesh(g, 0, .2, -.6, .05, 1.9, 1.35).material = [logMat, new T.MeshStandardMaterial({color: col(0x6e5a44), roughness: 1}), logMat];
+  logMesh(g, 0, .2, -.6, .05, 1.9, 1.35).material = [logMat, surf.cut(0x8a7458), logMat];
   decal(x, z, 2.4, 1.8, .45); obstacles.push({x: x - .6 * Math.sin(g.rotation.y), z: z - .6 * Math.cos(g.rotation.y), r: .35, lv: 0, d2: true}); /* pařez: lokální (0, -.6) otočený o yaw */ return logs; });
  // ---------- fire pit: stone ring, logs, flames, light ----------
  // oheň je nahoře na plošině – v železném koši na nožkách, aby nechytla prkna
  const basket = new T.Group(); basket.position.set(...P.fire); root.add(basket);
- { const bowl = new T.Mesh(new T.CylinderGeometry(.36, .22, .26, 18, 1, true), new T.MeshStandardMaterial({color: col(0x3a332e), metalness: .6, roughness: .55, side: T.DoubleSide})); bowl.position.y = .34; bowl.castShadow = true; basket.add(bowl);
+ { const bowl = new T.Mesh(new T.CylinderGeometry(.36, .22, .26, 18, 1, true), surf.metal(0x5a524a, {rep: [3, 1], paint: .9}, {side: T.DoubleSide})); bowl.position.y = .34; bowl.castShadow = true; basket.add(bowl);
   const bot = new T.Mesh(new T.CircleGeometry(.22, 16), bowl.material); bot.rotation.x = -Math.PI / 2; bot.position.y = .215; basket.add(bot);
   for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283; beamBetween(basket, [Math.cos(a) * .2, .22, Math.sin(a) * .2], [Math.cos(a) * .3, 0, Math.sin(a) * .3], .03, .03, iron); }
-  const plate = new T.Mesh(new T.CircleGeometry(.48, 20), new T.MeshStandardMaterial({color: col(0x55504a), roughness: .9})); plate.rotation.x = -Math.PI / 2; plate.position.y = .012; plate.receiveShadow = true; basket.add(plate); }
+  const plate = new T.Mesh(new T.CircleGeometry(.48, 20), surf.metal(0x6a645c)); plate.rotation.x = -Math.PI / 2; plate.position.y = .012; plate.receiveShadow = true; basket.add(plate); }
  const fire = new T.Group(); fire.position.set(P.fire[0], P.fire[1] + .24, P.fire[2]); root.add(fire);
  const fireLogs = [0, 1, 2, 3].map(i => { const m = logMesh(fire, 0, .1, 0, i * .8, .2, .4); m.rotation.z = .35; m.position.set(Math.cos(i * .8 + 1) * .12, .1, Math.sin(i * .8 + 1) * .12); return m; });
  const ash = new T.Mesh(new T.CircleGeometry(.24, 20), new T.MeshStandardMaterial({color: col(0x2a2622), roughness: 1})); ash.rotation.x = -Math.PI / 2; ash.position.y = .012; fire.add(ash);
  const flameTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 92, 2, 32, 80, 60); r.addColorStop(0, 'rgba(255,250,210,1)'); r.addColorStop(.25, 'rgba(255,190,80,.9)'); r.addColorStop(.6, 'rgba(230,90,30,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.beginPath(); g.ellipse(32, 80, 26, 48, 0, 0, 6.3); g.fill(); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; })();
- const flames = [0, 1, 2, 3, 4].map(i => { const f = new T.Sprite(new T.SpriteMaterial({map: flameTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false})); f.position.set(rr(-.1, .1), .35, rr(-.1, .1)); f.userData.ph = i * 1.7; fire.add(f); return f; });
+ const flames = [0, 1, 2, 3, 4].map(i => { const f = new T.Sprite(new T.SpriteMaterial({map: flameTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false})); if (window.PostFx) window.PostFx.glow(f.material, 3.2); f.position.set(rr(-.1, .1), .35, rr(-.1, .1)); f.userData.ph = i * 1.7; fire.add(f); return f; });
  const fireLight = new T.PointLight(col(0xff9a4a), 0, 9, 1.6); fireLight.position.set(0, .7, 0); fire.add(fireLight);
  const atmosphere = window.Atmosphere ? window.Atmosphere.create({T, scene, col, fireLight, firePos: P.fire}) : null; // denní doba, mlha, oheň se stínem
  const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(200,196,186,.55)'); r.addColorStop(1, 'rgba(200,196,186,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); return t; })();
- const smoke = Array.from({length: 14}, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false, opacity: 0})); s.userData.t = i / 14; fire.add(s); return s; });
+ const smoke = Array.from({length: 14}, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false, opacity: 0})); if (window.PostFx) window.PostFx.glow(s.material, .3); s.userData.t = i / 14; fire.add(s); return s; });
  const fireObs = {x: P.fire[0], z: P.fire[2], r: .36, lv: 1, d2: true}; obstacles.push(fireObs);
  // ---------- sawhorse + log stock ----------
  const saw = new T.Group(); saw.position.set(...P.saw); saw.rotation.y = Math.PI / 2; root.add(saw);
@@ -40,7 +40,7 @@ window.makeDay2Scene = function (ctx) {
  for (const sx of [-.45, .45]) for (const sz of [-1, 1]) beamBetween(sawFrame, [sx, 0, sz * .28], [sx, .72, sz * .04], .06, .06, beam);
  box(sawFrame, 0, .74, 0, 1.05, .09, .12, beam);
  const sawLog = logMesh(saw, 0, .86, 0, 0, .75, .8);
- const bladeMat = new T.MeshStandardMaterial({color: col(0x9aa0a4), metalness: .7, roughness: .35});
+ const bladeMat = surf.metal(0xb4babe, {paint: .35}, {roughness: .4});
  const sawBlade = new T.Group(); box(sawBlade, 0, 0, 0, .55, .08, .005, bladeMat, false); box(sawBlade, -.33, .02, 0, .14, .05, .03, beam); sawBlade.position.set(.1, 1.02, .02); saw.add(sawBlade);
  const stock = new T.Group(); stock.position.set(P.saw[0] + .02, P.saw[1], P.saw[2] - .88); root.add(stock);
  const stockLogs = Array.from({length: 6}, (_, k) => logMesh(stock, (k % 3 - 1) * .26, .14 + Math.floor(k / 3) * .25, 0, Math.PI / 2 + rr(-.08, .08), .42));
@@ -53,10 +53,10 @@ window.makeDay2Scene = function (ctx) {
  const bed = new T.Group(); bed.position.set(...gardenPos); root.add(bed);
  const [gw, gd] = P.gardenSize;
  for (const [x, z, w, d] of [[0, -gd / 2, gw, .06], [0, gd / 2, gw, .06], [-gw / 2, 0, .06, gd], [gw / 2, 0, .06, gd]]) box(bed, x, .14, z, w + .06, .28, d + .06, boards[2]);
- const soilMat = new T.MeshStandardMaterial({color: col(0x3b2a1e), roughness: 1});
+ const soilMat = surf.earth(0x8a6a50);
  const soil = box(bed, 0, .13, 0, gw - .04, .12, gd - .04, soilMat);
  const furrows = []; for (let r = 0; r < 3; r++) furrows.push(box(bed, 0, .2, (r - 1) * gd * .3, gw - .2, .05, .14, soilMat));
- const leafMat = new T.MeshStandardMaterial({color: col(0x4d7a2e), roughness: .8, side: T.DoubleSide});
+ const leafMat = surf.leaf(new T.MeshStandardMaterial({color: col(0x4d7a2e), roughness: .8, side: T.DoubleSide}), .6);
  const leafGeo = new T.SphereGeometry(.1, 7, 5); leafGeo.scale(1, .55, 1);
  const plants = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const p = new T.Group(); p.position.set((c - 1.5) * gw * .22, .2, (r - 1) * gd * .3);
   for (let k = 0; k < 5; k++) { const l = new T.Mesh(leafGeo, leafMat); const a = k * 1.256; l.position.set(Math.cos(a) * .07, .06 + (k % 2) * .05, Math.sin(a) * .07); l.rotation.set(rand() * .6, a, rand() * .5); l.castShadow = true; p.add(l); }
@@ -75,7 +75,7 @@ window.makeDay2Scene = function (ctx) {
  for (const [px, pz] of [[x0 + .05, z1 - .05], [x0 + .05, z0 + .05]]) box(deck2, px, H + .4, pz, .06, .8, .06, beam);
  box(deck2, x0 + .05, H + .78, (z0 + z1) / 2, .05, .05, z1 - z0, beam); box(deck2, (x0 + x1) / 2, H + .78, z1 - .05, x1 - x0, .05, .05, beam);
  // útulnost Martina obydlí (bez kolizí, nic neblokuje): tkaný koberec v nové severozápadní části, lucerna na rohovém sloupku, svazek bylin na zábradlí
- { const rugM = new T.MeshStandardMaterial({color: col(0x8c4a32), roughness: 1}), rugB = new T.MeshStandardMaterial({color: col(0xc99a5a), roughness: 1});
+ { const rugM = surf.cloth(0x9c5238, {tile: [.3, .3], fold: .2}), rugB = surf.cloth(0xc99a5a, {tile: [.3, .3], fold: .2});
   box(deck2, x0 + 1.05, H + .006, z0 + .95, 1.3, .012, .95, rugM); for (const dz of [-.36, .36]) box(deck2, x0 + 1.05, H + .013, z0 + .95 + dz, 1.22, .006, .07, rugB);
   const lamp = new T.Group(); lamp.position.set(x0 + .14, H + .74, z0 + .14); deck2.add(lamp); box(lamp, 0, 0, 0, .14, .16, .14, iron);
   const glow = new T.Mesh(new T.BoxGeometry(.09, .11, .09), new T.MeshBasicMaterial({color: col(0xffc46a), fog: false})); lamp.add(glow);
@@ -95,8 +95,8 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  // bed: plank frame + mattress of moss + blanket
  const bedG = new T.Group(); bedG.position.set(x0 + .48, H, (z0 + z1) / 2 - .05); hut.add(bedG);
  box(bedG, 0, .1, 0, .8, .08, 1.75, boards[1]); for (const [x, z] of [[-.36, -.8], [.36, -.8], [-.36, .8], [.36, .8]]) box(bedG, x, .05, z, .07, .1, .07, beam);
- box(bedG, 0, .17, 0, .7, .07, 1.65, new T.MeshStandardMaterial({color: col(0x5c6b3a), roughness: 1}));
- box(bedG, 0, .22, .2, .74, .05, 1.1, new T.MeshStandardMaterial({color: col(0x8a3b2c), roughness: .95}));
+ box(bedG, 0, .17, 0, .7, .07, 1.65, surf.cloth(0x66763f));
+ box(bedG, 0, .22, .2, .74, .05, 1.1, surf.cloth(0x984432, {fold: 1.1}));
  // roof: slanted boards on two posts
  const roof = new T.Group(); hut.add(roof);
  for (const [px, pz] of [[x1 - .1, z0 + .1], [x1 - .1, z1 - .1]]) box(roof, px, H + .85, pz, .08, 1.7, .08, beam);
@@ -195,8 +195,8 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  }
  const sites=window.Campaign.sites;
  const group=(p)=>{const g=new T.Group();g.position.set(...p);root.add(g);return g;};
- const surface=(c)=>new T.MeshStandardMaterial({color:col(c),roughness:.92});
- const tarpMat=surface(0x59614a), rock=surface(0x8c8275), earth=surface(0x60432f), metal=surface(0xa6a39a), red=surface(0x99392a);
+ const wood=c=>surf.wood(c),cloth=c=>surf.cloth(c),surface=c=>surf.dress(new T.MeshStandardMaterial({color:col(c),roughness:.92}),{tint:.12,edge:.6}); // materiály s reliéfem: materials.js
+ const newTarp=()=>surf.cloth(0x68704f,{fold:1,moss:.25,wet:.35}),tarpMat=newTarp(), rock=surf.stone(0xc4b8a6), earth=surf.earth(0xa88468), metal=surf.metal(0xb4b0a4,{paint:.45}), red=surf.paint(0x9c3a2a);
  const debris={stones:group(sites.stones),tarp:group(sites.tarp),soil:group(sites.soil),cans:group(sites.cans)};
  // ---------- den 4: potok se sudem a vědrem; sběrač dešťovky pod střechou ----------
  const waterMat=new T.MeshStandardMaterial({color:col(0x1f3c46),emissive:col(0x0a1a20),roughness:.06,metalness:.45,transparent:true,opacity:.94});
@@ -207,10 +207,10 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  const brookFx=window.makeBrook?window.makeBrook({T,col,group:brook,assets}):null;
  if(!brookFx){const shape=new T.Mesh(new T.PlaneGeometry(1.1,31,1,40),waterMat);shape.rotation.x=-Math.PI/2;shape.position.y=.055;brook.add(shape);}
  decal(sites.brook[0]+.55,9,2.2,31,.5);
- const barrelMat=new T.MeshStandardMaterial({color:col(0x6a4a2c),roughness:.85}),hoop=new T.MeshStandardMaterial({color:col(0x3b3835),roughness:.5,metalness:.7});
+ const barrelMat=surf.wood(0xb08c62,{rep:[2,.6],moss:.3}),hoop=surf.metal(0x5c5850,{paint:.9});
  function barrel(g,y=0){const b=new T.Group();b.position.y=y;g.add(b);const body=new T.Mesh(new T.CylinderGeometry(.24,.22,.62,16),barrelMat);body.position.y=.31;body.castShadow=body.receiveShadow=true;b.add(body);
   for(const h of [.1,.52]){const r=new T.Mesh(new T.TorusGeometry(.235,.014,6,20),hoop);r.rotation.x=Math.PI/2;r.position.y=h;b.add(r);}return b;}
- function bucket(g,x,z){const m=new T.Mesh(new T.CylinderGeometry(.12,.09,.2,12,1,true),new T.MeshStandardMaterial({color:col(0x8a8a86),metalness:.6,roughness:.45,side:T.DoubleSide}));m.position.set(x,.1,z);m.castShadow=true;g.add(m);return m;}
+ function bucket(g,x,z){const m=new T.Mesh(new T.CylinderGeometry(.12,.09,.2,12,1,true),surf.metal(0x9c9c98,{rep:[2,1]},{side:T.DoubleSide}));m.position.set(x,.1,z);m.castShadow=true;g.add(m);return m;}
  const brookFind=group(sites.brook);{const b=barrel(brookFind);b.rotation.z=Math.PI/2;b.position.set(-.1,.24,0);bucket(brookFind,.35,.3);}
  const collector=group(sites.collector);
  { box(collector,0,.09,0,.62,.18,.62,boards[0]);barrel(collector,.18);
@@ -219,8 +219,8 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  const collectorWater=collector.getObjectByName('hladina');
  obstacles.push({x:sites.collector[0],z:sites.collector[2],r:.26,lv:1,d2:true,need:'collector'});
  // Vodní kolo s dynamem u potoka: kolo stojí v proudu (osa napříč, otáčí se), dynamo s mosazným konektorem na břehu (svorka zdroje).
- const brass=new T.MeshStandardMaterial({color:col(0xc79a3a),roughness:.45,metalness:.55});
- const rust0=surface(0x7a4a36),wheelG=group(sites.wheel);wheelG.visible=false;let wheelRot=null;
+ const brass=surf.dress(new T.MeshStandardMaterial({color:col(0xc79a3a),roughness:.4,metalness:.7}),{wet:.1});
+ const rust0=surf.paint(0x7d4e3c,{tile:[1.1,1.1]}),wheelG=group(sites.wheel);wheelG.visible=false;let wheelRot=null;
  { box(wheelG,.05,.14,0,.5,.28,.34,iron);box(wheelG,.05,.3,0,.36,.04,.26,metal);box(wheelG,.32,.2,0,.5,.05,.07,beam);
    const term=new T.Mesh(new T.SphereGeometry(.05,10,8),brass);term.position.set(.05,.45,0);wheelG.add(term);box(wheelG,.05,.38,0,.04,.14,.04,metal);
    box(wheelG,.62,.12,0,.08,.24,.5,beam);box(wheelG,1.3,.12,0,.08,.24,.5,beam);
@@ -231,7 +231,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  // Obrana (defense.js) na zemi vedle nástupu k žebříku: kůly vlevo, poplach vpravo, zábrana jako dvě křídla s volným průchodem. Nic neblokuje pohyb; kabel od kola vede po zemi pod šňůrou s plechovkami (x ≈ 1).
  // Opotřebené kusy se kácejí, rozbitá zábrana zůstane ležet.
  const defG={},defPiece=(id,build)=>{const g=new T.Group();g.visible=false;(defG[id]||=[]).push(g);root.add(g);build(g);return g;};
- const tipM=surface(0xc9a77a),cans=[];
+ const tipM=surf.wood(0xe2c79c),cans=[];
  for(let i=0;i<9;i++)defPiece('stakes',g=>{g.position.set(-4+i*.145,0,1.55+(i%2)*.16-Math.abs(i-4)*.03);
    const h=.85+(i*7%4)*.07,m=new T.Mesh(new T.CylinderGeometry(.05,.06,h,8),logMat),t=new T.Mesh(new T.ConeGeometry(.05,.2,8),tipM);m.position.y=h/2;t.position.y=h+.1;m.castShadow=t.castShadow=true;g.add(m,t);g.userData.lean=.42;});
  for(const x of [.4,1.5,2.6])defPiece('alarm',g=>{g.position.set(x,0,1.15);box(g,0,.42,0,.08,.84,.08,beam);g.userData.lean=0;
@@ -255,7 +255,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  // Rozcestník ke skladu na východním okraji a ošetřovna zavěšená před předním okrajem dílny (depot.js).
  const roadG=group([(sites.depotRoad?.[0]??14.2)+.9,0,(sites.depotRoad?.[2]??-2.6)-.5]),infirmG=group([-2.68,2.96,plan.front+.42]);roadG.visible=infirmG.visible=false;
  { box(roadG,0,.75,0,.1,1.5,.1,beam);const a=box(roadG,.14,1.28,.06,.78,.2,.04,boards[0]);a.rotation.z=.05;box(roadG,.1,1.0,.06,.6,.16,.04,boards[2]);
-  const linen=new T.MeshStandardMaterial({color:col(0xd8d0bd),roughness:.95}),wool=new T.MeshStandardMaterial({color:col(0x6f8a70),roughness:.95}),mark=new T.MeshStandardMaterial({color:col(0x4f8a5a),roughness:.8});
+  const linen=cloth(0xd0c8b4),wool=cloth(0x6f8a70),mark=new T.MeshStandardMaterial({color:col(0x4f8a5a),roughness:.8});
   for(let i=0;i<4;i++)box(infirmG,0,.02,-.3+i*.2,1.6,.06,.18,boards[i%3]);
   for(const x of [-.7,.7]){beamBetween(infirmG,[x,0,.34],[x,-.72,-.4],.06,.06,beam);box(infirmG,x,.62,.36,.06,1.26,.06,beam);}
   box(infirmG,0,.52,.36,1.4,.05,.05,beam);box(infirmG,0,.17,.02,1.36,.14,.56,linen);box(infirmG,.2,.26,.02,.94,.05,.6,wool);box(infirmG,-.52,.28,.02,.26,.1,.42,linen);
@@ -264,7 +264,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  const beaconG=group([plan.left-.12,2.35,plan.front+.12]);beaconG.visible=false;
  const beaconRefl=new T.Group(),beaconBulbM=new T.MeshBasicMaterial({color:0x4a3f30}),beaconLight=new T.PointLight(col(0xffd890),0,26,1.3);beaconLight.castShadow=false;
  box(radioG,0,.16,0,.34,.32,.26,boards[1]);box(radioG,0,.4,0,.3,.17,.18,metal);box(radioG,.09,.4,.1,.07,.07,.02,brass);box(radioG,-.07,.42,.1,.12,.02,.02,beam);box(radioG,-.13,.82,-.05,.018,.72,.018,metal);
- box(parcelG,0,.2,0,.62,.4,.46,boards[0]);box(parcelG,0,.42,0,.68,.05,.52,new T.MeshStandardMaterial({color:col(0x9a4a32),roughness:.9}));box(parcelG,0,.24,0,.08,.42,.55,brass);
+ box(parcelG,0,.2,0,.62,.4,.46,boards[0]);box(parcelG,0,.42,0,.68,.05,.52,cloth(0x9a4a32));box(parcelG,0,.24,0,.08,.42,.55,brass);
  { box(beaconG,0,1.7,0,.13,3.4,.13,beam);box(beaconG,.2,.45,-.2,.5,.08,.08,beam);box(beaconG,.2,.75,-.2,.08,.08,.5,beam);
   for(let i=0;i<5;i++)box(beaconG,0,.9+i*.42,.08,.36,.05,.05,boards[i%3]);
   box(beaconG,0,3.42,0,.62,.06,.62,boards[1]);for(const [x,z] of [[-.27,-.27],[.27,-.27],[-.27,.27],[.27,.27]])box(beaconG,x,3.7,z,.05,.52,.05,beam);box(beaconG,0,3.99,0,.74,.07,.74,metal);
@@ -289,7 +289,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  for(let i=0;i<14;i++){const m=new T.Mesh(new T.SphereGeometry(.035,6,5),new T.MeshBasicMaterial({color:col(0xf4e08a)}));m.userData={a:i*.9,r:.45+(i%5)*.16,h:.35+(i%4)*.22,sp:.5+(i%3)*.25};glowG.add(m);glowDots.push(m);}
  // ---------- den 5: lesní kůlna s rudým hadrem ----------
  const shed=group([sites.shed[0]-.3,0,sites.shed[2]-1.2]);
- { const plank=surface(0x5b4a3a),roofM=surface(0x3f3a33),rag=new T.MeshStandardMaterial({color:col(0xa8281e),roughness:.9,side:T.DoubleSide});
+ { const plank=surf.wood(0x9a8468,{moss:.5,tile:[1.1,1.3]}),roofM=surf.wood(0x7a7060,{moss:1}),rag=surf.cloth(0xa8281e,{},{side:T.DoubleSide});
    for(const [x,z,w,dd] of [[0,-.7,1.6,.08],[-.78,0,.08,1.4],[.78,0,.08,1.4]])box(shed,x,.75,z,w,1.5,dd,plank);
    box(shed,-.48,.75,.7,.64,1.5,.08,plank);box(shed,.48,.75,.7,.64,1.5,.08,plank);
    const door=box(shed,0,.66,.98,.34,1.3,.05,boards[2]);door.rotation.y=-1.1;door.position.x=.22;
@@ -302,7 +302,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  obstacles.push({x:shed.position.x,z:shed.position.z,r:.8,lv:0,d2:true});
  // okolí kůlny: ohniště z kamenů, špalek a krabice – místo působí jako opuštěný tábor hluboko v lese (jen vzhled; kolize má jen kůlna)
  const shedYard=group([sites.shed[0],0,sites.shed[2]]);
- {const stoneM=surface(0x77736a);for(let i=0;i<7;i++){const a=i*Math.PI*2/7,st=new T.Mesh(new T.DodecahedronGeometry(.13+.03*(i%3)),stoneM);st.position.set(2.1+Math.cos(a)*.38,.1,.4+Math.sin(a)*.38);st.castShadow=true;shedYard.add(st);}
+ {const stoneM=surf.stone(0xaaa598);for(let i=0;i<7;i++){const a=i*Math.PI*2/7,st=new T.Mesh(new T.DodecahedronGeometry(.13+.03*(i%3)),stoneM);st.position.set(2.1+Math.cos(a)*.38,.1,.4+Math.sin(a)*.38);st.castShadow=true;shedYard.add(st);}
   box(shedYard,2.1,.05,.4,.4,.06,.4,surface(0x2b2622));box(shedYard,-1.9,.22,.9,.5,.44,.5,boards[0]);box(shedYard,-2.5,.14,.2,.42,.28,.38,boards[1]);box(shedYard,2.9,.12,1.7,1.1,.22,.2,boards[2]);}
  const shedFlag=shed.getObjectByName('hadr'),shedCrate=shed.getObjectByName('bedna'),shedNote=shed.getObjectByName('vzkaz');
  for(let i=0;i<5;i++){const m=new T.Mesh(new T.DodecahedronGeometry(.15+i*.013),rock);m.position.set(Math.sin(i*2)*.38,.13,Math.cos(i*2)*.25);m.rotation.set(i,0,i);m.castShadow=true;debris.stones.add(m);}
@@ -316,14 +316,14 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  // za daným bodem narazil na svislou osu kmene v poloměru TRUNK_CUT; zbytek podlahy a plátna zůstává průsvitný a viditelný (postel nelevituje). Plně krycí stav (opacity 1) se nemění.
  const TRUNK_CUT = .62, trunkCutU = {value: new T.Vector3(TX, TZ, TRUNK_CUT)};
  function cutAroundTrunk(m) {
-  m.userData.trunkCut = true; const prev = m.onBeforeCompile;
+  m.userData.trunkCut = true; const prev = m.onBeforeCompile, key0 = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); sh.uniforms.uTrunk = trunkCutU;
    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
    sh.fragmentShader = 'uniform vec3 uTrunk; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
  if (opacity < .95) { vec3 dW = vWP - cameraPosition; vec2 dd = dW.xz, a = uTrunk.xy - vWP.xz; float l2 = dot(dd, dd);
   if (l2 > 1e-4) { float tt = dot(a, dd) / l2; if (tt > 0. && length(a - tt * dd) < uTrunk.z) discard; } }`); };
-  m.customProgramCacheKey = () => 'trunkCut1'; return m; }
- const coverMat=cutAroundTrunk(tarpMat.clone());coverMat.transparent=true; // plátno dílny se zprůhlední, když hráč stojí pod ním nebo na patrech za ním (jinak schová Martinu plošinu a žebřík)
+  m.customProgramCacheKey = () => 'trunkCut1' + key0; return m; }
+ const coverMat=cutAroundTrunk(newTarp());coverMat.transparent=true; // plátno dílny se zprůhlední, když hráč stojí pod ním nebo na patrech za ním (jinak schová Martinu plošinu a žebřík)
 for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMat);b.rotation.z=.127;}
  // ---------- hráčova plošina (BaseLayout.decks.player): paluba kolem hlavního kmene, skutečný žebřík z Martiny plošiny ----------
  const playerFade={mats:[],k:1};
@@ -342,7 +342,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   box(g,(l+r)/2,y+.85,b+.06,r-l,.06,.06,beam);box(g,(l+r)/2,y+.85,f-.06,r-l,.06,.06,beam);box(g,r-.06,y+.85,(b+f)/2,.06,.06,f-b,beam);
   if(gap[0]-b>.15)box(g,l+.06,y+.85,(b+gap[0])/2,.06,.06,gap[0]-b,beam);if(f-gap[1]>.15)box(g,l+.06,y+.85,(gap[1]+f)/2,.06,.06,f-gap[1],beam);
   // žebřík z Martiny plošiny: světlé sloupky přesahující palubu a příčle přesně na nich (dřív příčle plavaly pod sloupky)
-  const top=[to[0],to[1]+.95,to[2]],railM=surface(0xb98f55),rungM=surface(0xdcb87c),len=Math.hypot(top[0]-from[0],top[1]-from[1]),rungs=Math.max(4,Math.floor(len/.3));
+  const top=[to[0],to[1]+.95,to[2]],railM=wood(0xc6a878),rungM=wood(0xdcc49c),len=Math.hypot(top[0]-from[0],top[1]-from[1]),rungs=Math.max(4,Math.floor(len/.3));
   const ladder=new T.Group();g.add(ladder);playerFade.ladder=ladder;
   for(const side of [-.26,.26])beamBetween(ladder,[from[0],from[1],from[2]+side],[top[0],top[1],top[2]+side],.11,.08,railM);
   for(let i=1;i<=rungs;i++){const t=(i-.5)/rungs,r2=new T.Mesh(new T.CylinderGeometry(.035,.035,.56,8),rungM);r2.rotation.x=Math.PI/2;r2.position.set(from[0]+(top[0]-from[0])*t,from[1]+(top[1]-from[1])*t,from[2]);r2.castShadow=true;ladder.add(r2);}
@@ -359,7 +359,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   return g;
  }
  // ---------- visuté lávky a plošiny kolem sousedních smrků ----------
- const ropeMat=surface(0x8b7650);
+ const ropeMat=surf.cloth(0xa58f64,{fold:0});
  function treeDeck(w){
   const g=group([0,0,0]),[l,b,r,f]=w.rect,y=w.y,[tx,tz]=w.tree,n=Math.max(5,Math.round((f-b)/.24));
   for(let i=0;i<n;i++)occluders.push(box(g,(l+r)/2,y-.05,b+(i+.5)*(f-b)/n,r-l,.1,(f-b)/n-.012,boards[i%boards.length]));
@@ -377,7 +377,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
     radiusAt=hy=>{if(!trunkMesh)return (w.trunkR||.4)*.9;const pos=trunkMesh.geometry.attributes.position,v=new T.Vector3(),out=[];
      for(let k=0;k<pos.count;k++){v.fromBufferAttribute(pos,k).applyMatrix4(trunkMesh.matrixWorld);if(Math.abs(v.y-(y+hy))<.4){const d=Math.hypot(v.x-tx,v.z-tz);if(d<1.2)out.push(d);}}
      out.sort((p,q)=>p-q);return out.length>=6?out[out.length>>1]:(w.trunkR||.4)*.9;},
-    R0=radiusAt(.15),R1=radiusAt(.6),lashM=surface(0x6e5a3a);
+    R0=radiusAt(.15),R1=radiusAt(.6),lashM=surf.cloth(0x8a744e,{fold:0});
    // bez nákrutu: skutečný kmen se k palubě už sám napojí; jen lana těsně na něm (poloměr naměřený ve výšce každého lana)
    for(const hy of [.55,.72]){const rr2=radiusAt(hy),rb=new T.Mesh(new T.TorusGeometry(rr2+.008,.022,6,24),lashM);rb.rotation.x=Math.PI/2;rb.position.set(tx,y+hy,tz);g.add(rb);}
    g.userData.trunkMeasured=[R0,R1];window.__trunkMeasured=(window.__trunkMeasured||{});window.__trunkMeasured[w.id]=[+R0.toFixed(3),+R1.toFixed(3)];}
@@ -411,7 +411,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  // V designéru je střecha průsvitná (postavená) nebo modrý stín (ještě nepostavená), když hráč stojí na plošině, zprůhlední se.
  const roofTint=col(0xa9d6ff);let designerDeckId=null;
  const roofs=BL.list.filter(w=>w.roofable&&w.id!=='workshop').map(w=>{
-  const [l,b,r,f]=w.rect,y=w.y,cx=(l+r)/2,cz=(b+f)/2,mat=tarpMat.clone();mat.transparent=true;mat.side=T.DoubleSide;
+  const [l,b,r,f]=w.rect,y=w.y,cx=(l+r)/2,cz=(b+f)/2,mat=newTarp();mat.transparent=true;mat.side=T.DoubleSide;
   const g=group([0,0,0]),sheet=box(g,cx,y+2.12,cz,r-l+.4,.04,f-b+.4,mat,false);sheet.rotation.z=-.09;
   const frame=new T.Group(),posts=BL.roofPosts(w.id);g.add(frame);
   for(const [x,z] of posts){box(frame,x,y+1.07,z,.09,2.14,.09,beam);obstacles.push({x,z,r:.1,lv:w.level,d2:true,roof:w.id});}
@@ -424,10 +424,10 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
    o.mat.opacity=o.k;o.mat.depthWrite=o.k>.9;o.mat.color.copy(built?o.base:roofTint);}}
  // ---------- nábytek (Campaign.furnitureView) ----------
  const furnGroup=new T.Group();root.add(furnGroup);
- const woodM=boards.slice(0,3),clothM=surface(0x7a4a36),flameMat=new T.MeshBasicMaterial({color:col(0xffb04a),fog:false});
+ const woodM=boards.slice(0,3),clothM=cloth(0x864f3a),flameMat=new T.MeshBasicMaterial({color:col(0xffb04a),fog:false});if(window.PostFx)window.PostFx.glow(flameMat,4);
  const torchLight=new T.PointLight(col(0xffa24a),0,7,1.7);torchLight.castShadow=false;root.add(torchLight);
- const bunkM=surface(0xd8c89a),blanketM=surface(0x9a4a3a),pillowM=surface(0xefe6cc);
- const solarGlass=new T.MeshStandardMaterial({color:col(0x1f3a58),roughness:.25,metalness:.6});
+ const bunkM=cloth(0xcdbd90),blanketM=cloth(0x9a4a3a),pillowM=cloth(0xdcd3ba);
+ const solarGlass=surf.dress(new T.MeshStandardMaterial({color:col(0x1f3a58),roughness:.2,metalness:.6}),{wet:.1});
  function furnModel(type){const g=new T.Group();
   if(type==='cauldron'){const pot=new T.Mesh(new T.CylinderGeometry(.23,.16,.28,16,1,true),iron);pot.position.y=.24;pot.castShadow=true;g.add(pot);const rim=new T.Mesh(new T.TorusGeometry(.23,.025,8,16),metal);rim.rotation.x=Math.PI/2;rim.position.y=.38;g.add(rim);for(const x of [-.22,.22])box(g,x,.32,0,.06,.05,.1,metal);const fl=new T.Mesh(new T.ConeGeometry(.12,.22,6),flameMat);fl.position.y=.1;fl.name='cauldronFlame';g.add(fl);}
   else if(type==='chair'){for(const x of [-.17,.17])for(const z of [-.17,.17])box(g,x,.17,z,.05,.34,.05,beam);box(g,0,.36,0,.42,.05,.4,woodM[1]);box(g,0,.62,-.18,.42,.4,.04,woodM[0]);for(const x of [-.17,.17])box(g,x,.5,-.17,.05,.4,.05,beam);}
@@ -555,7 +555,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
    for(const sg of [-1,1]){const r=new T.Mesh(new T.CylinderGeometry(.035,.035,len,6),rail);r.position.copy(A).add(B).multiplyScalar(.5).addScaledVector(side,sg);r.quaternion.setFromUnitVectors(beamUp,dir.clone().normalize());r.castShadow=true;g.add(r);}
    const k=Math.max(3,Math.round(len/.4));for(let i=1;i<k;i++){const q=A.clone().lerp(B,i/k),m=new T.Mesh(new T.CylinderGeometry(.025,.025,.4,5),rail);m.position.copy(q);m.rotation.z=Math.PI/2;m.rotation.y=-th;g.add(m);}}}
  // Plátěná střecha nad podlahou (floors.js roof): šikmé plátno přesně v orientaci a šířce podlahy na čtyřech sloupcích na hranách (Floors.roofPosts); náhled = modrý stín.
- const floorRoofMat=tarpMat.clone();floorRoofMat.transparent=true;floorRoofMat.side=T.DoubleSide;let floorRoofOn=false,floorRoofK=.95,floorRoofPrevOn=false;
+ const floorRoofMat=newTarp();floorRoofMat.transparent=true;floorRoofMat.side=T.DoubleSide;let floorRoofOn=false,floorRoofK=.95,floorRoofPrevOn=false;
  function floorRoofGeometry(g,v,mat,withPosts){const th=Math.atan2(v.e[1],v.e[0]),m=Math.max(.6,.28*v.L),len=v.L-2*m+.5,pl=new T.Group();
   pl.position.set(v.a[0],v.y+2.12,v.a[1]);pl.rotation.y=-th;g.add(pl);
   const sh=new T.Mesh(new T.BoxGeometry(len,.04,v.w+.6),mat);sh.position.set(v.L/2,0,0);sh.rotation.x=.1;sh.castShadow=false;pl.add(sh);
@@ -611,7 +611,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   markGroup.visible=!!edit;
  }
  // ---------- obsah regálů: skutečné zásoby (Campaign.shelfContents) → konzervy, bedny brambor, pytlíky osiva, krabičky hřebíků ----------
- const canM=surface(0xb9b4a4),canTop=surface(0xd8d3c4),crateM=surface(0x9a7444),potM=surface(0xb08a52),bagM=surface(0xc8b27a),nailM=surface(0x5b5f66),canGeo=new T.CylinderGeometry(.04,.04,.11,10),plankM=surface(0xb98f58),shelfLogM=surface(0x6e4b2c),shelfLogGeo=new T.CylinderGeometry(.04,.04,.3,8);
+ const canM=surf.metal(0xb9b4a4,{paint:.3}),canTop=surf.metal(0xd8d3c4,{paint:.1}),crateM=wood(0xb89468),potM=surface(0xb08a52),bagM=cloth(0xc8b27a),nailM=surface(0x5b5f66),canGeo=new T.CylinderGeometry(.04,.04,.11,10),plankM=wood(0xc6a474),shelfLogM=surf.bark(0xa08e78,{rep:[1,1],trunk:0}),shelfLogGeo=new T.CylinderGeometry(.04,.04,.3,8);
  function shelfLoad(g,tops,w){const grp=new T.Group(),k=w/.7,cans=[],crates=[],seeds=[],nails=[],planks=[],logs=[];g.add(grp);
   for(let i=0;i<9;i++){const c=new T.Mesh(canGeo,canM);c.position.set(((i%3)-1)*.2*k,tops[0]+.055,(Math.floor(i/3)-1)*.1);c.castShadow=true;grp.add(c);cans.push(c);}
   for(let i=0;i<3;i++){const cr=new T.Group();cr.position.set((i-1)*.23*k,tops[1],0);box(cr,0,.06,0,.2*Math.min(1.3,k),.12,.2,crateM);for(const [px,pz] of [[-.05,-.04],[.05,.03],[0,.06]])box(cr,px,.135,pz,.07,.05,.07,potM);grp.add(cr);crates.push(cr);}
