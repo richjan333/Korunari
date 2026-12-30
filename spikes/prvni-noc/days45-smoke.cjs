@@ -53,7 +53,7 @@ const {chromium}=require(process.env.PW||'playwright');
   await walk(-1.42,-.95,.4);for(let t=0;t<3;t++){await action('Slézt dolů');try{await wait(()=>secondDay().level===0,null,7000);break;}catch(e){if(t===2)throw e;}} // občas se dotyk na tlačítko ztratí (nestabilní i před komunitou): zopakovat
   await walk(2.2,4.4,.5);await walk(6.25,4.5,.5);await shot('potok');
   await action('Prohledat břeh potoka');await wait(()=>secondDay().d2.barrel);
-  await action('Nabrat vědro vody z potoka');await wait(()=>secondDay().inv.voda===1);assert.ok(await p.locator('#d2ui').getByText('Voda').isVisible());
+  await action('Nabrat vědro vody z potoka');await wait(()=>secondDay().inv.voda===1);{const water=p.locator('#d2ui').getByText('Voda'),menu=p.locator('#campaign-menu > summary'),inMenu=await p.locator('#campaign-menu #d2ui').count();if(inMenu)await (mobile?menu.tap():menu.click());assert.ok(await water.isVisible(),'Voda je v inventáři vidět');if(inMenu)await (mobile?menu.tap():menu.click());} /* na širokém okně je inventář v menu Osada */
   await walk(2,3.6,.5);await walk(-1.42,1.66,.45);await action('Vylézt nahoru');await wait(()=>secondDay().level===1);
   await walk(-1.0,-1.35,.25);await action(/Postavit sběrač dešťové vody/);try{await wait(()=>secondDay().d2.collector);}catch(e){const s=await read();throw new Error(`Sběrač po akci nevznikl: ${JSON.stringify({x:s.x,z:s.z,level:s.level,stage:s.stage2,inv:s.inv,job:s.d2.job,collector:s.d2.collector,dead:s.dead})}`,{cause:e});}
   // FIXTURE zásob: ?den=4 dává 6 prken a 2 konzervy; sběrač spotřebuje 2 prkna. LongBridge stojí na 5 prken a 2 hřebících,

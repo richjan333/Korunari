@@ -34,8 +34,8 @@ const {chromium}=require(process.env.PW||'playwright');const SHOTS=process.env.S
   const gear=()=>tap(p.locator('#gear')),shut=async()=>{if(await p.locator('#settings').isVisible())await tap(p.locator('#settingsClose'));};await gear();await tap(p.locator('#saveGame'));await shut();
   const oldSave=await p.evaluate(()=>{const k='korunari.prvniNoc.save',j=JSON.parse(localStorage.getItem(k));const st=j.state;delete st.d2.roofs;delete st.d2.fixtures;delete st.d2.community;delete st.d2.furnishing.benchRestDay;localStorage.setItem(k,JSON.stringify(j));return localStorage.getItem(k);});
   assert.ok(!/arcbench/.test(oldSave),'starý save lavici nezná');
-  await open();await gear();await tap(p.locator('#loadGame'));await wait(()=>secondDay().d2.furnishing.items.length===3);await shut();
-  const it0=await p.evaluate(()=>secondDay().d2.furnishing.items.map(i=>[i.id,i.type,i.deck,i.col,i.row,i.rot].join()));
+  await open();await gear();await tap(p.locator('#loadGame'));await wait(()=>secondDay().d2.furnishing.items.filter(i=>i.type!=='cauldron').length===3) /* kotlík u ohniště doplní hra sama */;await shut();
+  const it0=await p.evaluate(()=>secondDay().d2.furnishing.items.filter(i=>i.type!=='cauldron').map(i=>[i.id,i.type,i.deck,i.col,i.row,i.rot].join()));
   assert.deepEqual(it0,['f1,chair,west,3,2,0','f2,bed,far,0,0,1','f3,chair,far,3,0,0'],'nábytek ze starého savu beze změny po načtení');
   const sg=await p.evaluate(()=>{const C=Campaign,s=__t.s();return {view:C.furnitureView(s,'west').map(v=>[v.id,v.aabbs.length]),can:C.checkFurniture({...s,d2:{...s.d2,furnishing:{...s.d2.furnishing,stock:{arcbench:1}}}},{op:'place',type:'arcbench',deck:'west',col:1,row:1,rot:0})};});
   assert.deepEqual(sg.view,[['f1',1]]);

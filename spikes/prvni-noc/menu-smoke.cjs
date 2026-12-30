@@ -25,7 +25,10 @@ const {chromium}=require(process.env.PW||'playwright');
   const open=await p.locator('#campaign-menu').boundingBox(),hud=await p.locator('#d2ui').boundingBox().catch(()=>null);
   assert.ok(open.x>=0&&open.y>=0&&open.x+open.width<=vp.width&&open.y+open.height<=vp.height,'otevřené menu se vejde na obrazovku');
   assert.ok(open.height<=vp.height*.62,`otevřené menu nezakrývá většinu výhledu (${open.height.toFixed(0)} z ${vp.height})`);
-  if(hud&&!mobile)assert.ok(open.x+open.width<=hud.x,'menu nepřekrývá inventář');
+  if(!mobile&&await p.locator('#campaign-menu #d2ui').count()){ // na PC je inventář součástí menu; batoh a stav postavy v levé liště menu nesmí zakrýt
+   const body=await p.locator('#campaign-menu-body').boundingBox(),bar=await p.locator('#top-status').boundingBox();
+   assert.ok(body.x>=bar.x+bar.width-1||body.y>=bar.y+bar.height||body.y+body.height<=bar.y,'menu nepřekrývá stav postavy a batoh');}
+  else if(hud&&!mobile)assert.ok(open.x+open.width<=hud.x,'menu nepřekrývá inventář');
   await shot('otevreno');
   // 3) Kompas funguje: volba cíle se uloží a menu se zavře, ať nezakrývá výhled
   const goal=p.locator('#campaign-goal'),opts=await goal.locator('option').allTextContents();assert.ok(opts.length>=2,'kompas nabízí cíle: '+opts.join('|'));

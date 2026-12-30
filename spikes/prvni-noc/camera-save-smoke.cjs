@@ -9,7 +9,9 @@ const {chromium}=require(process.env.PW||'playwright');
   const ready=()=>p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:40000});
   await p.goto(url);await ready();await p.evaluate(()=>fixture());
   const btn=name=>p.getByRole('button',{name,exact:true}),action=name=>mobile?btn(name).tap({timeout:5000}):btn(name).click({timeout:5000});
-  const settled=()=>p.waitForTimeout(1000),camera=()=>p.evaluate(()=>korunariCamera());
+  const camera=()=>p.evaluate(()=>korunariCamera());
+  // kamera dojíždí po snímcích: na vytíženém stroji nestačí pevná pauza, čeká se, až se přestane hýbat
+  const settled=async()=>{await p.waitForTimeout(1000);let prev=await camera();for(let i=0;i<20;i++){await p.waitForTimeout(400);const now=await camera();if(Math.hypot(...now.focus.map((v,j)=>v-prev.focus[j]))<.01)return;prev=now;}};
   const state=()=>p.evaluate(()=>{const s=secondDay();return {day:s.day,level:s.level,x:s.x,y:s.y,z:s.z,inv:s.inv,deck:s.d2.deck2,shelf:s.d2.shelf2};});
   const shot=key=>process.env.SHOTS?p.screenshot({path:`${process.env.SHOTS}/${key}-${tag}.png`}):Promise.resolve();
   if(process.env.ONLY!=='save'){
