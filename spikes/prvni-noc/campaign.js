@@ -39,6 +39,7 @@
  const sites={stones:[1,0,3.8],tarp:[13.2,0,16.6],cans:[-13.4,0,13.2],soil:[3.8,0,5.8],deck:decks.marta.ladder[0],garden:decks.garden.planterSite,playerDeck:decks.player.ladder[0],shelf1:[-.65,2.96,-2.62],shelf2:[-4.4,4.55,-2.75],roof:[-2.8,2.96,-1]};
  const labels={stones:'Sebrat kameny',tarp:'Sebrat plachtu',fire:'Postavit a zapálit ohniště (kameny + kláda)',fuel:'Přiložit kládu',roof:'Postavit střechu (plachta + 2 klády)',logs:'Předat Martě klády',sleep:'Jít spát',cans:'Sebrat konzervy',soil:'Nabrat hlínu',deck:'Navrhnout Martinu plošinu',shelf1:'Postavit regál (2 prkna)',shelf2:'Postavit regál (2 prkna)',garden:'Postavit vyvýšený záhonek (2 prkna + hlína)'};
  const checks={stones:(d)=>!d.stones,tarp:d=>!d.tarp,fire:(d,i)=>d.stones&&!d.firePit&&i.klady>=1,fuel:(d,i)=>d.firePit&&d.fuel<.65&&i.klady>=1,roof:(d,i)=>d.tarp&&!d.cover&&i.klady>=2,logs:(d,i)=>d.saw&&d.marta.level>0&&i.klady>0,sleep:(d,i,s)=>!d.carryOwnBed&&/night$/.test(s.stage2||''),cans:d=>!d.cans,soil:d=>!d.soil,deck:(d,i)=>!d.deck2&&i.prkna>=4,shelf1:(d,i)=>!d.shelf1&&i.prkna>=2,shelf2:(d,i)=>d.deck2&&!d.shelf2&&i.prkna>=2,garden:(d,i)=>(d.bridgeEast||gardenOnMarta(d))&&d.soil&&!d.garden&&costOk(i,catalog.planter.cost)};
+ Object.assign(sites,{beacon:[-2.02,2.96,-1.0]}); // nástup k signálnímu stožáru u předního okraje dílny
  labels.playerDeck='Postavit vlastní spací plošinu (4 prkna)';
  checks.playerDeck=(d,i)=>d.deck2&&!d.playerDeck&&i.prkna>=4;
  // Visuté lávky: místo stavby je nástup na rodičovské plošině.
@@ -197,7 +198,7 @@
     if(rained&&d.collector)d.tank=Math.min(3,(d.tank||0)+(d.cover?3:2));
     // Přes noc vítr shodí další suché větve: hromady klád se znovu naplní, dřevo nikdy úplně nedojde.
     if(Array.isArray(d.piles))d.piles=d.piles.map(()=>6);
-    d.watered=false;d.rain=0;d.zombies=[];d.clock=0;d.duskWarned=false;s.day++;s.stage2=`d${s.day}day`;if(Com)Com.ensure(s).morningMsg=Com.morning(s);}return;
+    d.watered=false;d.rain=0;d.zombies=[];d.clock=0;d.duskWarned=false;s.day++;s.stage2=`d${s.day}day`;if(Com)Com.ensure(s).morningMsg=Com.morning(s);{const b=beaconRef()?.morning(s);if(b?.text&&Com)Com.ensure(s).morningMsg=[b.text,...(Com.ensure(s).morningMsg||[])];}}return;
   }
   if(isDay(s)){
    d.clock+=dt;if(d.clock>=dayLength(s.day,fast)){s.stage2=`d${s.day}night`;Com?.nightfall(s);}
@@ -676,6 +677,7 @@
     const n=planCost[k],p=i.prkna<n&&planks(n,{deck:'Martinu plošinu',bridgeEast:'lávku k pěstební plošině',garden:'záhonek',shelf1:'regál',playerDeck:'vlastní plošinu'}[k]||'lávku');if(p)return p;
    }
   }
+  if(!(d.firePit&&d.fuel<.25&&i.klady>0)){const b=beaconRef()?.next(s);if(b)return b;} // Světlo pro ostatní (beacon.js): cíl od 6. dne
   if(d.freePlatforms&&d.deck2&&s.day>=3&&!(d.firePit&&d.fuel<.25&&i.klady>0))return {key:null,text:'Další plošinu založ v návrháři: lano, návrh, stavba a lávka.'};
   if(d.firePit&&d.fuel<.25&&i.klady>0)return {key:'fuel',text:'Oheň dohasíná. Přilož kládu.'};
   return {key:null,text:s.day===2?'Na noc je hotovo. Až se setmí, dojdi na místo ke spánku.':'Základna stojí. Nos klády na prkna a šetři jídlo na další dny.'};
@@ -696,6 +698,7 @@
  for(const id of Object.keys(decks))if(id!=='workshop'&&decks[id].roofable){const k='roofDeck:'+id,[l,b,r,f]=decks[id].rect;
   builds[k]=2.05;sites[k]=[(l+r)/2,decks[id].y,(b+f)/2];projects[k]=martaNames[k]=`střechu nad ${deckNames[id]}`;labels[k]=`Střecha nad ${deckNames[id]}`;
   checks[k]=(d,i)=>!roofBuilt(d,id)&&!(id==='player'&&d.upperBuild?.ladder)&&(!decks[id].key||!!d[decks[id].key])&&costOk(i,roofCost(id));}
+ function beaconRef(){return typeof module!=='undefined'?require('./beacon.js'):window.Beacon;}
  function opportunities(s){const d=s.d2;if(!d||s.day<2)return [];
   const out=[{id:'shelter',title:'Bezpečný úkryt',detail:d.cover?'Střecha chrání před deštěm.':'Najdi plachtu a postav střechu proti dešti.',done:!!d.cover,optional:true}];
   if(s.day>=3){out.push({id:'food',title:'Vlastní jídlo',detail:d.garden?(d.harvested&&!(s.inv?.osivo>0)&&!(s.inv?.brambory>0)&&!seedStored(d)?'Záhonek je prázdný a nemáš sadbu: u potoka najdeš divoké osivo (1× denně); bez jídla i jedlé kořínky, když máš hlad.':'Pěstuj, zalévej a sklízej brambory. Jedna brambora nebo osivo vždy znovu osázejí záhonek.'):'Postav lávku k pěstební plošině a založ záhonek.',done:!!d.garden,optional:true});
@@ -704,6 +707,8 @@
   if(s.day>=4&&d.barrel)out.push({id:'power',title:'Světlo z potoka',optional:true,done:!!(d.wires&&d.wires.length),detail:!d.dynamo?'V naplaveném dřevě u potoka se cosi leskne.':!d.wheel?'Z dynama, 4 prken a 3 hřebíků (z kůlny) postav u potoka vodní kolo.':!d.wires?.length?'Vyrob lampu, postav ji na plošinu a natáhni k ní kabel od kola.':'Lampa svítí z vodního kola. Dalším kabelem můžeš zapojit další.'});
   {const rp=roofPlan(s);if(rp.length){const left=rp.filter(x=>!x.built);
    out.push({id:'roofs',title:'Střechy pro komunitu',done:!left.length,optional:true,detail:(left.length?'Marta zastřeší sama, až nebude čekat žádná tvoje zakázka. Pořadí: ':'Všechny obytné plošiny mají střechu. ')+rp.map((x,n)=>`${n+1}. ${x.name} (${x.people} ${x.people===1?'člověk':x.people<5?'lidé':'lidí'}) – ${x.built?'hotovo':x.ready?'připraveno':x.blocked||'chybí '+x.missing.join(', ')}`).join('; ')+'.'});}}
+  if(s.day>=6){const B=beaconRef(),st=B&&B.status(s);if(st)out.push({id:'beacon',title:'Světlo pro ostatní',optional:true,done:!!st.done,
+   detail:st.done?'Signální světlo svítí nad osadou a někdo na něj spoléhá.':(st.title?st.title+' ':'')+(st.rows||[]).map(r=>`${r.ok?'✓':'✗'} ${r.label}${r.need!=null&&r.need!==true?` ${r.have}/${r.need}`:''}`).join('; ')+'.'});}
   if(s.day>=5)out.push({id:'explore',title:'Výprava ke kůlně',detail:'Daleko na jihozápadě, hluboko v lese, prohledej kůlnu s rudým hadrem. Vyraz brzy, cesta je dlouhá.',done:!!d.shed,optional:true});
  const moment=brookMoment(s);if(moment)out.push({id:'brookMoment',title:'Chvilka u potoka',optional:true,done:!moment.available,detail:(moment.available?'Dnes se můžeš zastavit':'Další zastavení nejdřív '+moment.nextDay+'. den')+' na břehu potoka východně od základny, přibližně naproti žebříku. Ve dne: −2 % sytosti, až −5 % únavy; bez surovin i místa v batohu. Samotná akce čas neposouvá, cesta trvá.'});
   {const SC=typeof module!=='undefined'?require('./scrap.js'):window.Scrap;if(SC&&SC.unlocked(s)){const st=SC.status(s),left=st.filter(x=>!x.done).length;

@@ -226,6 +226,16 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
    const ax=new T.Mesh(new T.CylinderGeometry(.045,.045,.7,8),beam);ax.rotation.z=Math.PI/2;wheelRot.add(ax);
    for(let i=0;i<8;i++){const a=i*Math.PI/4,sp=new T.Group();sp.rotation.x=a;wheelRot.add(sp);box(sp,0,.28,0,.05,.5,.05,beam);box(sp,0,.5,0,.5,.06,.16,boards[i%3]);}}
  obstacles.push({x:sites.wheel[0],z:sites.wheel[2],r:.38,lv:0,d2:true,need:'wheel'});
+ // Signální stožár (beacon.js): stojí zvenku u předního levého rohu dílny, takže nikde nepřekáží. Světlo hoří při pokusu a natrvalo po finále.
+ const beaconG=group([plan.left-.12,2.35,plan.front+.12]);beaconG.visible=false;
+ const beaconRefl=new T.Group(),beaconBulbM=new T.MeshBasicMaterial({color:0x4a3f30}),beaconLight=new T.PointLight(col(0xffd890),0,26,1.3);beaconLight.castShadow=false;
+ { box(beaconG,0,1.7,0,.13,3.4,.13,beam);box(beaconG,.2,.45,-.2,.5,.08,.08,beam);box(beaconG,.2,.75,-.2,.08,.08,.5,beam);
+  for(let i=0;i<5;i++)box(beaconG,0,.9+i*.42,.08,.36,.05,.05,boards[i%3]);
+  box(beaconG,0,3.42,0,.62,.06,.62,boards[1]);for(const [x,z] of [[-.27,-.27],[.27,-.27],[-.27,.27],[.27,.27]])box(beaconG,x,3.7,z,.05,.52,.05,beam);box(beaconG,0,3.99,0,.74,.07,.74,metal);
+  beaconRefl.position.set(0,3.68,0);beaconG.add(beaconRefl);
+  const cone=new T.Mesh(new T.CylinderGeometry(.24,.08,.16,14,1,true),metal.clone());cone.material.side=T.DoubleSide;cone.rotation.x=Math.PI/2;cone.position.z=.06;beaconRefl.add(cone);
+  const bulb=new T.Mesh(new T.SphereGeometry(.1,12,9),beaconBulbM);bulb.position.z=.1;beaconRefl.add(bulb);
+  beaconLight.position.set(0,3.7,0);beaconG.add(beaconLight);}
  // Rozbitá dodávka na kraji mýtiny: jednorázový nález součástek (konečný zdroj)
  const wreckG=group([sites.salvage[0],0,sites.salvage[2]-1.2]);wreckG.visible=false;
  { box(wreckG,0,.28,0,1.9,.7,.95,rust0);box(wreckG,-.45,.98,0,.9,.4,.9,rust0);box(wreckG,.55,.05,.5,.3,.3,.3,iron);box(wreckG,-.6,.05,-.5,.3,.3,.3,iron);const gl=new T.Mesh(new T.TorusGeometry(.1,.025,6,12),brass);gl.position.set(.5,.95,.5);gl.rotation.x=1.2;wreckG.add(gl);}
@@ -537,6 +547,8 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   if(window.Scrap){const st=window.Scrap.status(s);scrapG.forEach((g,i)=>{g.visible=!!st[i]&&!st[i].done;});const gl=window.Scrap.glow(s).available;glowG.visible=gl;
    if(gl){const t=performance.now()*.001;glowDots.forEach(m=>{const u=m.userData;m.position.set(Math.cos(t*u.sp+u.a)*u.r-.55,u.h+Math.sin(t*1.3+u.a)*.12,Math.sin(t*u.sp*.8+u.a)*u.r);});}}
   wheelG.visible=!!d.wheel;wreckG.visible=s.day>=4&&!!d.wheel&&!d.salvaged;dynamoFind.visible=s.day>=4&&!!d.barrel&&!d.dynamo;
+  {const b=d.beacon,on=!!b&&(!!b.attempt||b.doneDay!=null),night=Math.max(0,Math.min(1,(s.dark-.3)/.4));beaconG.visible=!!b&&b.stage>=2;beaconRefl.visible=!!b&&b.stage>=3;
+   beaconBulbM.color.setHex(on?0xffe9b0:0x4a3f30);beaconLight.intensity=on?.7+2.6*night:0;if(on)beaconRefl.rotation.y=(performance.now()*.0004)%(Math.PI*2);}
   if(wheelRot&&d.wheel)wheelRot.rotation.x=-(performance.now()*.0012)%(Math.PI*2);
   // lampy: jas žárovky podle skutečné úrovně napájení; jedno bodové světlo u nejbližší svítící lampy
   const night=Math.max(0,Math.min(1,(s.dark-.3)/.4));let best=null,bd=1e9,bl=0;

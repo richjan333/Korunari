@@ -186,6 +186,7 @@
   if(window.NpcBridgeVisit)for(const m of st.d2.community?.members||[])NpcBridgeVisit.restore(st,m);
   if(window.MemberWork)MemberWork.migrate(st,C); // práce členů: neplatný náklad/stav pryč, nic se nepřipisuje
   if(window.Scrap)Scrap.migrate(st); // šrot a světlušky: denní stavy se zkontrolují, poškozené se zahodí, zásoby se nikdy nepřipisují
+  if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
   if(window.Wires)Wires.migrate(st); // kabely: nic nepřepisuje, jen vyčistí osiřelé/poškozené spoje
   return st;}
  let rollbackFailed=false;
@@ -199,6 +200,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
  function climbDown(){s.x=TOP[0];s.down=.001;s.climbing=1;}
  const P=plan.day2;
  const sites={...C.sites,fire:P.fire,fuel:P.fire,logs:P.saw,deck:P.deck2.ladder[0],playerDeck:BL.decks.player.ladder[0],...Object.fromEntries(P.bridges.map(w=>[w.key,w.ladder[0]]))};
+  sites.beaconPlan=C.sites.shed;
  for(const k of ['garden','plant','waterGarden'])Object.defineProperty(sites,k,{enumerable:true,get:()=>C.gardenPlace(s).site});
  // Po stavbě vlastní plošiny se spí ve vlastní posteli, dílna zůstane volná.
  Object.defineProperty(sites,'sleep',{enumerable:true,get:()=>s.d2?.ownBed?.pos||(s.d2?.playerDeck&&s.d2.beds?BL.decks.player.bedSite:points.sleep)});
@@ -231,6 +233,10 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   if(link.deck.level===1)return link.down?TOP:points.climb; // dílna ↔ zem: hlavní žebřík
   return link.down?link.deck.ladder[1]:link.deck.ladder[0];
  }
+ const beaconSay={plan:'Na zadní straně vzkazu je náčrt: stožár nad korunami, reflektor z plechu a světlo, které je vidět přes celý les. Kdo tu byl před námi, to nestihl.',
+  mast:'Stožár stojí. Odsud je vidět až za potok. Teď lampu, baterii a reflektor.',reflector:'Reflektor sedí. Světlo ale nesmí svítit na úkor lidí: napřed dvě rána bez hladu.',
+  light:'Svítí! Teď musí osada vydržet do rána. Ať nikdo nejde spát hladový.'};
+ function beaconAction(add,op){add(Beacon.labels[op],()=>{clear();const r=Beacon.apply(s,op);say2(r.ok&&op!=='plan'&&s.d2.marta.here?'Marta':'Ty',r.ok?beaconSay[op]:r.reason,8000);});}
  function nearbyActions(){
   if(s.climbing||s.down||s.upperClimb||s.nap||s.d2dead||C.isRest(s)||(s.d2.job&&!s.d2.job.actor))return [];
   if(s.ladderWalk){if(s.ladderWalk.t>=.97&&!s.d2.upperBuild?.deck)return [{label:'Postavit horní plošinu (4 prkna)',run:()=>{const r=UpperBuild.deck(s);say2('Ty',r.ok?'Horní plošina drží. Pokračuj vzhůru.':r.reason,4500);}}];return [];}
@@ -327,6 +333,9 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
    }add('Ukončit rozhovor',()=>{d.talking=d.assigning=d.catalog=false;m.gestureTime=0;say2('Marta','');});}
    else add('Promluvit s Martou',()=>{d.talking=true;d.catalog=false;talkMarta(s.day===2?'roof':s.day===4?'water':s.day===5?'trip':'food');});
   }
+  if(window.Beacon&&!(d.job&&!d.job.actor)&&!d.talking&&!C.isRest(s)){const op=[null,'mast','reflector',null,'light'][Beacon.ensure(s).stage];
+   if(Beacon.check(s,'plan').ok&&near(sites.beaconPlan,1.1))beaconAction(add,'plan');
+   else if(op&&near(sites.beacon,1)&&Beacon.check(s,op).ok)beaconAction(add,op);}
   if(wiresUI&&d.wheel&&!d.job&&!d.talking&&!C.isRest(s)&&(near(sites.wheel,2.2)||Wires.terminals(s).some(t=>t.id!=='wheel'&&near(t.pos,1.6))))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
   if(beamsUI&&(d.beams||[]).length&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&Beams.anchors(s).some(a=>Math.hypot(s.x-a.tree[0],s.z-a.tree[1])<3.5))add('Spravovat stávající trámy',openBeams);
@@ -1104,7 +1113,8 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   const len=C.dayLength(s.day,fast);
   if(s.day>=2&&C.isDay(s)&&!d.duskWarned&&d.clock>len*.72){d.duskWarned=true;say2(d.marta.here?'Marta':'Ty',s.level?'Stmívá se. Dodělej, co musíš, a pak spát.':'Stmívá se! Vrať se nahoru, než z lesa vylezou.',7000);}
   if(vBefore&&!d.community.visitor&&atNight()&&!leavers.some(L=>L.id===vBefore.id)){leavers.push({...vBefore,key:'l',moving:true,t:0});if(dlgState&&dlgState.mode==='visitor')closeDialog();}
-  if(previous!==s.day){focus=null;morning3=JSON.stringify(s);const cm=d.community?.morningMsg||[];if(cm.length)setTimeout(()=>{if(s.d2===d)say2('Komunita',cm.join(' '),7000);},9000);
+  if(previous!==s.day){focus=null;morning3=JSON.stringify(s);const cm=d.community?.morningMsg||[];if(window.Beacon&&d.beacon&&!d.beacon.seen&&d.beacon.doneDay!=null){d.beacon.seen=true;morning3=JSON.stringify(s);setTimeout(()=>{if(s.d2===d)openDialog({mode:'result',title:Beacon.epilogue.title,text:Beacon.epilogue.text+'\n\nOsada žije dál. Můžeš stavět, zvát další lidi a hrát, jak dlouho chceš.'});},3500);}
+   if(cm.length)setTimeout(()=>{if(s.d2===d)say2('Komunita',cm.join(' '),7000);},9000);
    const tired=d.fatigue?'Noc tě vyčerpala. ':'';
    say2(s.day===4&&d.marta.here?'Marta':'Ráno',
     s.day===3?(d.fatigue?'Noc tě vyčerpala. Najdi konzervy.':'Dobře vyspaný. Najdi konzervy, Marta zatím zpracuje klády.'):

@@ -1,3 +1,10 @@
+## Finále „Světlo pro ostatní“ a průvodce 2. dne (30. 12. 2026) — jen lokálně, nenasazeno
+- **Finále (`beacon.js`, `s.d2.beacon`):** od 6. dne, když stojí vodní kolo a je prohledaná kůlna. Kroky: náčrt v kůlně → stožár u předního okraje dílny (8 prken, 4 klády, 6 hřebíků) → reflektor (2 součástky, 1 plachta, zapojená svítící lampa a baterie) → dvě klidná rána po sobě (všichni jedli, hráč ≥ 50 % sytosti) → signál (90 náboje z baterie, jen ve dne). Ráno: všichni jedli = epilog, jinak se dá pokus opakovat. Po epilogu hra pokračuje.
+- **Napojení:** `campaign.js` (`next`, `opportunities`, ranní vyhodnocení po `Com.morning`, `sites.beacon`), `platform.js` (akce, migrace savu, epilog), `day2-scene.js` (stožár a světlo).
+- **Průvodce 2. dne:** plachta, střecha a postele mají přednost před Martinou plošinou. Značka cíle už nezmizí, když je cíl na stejné plošině na stromě.
+- **Testy:** `beacon.test.cjs`, `beacon-smoke.cjs` (přípravek: 7. den, materiál a jídlo doplněné), `goal-marker.test.cjs`. `solo-smoke.cjs` umí nové panely a lávky; bez systémového Chromia pusť s `CHROME=/usr/sbin/chromium`.
+- **Neověřeno:** finále v přirozeném průchodu od úvodu a obtížnost dvou klidných rán s větší komunitou.
+
 ## Náhled při výběru stromu — PC LAN 18080
 - `platform.js` (`v=118` v `index.html`): stávající 3D náhled a kamera sledují strom a patro už před přivázáním lana. Volba nic nestaví ani neodečítá; Esc náhled uklidí. `free-platforms-smoke.cjs` ověřuje obě změny výběru, fokus, zavření a pokračování stavby.
 - PASS `node --test --test-reporter=dot spikes/prvni-noc/*.test.cjs`; Chromium desktop PASS na lokálním snapshotu (1280×800) a po porovnání servírovaných souborů na `http://192.168.1.46:18080/spikes/prvni-noc/` (1280×720, připravený stav). Snímek `tree-choice.png` v `tree-choice-check/live` ve scratch; dotyk, fyzická mobilní zařízení a hráčův vlastní save neověřeny.

@@ -1,0 +1,65 @@
+// Signální světlo: pravidla kapitoly. node --test beacon.test.cjs
+const {test}=require('node:test');const a=require('node:assert/strict');
+const C=require('./campaign.js'),B=require('./base-layout.js'),W=require('./wires.js'),K=require('./community.js'),S=require('./beacon.js');
+const mk=(inv={})=>({day:6,stage2:'d6day',sytost:80,zdravi:80,inv:{klady:4,prkna:8,hrebiky:6,soucastky:2,plachty:1,kabel:99,...inv},
+ d2:{...C.fresh(),marta:{here:true,level:2},clock:20,tarp:true,stones:true,firePit:true,fuel:1,saw:true,cover:true,beds:true,deck2:true,martaBedMoved:true,
+  playerDeck:true,barrel:true,bucket:true,shed:true,shedCanvas:true,dynamo:true,wheel:true}});
+function place(s,type){const st=s.d2.furnishing.stock;st[type]=(st[type]||0)+1;const dk=B.decks.workshop;
+ for(let c=0;c<Math.floor((dk.rect[2]-dk.rect[0])/.5);c++)for(let r=0;r<Math.floor((dk.rect[3]-dk.rect[1])/.5);r++)for(const rot of [0,1]){
+  const res=C.applyFurniture(s,{op:'place',type,deck:'workshop',col:c,row:r,rot});if(res.ok)return s.d2.furnishing.items.at(-1).id;}
+ throw new Error('nejde položit '+type);}
+function wireUp(s){const lamp=place(s,'lamp'),bat=place(s,'battery');
+ for(const [x,y] of [['wheel','lamp:'+lamp],['wheel','battery:'+bat]]){const r=W.apply(s,{op:'connect',a:x,b:y});a.ok(r.ok,r.reason);}
+ s.d2.energy={charge:{[bat]:100}};return {lamp,bat};}
+const nextDay=(s,fed=true)=>{if(fed)K.foodServe(s,'marta');s.day++;s.stage2=`d${s.day}day`;return S.morning(s);};
+const atStage=(stage)=>{const s=mk();const n=wireUp(s);for(const op of ['plan','mast','reflector'].slice(0,stage))a.ok(S.apply(s,op).ok,op);return {s,...n};};
+const lit=()=>{const r=atStage(3);nextDay(r.s);nextDay(r.s);a.equal(r.s.d2.beacon.stage,4);return r;};
+
+test('před 6. dnem, bez kola nebo kůlny nic nejde',()=>{
+ for(const change of [s=>s.day=5,s=>s.d2.wheel=false,s=>s.d2.shed=false]){const s=mk();change(s);a.equal(S.next(s),null);a.equal(S.apply(s,'plan').ok,false);a.equal(s.d2.beacon,undefined);}
+ for(const s of [undefined,{},{d2:{}},{day:9}]){a.equal(S.next(s),null);a.equal(S.check(s,'light').ok,false);S.status(s);S.morning(s);S.migrate(s);S.ensure(s);}
+});
+test('ceny jsou atomické a nic se nekoupí dvakrát',()=>{
+ const s=mk({klady:3});a.ok(S.apply(s,'plan').ok);a.equal(S.apply(s,'plan').ok,false);
+ const before=JSON.stringify(s);a.equal(S.apply(s,'mast').ok,false);a.equal(JSON.stringify(s),before);
+ s.inv.klady=4;a.ok(S.apply(s,'mast').ok);a.deepEqual([s.inv.prkna,s.inv.klady,s.inv.hrebiky],[0,0,0]);a.equal(S.apply(s,'mast').ok,false);
+ a.equal(S.apply(s,'reflector').ok,false,'bez lampy a baterie');a.deepEqual([s.inv.soucastky,s.inv.plachty],[2,1]);
+ wireUp(s);s.inv.prkna=0;a.ok(S.apply(s,'reflector').ok);a.deepEqual([s.inv.soucastky,s.inv.plachty],[0,0]);a.equal(s.d2.beacon.stage,3);a.equal(S.apply(s,'reflector').ok,false);
+});
+test('next() po krocích, po dokončení null',()=>{
+ const s=mk({prkna:0,klady:0,hrebiky:0,soucastky:0,plachty:0});a.equal(S.next(s).key,'beaconPlan');S.apply(s,'plan');
+ a.equal(S.next(s).key,null);a.match(S.next(s).text,/Marta/);Object.assign(s.inv,{prkna:8,klady:4,hrebiky:6});a.equal(S.next(s).key,'beacon');S.apply(s,'mast');
+ a.match(S.next(s).text,/baterie.*lampa|lampa/);wireUp(s);Object.assign(s.inv,{soucastky:2,plachty:1});a.equal(S.next(s).key,'beacon');S.apply(s,'reflector');
+ a.equal(S.next(s).key,null);nextDay(s);nextDay(s);a.equal(S.next(s).key,'beacon');a.equal(S.status(s).ready,true);
+ S.apply(s,'light');a.equal(S.next(s).key,null);nextDay(s);a.equal(S.next(s),null);a.equal(S.status(s).done,true);
+});
+test('klidné ráno se počítá jednou denně a chyba ho vynuluje',()=>{
+ const {s}=atStage(3);nextDay(s);a.equal(s.d2.beacon.calm,1);a.equal(S.morning(s),null);a.equal(s.d2.beacon.calm,1);
+ nextDay(s,false);a.equal(s.d2.beacon.calm,0);nextDay(s);s.sytost=49;nextDay(s);a.equal(s.d2.beacon.calm,0);s.sytost=50;
+ nextDay(s);nextDay(s);a.equal(s.d2.beacon.stage,4);
+});
+test('rozsvícení odmítne noc, náboj 89, zhasnutou lampu a běžící pokus; bere přesně 90',()=>{
+ const {s,bat,lamp}=lit(),e=s.d2.energy.charge;e[bat]=100;
+ s.stage2=`d${s.day}night`;a.equal(S.apply(s,'light').ok,false);s.stage2=`d${s.day}day`;
+ e[bat]=89;a.equal(S.apply(s,'light').ok,false);a.equal(e[bat],89);e[bat]=100;
+ const wires=s.d2.wires;s.d2.wires=wires.filter(w=>w.b!=='lamp:'+lamp);a.equal(S.apply(s,'light').ok,false);s.d2.wires=wires;
+ a.ok(S.apply(s,'light').ok);a.equal(e[bat],10);a.equal(s.d2.beacon.attempt.day,s.day);
+ e[bat]=100;a.equal(S.apply(s,'light').ok,false);a.equal(e[bat],100);
+});
+test('sytá osada: signál dostane odpověď',()=>{
+ const {s}=lit();S.apply(s,'light');a.equal(S.morning(s),null,'ne hned týž den');const r=nextDay(s);
+ a.deepEqual(r,{ok:true,text:'Na východě třikrát bliklo světlo. Les odpověděl.'});a.equal(s.d2.beacon.doneDay,s.day);a.equal(S.morning(s),null);a.equal(S.apply(s,'light').ok,false);
+});
+test('hladové ráno: neúspěch a nový pokus; odchod hlady se počítá',()=>{
+ const {s,bat}=lit();S.apply(s,'light');let r=nextDay(s,false);a.equal(r.ok,false);a.match(r.text,/hladová/);
+ let b=s.d2.beacon;a.deepEqual([b.tries,b.attempt,b.doneDay,b.last.ok],[1,null,null,false]);
+ s.d2.energy.charge[bat]=95;a.ok(S.apply(s,'light').ok);K.ensure(s).foodAbsent=['jirka'];a.equal(nextDay(s).ok,false);
+ s.d2.energy.charge[bat]=95;a.ok(S.apply(s,'light').ok);a.equal(nextDay(s).ok,true,'dávno odešlý už nevadí');
+});
+test('JSON a migrace: idempotentní, ořízne nesmysly, nepřidá zásoby, starý save beze změny',()=>{
+ const {s}=lit();S.apply(s,'light');const t=JSON.parse(JSON.stringify(s));S.migrate(t);a.deepEqual(t.d2.beacon,s.d2.beacon);
+ const old=mk();const before=JSON.stringify(old);S.migrate(old);a.equal(JSON.stringify(old),before);
+ for(const junk of [null,7,'x',[],{stage:99,calm:-3,attempt:{day:999},tries:'a',last:5,doneDay:999,seen:'ano'}]){
+  const x=mk();x.d2.beacon=junk;const inv=JSON.stringify(x.inv);S.migrate(x);const once=JSON.stringify(x.d2.beacon);S.migrate(x);
+  a.equal(JSON.stringify(x.d2.beacon),once);a.equal(JSON.stringify(x.inv),inv);a.equal(x.d2.beacon.attempt,null);a.equal(x.d2.beacon.doneDay,null);a.ok(x.d2.beacon.stage<=4);}
+});
