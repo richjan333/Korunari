@@ -52,6 +52,8 @@ body.designer-open #top-status,body.wires-open #top-status,body.beams-open #top-
  #left-hud #campaign-menu[open]>summary{color:#f4bd60}
  #left-hud #campaign-menu-body{position:absolute;inset:auto -1px 100% 0;max-height:min(72dvh,580px);padding:12px 16px;background:var(--hud-face);border:1px solid var(--hud-key);border-left:0;border-bottom-color:var(--hud-rule);scrollbar-width:thin}
  #left-hud #d2ui .d2stock-s{display:none}
+ #left-hud #d2ui .d2stock{flex-direction:row;align-items:center;justify-content:space-between}
+ #left-hud #d2ui .d2stock::after{content:'›';font-size:20px;line-height:1;color:#f4bd60}
  #left-hud #stocks .d2stocks-x{min-width:44px;min-height:44px}
  #left-hud :is(button,summary,select,[tabindex]):focus-visible{outline:2px solid #f4bd60;outline-offset:-2px}
  body.status-bar-ready #settings{left:var(--hud-width);right:auto;top:0;max-height:100dvh;background:var(--hud-face);border-radius:0}

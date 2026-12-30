@@ -74,6 +74,8 @@
   return {count, capacity: cap, max: MAX, free, full, members: c.members.length, hint}; }
  // Hunger counts consecutive unfed days; mood is a 0–100 score, initially 50.
  const moodOf = (s,id) => {const n=s.d2?.community?.foodMood?.[id];return Number.isFinite(n)?Math.max(0,Math.min(100,n)):50;};
+ // Průměrná nálada Marty a přijatých lidí; hráč náladu nemá, bez obyvatel null.
+ const averageMood = s => {const ids=[...(s?.d2?.marta?.here?['marta']:[]),...(s?.d2?.community?.members||[]).map(m=>m.id)];return ids.length?Math.round(ids.reduce((n,id)=>n+moodOf(s,id),0)/ids.length):null;};
  function overview(s) { const d=s.d2,c=ensure(s),martaPresent=!!d.marta?.here,slots=bedSlots(s),st=status(s),inv=s.inv||{};
   const members=c.members.map(m=>{const slot=slots.find(b=>b.id===m.bed),deck=slot?.deck||null;
    return {id:m.id,name:byId(m.id)?.name||m.id,role:byId(m.id)?.role||'',bed:m.bed||null,deck,roofed:deck?(deck==='workshop'?!!d.cover:!!d.roofs?.[deck]):null,hungryDays:c.foodHunger?.[m.id]||0,mood:moodOf(s,m.id),servedToday:c.foodServed?.[m.id]===s.day};});
@@ -199,6 +201,6 @@
   c.foodMood={};for(const [id,n] of Object.entries(raw?.foodMood||{}))if((id==='marta'||byId(id))&&Number.isFinite(n))c.foodMood[id]=Math.max(0,Math.min(100,n));
   c.foodPending={};for(const [id,m] of Object.entries(raw?.foodPending||{})){const meal=savedMeal(m);if(c.foodAbsent.includes(id)&&id!=='marta'&&meal?.carrying)c.foodPending[id]=meal;}
   d.community = c; for(const id of c.foodAbsent)releaseFood(s,id); return s; }
- const api = {foodServe, foodEndDay, foodReturn, moodOf, FOOD_LEAVE_DAYS, MAX, MAX_MEMBERS, FIRST_DAY, CANDIDATES, byId, fresh, ensure, status, overview, canAdmit, pickNext, arrivalDue, spawnVisitor, admit, decline, nightfall, assignBed, bedOf, holder, freeBeds, bedItems, bedSlots, holderOfItem, morning, migrate, relationship, collaborate};
+ const api = {foodServe, foodEndDay, foodReturn, moodOf, averageMood, FOOD_LEAVE_DAYS, MAX, MAX_MEMBERS, FIRST_DAY, CANDIDATES, byId, fresh, ensure, status, overview, canAdmit, pickNext, arrivalDue, spawnVisitor, admit, decline, nightfall, assignBed, bedOf, holder, freeBeds, bedItems, bedSlots, holderOfItem, morning, migrate, relationship, collaborate};
  if (typeof module !== 'undefined') module.exports = api; else window.Community = api;
 })();

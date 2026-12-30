@@ -128,3 +128,8 @@ test('Průchodnost kampaně: komunita nemění projekty, can/assignable ani prů
  // celá cesta kampaní se nezasekne ani bez komunity: staré hry nemají community, projekty zůstávají stejné
  const old=mk();a.equal(old.d2.community,undefined);a.ok(Object.keys(C.projects).length>=8);
 });
+test('Průměrná nálada osady: bez obyvatel null, jinak Marta a přijatí lidé',()=>{
+ const M=require('./community.js').averageMood;
+ require('node:assert/strict').equal(M({d2:{}}),null);
+ require('node:assert/strict').equal(M({d2:{marta:{here:true},community:{members:[]}}}),50);
+ require('node:assert/strict').equal(M({d2:{marta:{here:true},community:{members:[{id:'jirka'}],foodMood:{marta:80,jirka:55}}}}),68);});

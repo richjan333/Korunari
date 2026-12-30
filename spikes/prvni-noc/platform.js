@@ -1303,7 +1303,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   const pack={load:C.pack.load(s.inv),cap:C.pack.cap},stocks=window.Stocks?.overview(s);
   if(window.D2UI&&window.D2UI.set)try{window.D2UI.set({zdravi:s.zdravi,sytost:s.sytost,inv:s.inv,pack,stocks});}catch(e){console.warn('D2UI.set selhalo',e);}
   const community=!comPanel.hidden&&Com.status(s);
-  hud?.set({phase:$('phase').textContent,health:s.zdravi,food:s.sytost,fatigue:d.fatigue*100,pack,stock:stocks?.summary,people:community?`${community.count} / ${community.capacity}`:null,seconds:C.isDay(s)?Math.max(0,Math.ceil(C.dayLength(s.day,fast)-d.clock)):null});
+  hud?.set({phase:$('phase').textContent,health:s.zdravi,food:s.sytost,fatigue:d.fatigue*100,pack,stock:stocks?.summary,people:community?`${community.count} / ${community.capacity}`:null,mood:window.Community?.averageMood(s),seconds:C.isDay(s)?Math.max(0,Math.ceil(C.dayLength(s.day,fast)-d.clock)):null});
  }
  function ui(){
   if(s.day>=2){uiDay2();return;}

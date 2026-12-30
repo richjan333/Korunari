@@ -33,10 +33,10 @@
  const percent=n=>Number.isFinite(n)?`${Math.round(Math.max(0,Math.min(n,100)))} %`:null;
  // Ukazatel jen zrcadlí číslo vedle sebe; slabý stav má i slovo.
  function meter(key,pct,warn){const {row}=fields[key],m=row.querySelector('.top-status-meter');m.hidden=!Number.isFinite(pct);if(!m.hidden)m.firstChild.style.width=Math.max(0,Math.min(100,pct))+'%';row.querySelector('.top-status-warn').textContent=warn;row.classList.toggle('low',!!warn);}
- function set({phase,health,food,fatigue,pack,boards,seconds,stock,people}){
+ function set({phase,health,food,fatigue,pack,boards,seconds,stock,people,mood}){
   const timer=Number.isFinite(seconds)?` · ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`:'';
   const values={phase:phase+(desktop.matches?timer:''),health:percent(health),food:percent(food),fatigue:percent(fatigue),pack:pack?`${pack.load.toFixed(1).replace('.', ',')}/${pack.cap} kg${pack.load>pack.cap+1e-9?' !':''}`:null,boards};
-  const settlement={people,wood:stock?.klady,boards:stock?.prkna,food:stock?.jidlo};
+  const settlement={people,wood:stock?.klady,boards:stock?.prkna,food:stock?.jidlo,mood:percent(mood)};
   const sig=JSON.stringify([values,settlement]);if(sig===last)return;last=sig;
   for(const [key,{row,value}] of Object.entries(fields)){
    row.hidden=values[key]==null;value.textContent=values[key]??'';
