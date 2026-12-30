@@ -1120,7 +1120,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
     s.day===3?(d.fatigue?'Noc tě vyčerpala. Najdi konzervy.':'Dobře vyspaný. Najdi konzervy, Marta zatím zpracuje klády.'):
     s.day===4?(d.marta.here?'Pod střechou jsme v suchu. Škoda nechat všechnu tu vodu odtéct. U potoka se válel starý sud…':tired+'Potřebuješ vodu. U potoka na východě něco leží.'):
     s.day===5?tired+(d.tank?`Sběrač nachytal ${d.tank===1?'jedno vědro':d.tank+' vědra'} vody. `:'')+'Za padlými kmeny na západě je kůlna s rudým hadrem. Stihni se vrátit před setměním.':
-    tired+'Nový den. Základna je tvoje.',8500);}
+    tired+(C.rainForecast(s)||'Nový den. Základna je tvoje.'),8500);}
   const dusk2=atNight()?.92:.08+.48*Math.min(1,d.clock/len);
   s.dark+=(dusk2-s.dark)*Math.min(1,dt*1.1);
  }

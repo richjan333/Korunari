@@ -180,3 +180,10 @@ test('Campaign a BaseLayout fungují i jako klasické skripty v prohlížeči',(
  a.equal(ctx.window.Campaign.sites.garden,ctx.window.BaseLayout.decks.garden.planterSite);
  a.equal(ctx.window.Campaign.fresh().furnishing.serial,0);
 });
+test('Déšť se od 7. dne vrací každý třetí den a ráno je ohlášený; přenesená postel promokne, pod střechou je sucho',()=>{
+ a.deepEqual(Array.from({length:14},(_,i)=>i+1).filter(C.rainyNight),[2,4,7,10,13]);
+ const s=toDay(setup(),3);s.day=7;s.stage2='d7day';Object.assign(s.d2,{cover:true,beds:true,collector:true,tank:0});a.match(C.rainForecast(s),/sběrač/);
+ s.day=8;a.equal(C.rainForecast(s),'');s.day=7;
+ const sleep=t=>{t.stage2='d7rest';t.d2.rest=2.39;C.tick(t,.1,true);return t.d2;};
+ const dry=structuredClone(s);a.equal(sleep(dry).wet,false);a.equal(dry.d2.tank,3);
+ s.d2.ownBed={id:'p1',rot:0,pos:[0,3.2,0]};a.match(C.rainForecast(s),/přenes ji/);a.equal(sleep(s).wet,true);});
