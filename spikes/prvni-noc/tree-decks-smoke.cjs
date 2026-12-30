@@ -25,7 +25,7 @@ const {chromium}=require(process.env.PW||'playwright');
    try{await wait(([x,z,r])=>Math.hypot(x-secondDay().x,z-secondDay().z)<r,[gx,gz,r],4000);return;}catch{}finally{if(mobile)await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.mouse.up();}}
    throw new Error(`Nedošel jsem na ${gx},${gz}: ${JSON.stringify(await read().then(s=>[s.x,s.z,s.level]))}`);}
   // ---- FIXTURE ----
-  await p.evaluate(()=>{const s=__t.s(),d=s.d2;Object.assign(d,{deck2:true,playerDeck:true,beds:true});d.clock=0;s.sytost=100;d.job=null;d.talking=false;d.marta.here=false;
+  await p.evaluate(()=>{const s=__t.s(),d=s.d2;Object.assign(d,{deck2:true,playerDeck:true,beds:true,freePlatforms:false});d.clock=0;s.sytost=100;d.job=null;d.talking=false;d.marta.here=false;
    Object.assign(s.inv,{prkna:30,klady:10,hrebiky:10});Object.assign(s,{level:4,x:-1.8,y:6.35,z:-3.3,climbing:0,down:0,upperClimb:null});});
   await action('Založit plošinu na stromě');
   await wait(()=>korunariTreeDeck().open&&!document.getElementById('treedeck').hidden);

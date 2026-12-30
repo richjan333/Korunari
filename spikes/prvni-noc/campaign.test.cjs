@@ -40,7 +40,8 @@ test('Jídlo dokola: po sklizni jde záhonek znovu osázet (osivo, jinak brambor
 test('Přes noc se hromady klád znovu naplní; když dojdou, průvodce neposílá k prázdné hromadě',()=>{const s=toDay(setup(),3);s.d2.piles=[0,0,0];s.d2.stones=true;a.equal(C.next(s).key,null);a.match(C.next(s).text,/došly/);sleepThrough(s);a.deepEqual(s.d2.piles,[6,6,6]);});
 test('Průvodce: každý den dává další krok, nikdy nezůstane bez rady',()=>{
  const s=setup();a.equal(C.next(s).key,'stones');a.match(C.next(s).text,/nepovinné/);s.d2.stones=true;a.equal(C.next(s).key,'wood');s.inv.klady=1;a.equal(C.next(s).key,'fire');
- C.use(s,'fire');a.equal(C.next(s).key,'deck');C.use(s,'tarp');s.inv.klady=2;a.ok(C.use(s,'roof'));
+ C.use(s,'fire');a.equal(C.next(s).key,'tarp','napřed sucho');C.use(s,'tarp');a.equal(C.next(s).key,'wood');s.inv.klady=2;a.equal(C.next(s).key,'roof');a.ok(C.use(s,'roof'));
+ a.match(C.next(s).text,/kozlík/,'pak postele');s.inv.prkna=4;a.match(C.next(s).text,/staví postele/);s.d2.beds=true;s.inv.prkna=0;a.equal(C.next(s).key,'deck','teprve potom Martina plošina');s.d2.beds=false;
  const [x,y,z]=C.sites.deck;Object.assign(s,{x,y,z,level:1});
  a.ok(TD.applyMarta(s,{op:'rope'}).ok);a.ok(TD.applyMarta(s,{op:'plan',mode:'center',side:0,w:2.5,d:3}).ok);
  a.match(C.next(s).text,/kozlík/);s.d2.saw=true;s.d2.marta.level=1;a.equal(C.next(s).key,'wood');s.inv.klady=2;a.equal(C.next(s).key,'logs');

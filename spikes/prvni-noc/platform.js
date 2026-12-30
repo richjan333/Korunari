@@ -222,7 +222,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
  function target2(){
   if(s.climbing||s.down||s.upperClimb||s.bridgeWalk||s.ladderWalk||C.isRest(s)||s.d2.job)return null;
   const g=goal2();if(!g)return null;
-  if(atNight()&&s.d2.ownBed&&s.level===lvOf(g))return g;
+  if(s.level===lvOf(g))return g; // cíl na stejném patře: i na plošině na stromě vede značka přímo k němu
   if(TreeDecks.isLevel(lvOf(g))&&s.level!==lvOf(g)||s.level===TreeExpedition.LEVEL||s.level===TreeExpedition.SECOND_LEVEL||s.level===UpperBuild.LEVEL||window.TreeDecks?.isLevel(s.level)){const dest=lvOf(g),route=ConstructionGraph.route(s,s.level,dest);return route.ok&&route.steps.length?route.steps[0].from.pos:null;}
   if(window.Floors&&s.level===Floors.LEVEL){const FL=Floors.active(s);return FL?FL.ladder[1]:null;}
   const level=lvOf(g);if(level===s.level)return g;

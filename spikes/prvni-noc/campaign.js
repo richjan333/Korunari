@@ -640,6 +640,10 @@
   if(pack.over(i)&&(d.shelf1||d.shelf2))return {key:d.shelf1?'shelf1':'shelf2',text:'Batoh je přetížený a zpomaluje tě. Ulož část zásob do regálu.'};
   if(!d.stones)return {key:'stones',text:'Chceš rozdělat oheň? Dole u balvanů seber kameny, pak kládu, a vrať se na plošinu. Úkoly jsou nepovinné.'};
   if(!d.firePit)return i.klady<1?wood(1,'Na oheň ještě potřebuješ kládu.'):{key:'fire',text:'Vynes kámen a kládu nahoru a zapal ohniště. Kouř možná někoho přivede.'};
+  // Napřed sucho a postele, teprve potom Martina plošina. S rozpracovanou plošinou Marta postele nestaví.
+  if(!d.tarp)return {key:'tarp',text:'V noci může pršet. Na kraji lesa leží plachta, hodí se na střechu. Sleduj značku.'};
+  if(!d.cover)return i.klady<2?wood(2,'Na střechu z plachty potřebuješ 2 klády.'):{key:'roof',text:'Vynes plachtu a klády nahoru a postav střechu.'};
+  if(d.marta.here&&!d.beds&&(d.deck2||!d.treeDeckDraft))return i.prkna>=4?{key:null,text:'Marta staví postele. Až se setmí, jdi spát.'}:planks(4,'dvě postele')||{key:null,text:'Marta si staví kozlík. Pak jí nos klády na prkna.'};
   if(d.marta.here&&!d.deck2){const draft=d.treeDeckDraft,b=d.martaBuild||draft,n=draft?.pending?draft.linkCost:draft?.cost?.prkna??(b?.built?2:4);
    if(draft?.plan&&!draft.pending&&i.prkna>=n&&i.klady<draft.cost?.klady)return wood(draft.cost.klady,'Přines klády na Martinu plošinu.');
    if(!b?.plan)return {key:'deck',text:b?'V editoru navrhni Martinu plošinu a potvrď návrh.':'Marta je tady. V dílně otevři návrh její plošiny, vyber strom a přivaž lano.'};
@@ -651,9 +655,6 @@
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
   if(s.day>=4&&!d.barrel)return {key:'brook',text:'U potoka na východě leží starý sud a vědro. Prohledej břeh potoka.'};
   if(s.day>=3&&!d.cans)return {key:'cans',text:'Najdi konzervy: bedýnka je u kapradí na druhé straně mýtiny. Sleduj značku.'};
-  if(!d.tarp)return {key:'tarp',text:'V noci může pršet. Na kraji lesa leží plachta, hodí se na střechu. Sleduj značku.'};
-  if(!d.cover)return i.klady<2?wood(2,'Na střechu z plachty potřebuješ 2 klády.'):{key:'roof',text:'Vynes plachtu a klády nahoru a postav střechu.'};
-  if(d.marta.here&&!d.beds)return i.prkna>=4?{key:null,text:'Marta staví postele. Až se setmí, jdi spát.'}:planks(4,'dvě postele')||{key:null,text:'Marta si staví kozlík. Pak jí nos klády na prkna.'};
   if(d.garden&&d.grow>=1&&!d.harvested)return {key:'harvest',text:'Brambory na záhonku dozrály. Skliď je.'};
   if(d.garden&&d.harvested){if(i.osivo>0||i.brambory>0)return {key:'plant',text:'Záhonek je prázdný. Znovu ho osázej, ať je jídlo i dál.'};
    const st=d.store||{},sh=['shelf1','shelf2'].find(k=>st[k]&&(st[k].osivo||st[k].brambory));

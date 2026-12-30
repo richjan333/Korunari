@@ -6,7 +6,7 @@ const plan={mode:'corner',side:1,w:2.5,d:3};
 const cmd=(s,op)=>TD.applyMarta(s,{...plan,op});
 test('Návrh odemkne už příchod Marty druhý den, nespotřebuje prkna a rozpracovaná stavba má přednost před postelemi',()=>{const s=make();
  Object.assign(s,{day:2,stage2:'d2day',sytost:100});Object.assign(s.d2,{stones:true,saw:true});s.d2.marta.here=false;s.inv={klady:1,prkna:0};
- a.equal(cmd(s,'rope').ok,false);a.ok(C.use(s,'fire'));a.equal(C.next(s).key,'deck');
+ a.equal(cmd(s,'rope').ok,false);a.ok(C.use(s,'fire'));a.equal(C.next(s).key,'tarp');
  a.ok(cmd(s,'rope').ok);a.ok(cmd(s,'plan').ok);a.equal(s.inv.prkna,0);
  s.inv.prkna=6;a.equal(C.canBuildBeds(s),false);a.ok(cmd(s,'construct').ok);a.ok(cmd(s,'link').ok);
  a.equal(s.day,2);a.equal(s.d2.deck2,true);s.inv.prkna=4;a.equal(C.canBuildBeds(s),true);
