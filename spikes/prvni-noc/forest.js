@@ -50,13 +50,14 @@ window.makeForestScene = function (mount, plan, assets = null) {
  const pick = a => a[Math.floor(rand() * a.length)];
  const needleTex = canvasTex(512, 256, (g, w, h) => {
   const P = t => { const a = 1 - t; return [a * a * 8 + 2 * a * t * w * .5 + t * t * (w - 8), a * a * h * .34 + 2 * a * t * h * .2 + t * t * h * .62]; };
-  const dark = ['#17231a', '#1d2b1d', '#223221', '#2a3824'], lit = ['#4f5a2c', '#5f6531', '#6f6c35', '#3d4a27'];
+  const dark = ['#1c2a1d', '#1f2e1f', '#233321', '#283723'], lit = ['#3f4d28', '#48552b', '#525a2e', '#384626'];
   function twig(x, y, a, len) {
-   const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len; g.strokeStyle = '#3a2c1e'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+   const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len; g.lineCap = 'round'; g.strokeStyle = '#23331f'; g.lineWidth = 8; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke(); // plné jádro větvičky: přes pixelový filtr neblikají osamocené tečky
+   g.strokeStyle = '#3a2c1e'; g.lineWidth = 1.6; g.stroke();
    const n = Math.floor(len / 2);
    for (let i = 1; i < n; i++) { const t = i / n, px = x + (ex - x) * t, py = y + (ey - y) * t;
     for (const s of [-1, 1]) { const na = a + s * rr(.75, 1.05) + .2, nl = rr(6, 10) * (1 - t * .35);
-     g.strokeStyle = (s < 0 && rand() < .55) || rand() < .12 ? pick(lit) : pick(dark); g.lineWidth = 1.5;
+     g.strokeStyle = (s < 0 && rand() < .55) || rand() < .12 ? pick(lit) : pick(dark); g.lineWidth = 3.2;
      g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(na) * nl, py + Math.sin(na) * nl); g.stroke(); } }
   }
   for (let t = .03; t < .97; t += .028) { const [x, y] = P(t), [x2, y2] = P(t + .01), a = Math.atan2(y2 - y, x2 - x);
@@ -86,8 +87,8 @@ window.makeForestScene = function (mount, plan, assets = null) {
  const shadeTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(14,10,6,.85)'); r.addColorStop(.5, 'rgba(14,10,6,.4)'); r.addColorStop(1, 'rgba(14,10,6,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
  const shaftTex = canvasTex(64, 256, (g, w, h) => { const x = g.createLinearGradient(0, 0, w, 0); x.addColorStop(0, 'rgba(255,255,255,0)'); x.addColorStop(.5, 'rgba(255,255,255,1)'); x.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = x; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; const y = g.createLinearGradient(0, 0, 0, h); y.addColorStop(0, 'rgba(0,0,0,1)'); y.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = y; g.fillRect(0, 0, w, h); });
 
- const cardMat = (map, color = 0xffffff) => { const m = new T.MeshStandardMaterial({map, color: col(color), alphaTest: .45, side: T.DoubleSide, roughness: .95}); if ('alphaToCoverage' in m) m.alphaToCoverage = true; return m; };
- const depthFor = map => new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map, alphaTest: .45});
+ const cardMat = (map, color = 0xffffff, cut = .45) => { const m = new T.MeshStandardMaterial({map, color: col(color), alphaTest: cut, side: T.DoubleSide, roughness: .95}); if ('alphaToCoverage' in m) m.alphaToCoverage = true; return m; };
+ const depthFor = (map, cut = .45) => new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map, alphaTest: cut});
 
  // ---------- materials ----------
  const barkMap = art('bark', true, 3, 7), barkN = art('bark-n', false, 3, 7);
@@ -228,7 +229,7 @@ float groundMask(){vec2 w=groundW();float d=1e3;for(int i=1;i<4;i++)d=min(d,segD
  const twigMat = new T.MeshStandardMaterial({color: col(0x4a3a2c), roughness: 1});
 // kmeny GLB smrků mají vlastní klon kůry (barkMat sdílí procedurální stromy a day2 scéna – ty zůstávají beze změny); klon i větve se jen vykreslením rozpouštějí v pruhu kamera→hráč
 const barkGlb = barkMat.clone(); barkGlb.name = 'barkGlbFade';
- const glbNeedles = cardMat(needleTex), glbNeedleDepth = depthFor(needleTex);
+ const glbNeedles = cardMat(needleTex, 0xffffff, .34), glbNeedleDepth = depthFor(needleTex, .34);
  // Vyvětvení pásu kolem horní plošiny a v jejím záběru; kmen i vyšší koruna zůstanou.
  // Prořez i pro plošiny na sousedních smrcích a koridory visutých lávek (krabice x0,z0,x1,z1,y0,y1).
 const BL = window.BaseLayout, bDecks = BL ? [BL.decks.west, BL.decks.far, BL.decks.garden, BL.decks.player] : (plan.day2.bridges || []); // plošiny na stromech: prořez větví kolem nich
@@ -324,27 +325,41 @@ function glbTree(src, x, z, s, yaw) {
  // Kmeny a větve mezi kamerou a hráčem (a těsně u kamery) se rozpustí ditherem, aby les nezakryl postavu.
  const fadeU = {uPV: {value: new T.Vector3(0, 0, -10)}, uTurn: {value: 0}}; // uTurn 0 = výchozí pohled (původní dither beze změny), 1 = ručně otočená kamera (čistý lokální průhled)
  const nearFade = (m, r0 = 3.5, r1 = 7.5) => { m.userData.nearFade = true; const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); sh.uniforms.uPV = fadeU.uPV; sh.uniforms.uTurn = fadeU.uTurn;
-  sh.fragmentShader = 'uniform vec3 uPV; uniform float uTurn;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
- { float nfH=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453); float nfD=length(vViewPosition); float keep=clamp((nfD-${r0.toFixed(1)})/${(r1 - r0).toFixed(1)},0.,1.);
+  sh.fragmentShader = 'uniform vec3 uPV; uniform float uTurn;\nfloat nfB(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+ { float nfH=nfB(gl_FragCoord.xy*.5)*.25+nfB(gl_FragCoord.xy)+.03125; float nfD=length(vViewPosition); float keep=clamp((nfD-${r0.toFixed(1)})/${(r1 - r0).toFixed(1)},0.,1.);
    vec3 Q=-vViewPosition; float t=dot(Q,uPV)/max(dot(uPV,uPV),1e-3); if(t>0.&&t<.97){ float off=length(Q-t*uPV); keep=min(keep,clamp((off-(.55+.55*t))/.7,.12,1.)); }
    if(uTurn>.001){ // otočená kamera: plný průhled v kuželu kamera→hráč s úzkým měkkým okrajem, těsně u kamery plný průhled; mimo kužel se nic nerozpouští
     float L=length(uPV), tt=clamp(t,0.,1.), rIn=max(.5,.15*L*tt), off2=(t>0.&&t<.97)?length(Q-t*uPV):1e3;
     float k2=min(smoothstep(rIn,rIn+.4,off2), smoothstep(1.8,3.2,nfD)); keep=mix(keep,k2,uTurn); if(keep<.02) discard; }
    if(nfH>keep) discard; }`); };
   m.customProgramCacheKey = () => 'nearFade3' + r0 + r1; return m; };
- nearFade(barkPlain); nearFade(glbNeedles); nearFade(barkGlb); nearFade(twigMat);
- const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), nearFade(bgBark.clone()), far.length); far.forEach((m, i) => farMesh.setMatrixAt(i, m)); farMesh.castShadow = false; scene.add(farMesh); occluders.push(farMesh);
+ // mech u paty kmenů GLB a vzdálených kmenů (jen barva, podle světové výšky)
+ const mossFoot = m => { const prev = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r);
+   sh.vertexShader = 'varying vec3 vFoot;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+ { vec4 fw = vec4(transformed, 1.);
+   #ifdef USE_INSTANCING
+   fw = instanceMatrix * fw;
+   #endif
+   vFoot = (modelMatrix * fw).xyz; }`);
+   sh.fragmentShader = 'varying vec3 vFoot;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+ { float mh = .75 + .35 * sin(vFoot.x * 5.3 + vFoot.z * 4.1) + .2 * sin(vFoot.x * 11. - vFoot.z * 9.);
+   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, 1.35, .45) + vec3(.008, .022, .002), .85 * (1. - smoothstep(mh * .5, mh * 1.5, vFoot.y))); }`); };
+  m.customProgramCacheKey = () => key + 'moss'; return m; };
+ nearFade(barkPlain); nearFade(glbNeedles); nearFade(barkGlb); nearFade(twigMat); mossFoot(barkGlb);
+ const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), mossFoot(nearFade(bgBark.clone())), far.length);
+ const barkTones = [[1, 1, 1], [1.18, .98, .84], [.82, .86, .9], [1.02, 1.1, .92], [.86, .76, .68]].map(t => new T.Color(...t));
+ far.forEach((m, i) => { farMesh.setMatrixAt(i, m); farMesh.setColorAt(i, barkTones[(i * 7 + (i >> 2)) % barkTones.length]); }); farMesh.castShadow = false; scene.add(farMesh); occluders.push(farMesh);
  // young spruces
  for (const [l, d, h] of [[4.6, .6, 1.6], [5.4, 3.2, 1.1], [-6.8, 2, 1.7], [-3.6, -3.2, 1.3], [6.8, -2.6, 1.9], [2.6, 6.6, .9], [-7.5, 6, 1.2], [3.4, -3.6, 1.2], [-2.6, 7.8, .8]]) {
   const [x, z] = at(l, d); for (let k = 0; k < 6; k++) { const y = h * (.12 + k * .16), n = 5, len = h * (.62 - k * .09);
    for (let i = 0; i < n; i++) addBough(x, y, z, i * 1.256 + k * .6, .18, len); } }
  const cardGeo = (() => { const g = new T.BufferGeometry(), v = [0, -.25, 0, 1, -.25, 0, 1, .25, 0, 0, .25, 0, 0, 0, -.25, 1, 0, -.25, 1, 0, .25, 0, 0, .25], uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
   g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); g.computeVertexNormals(); return g; })();
- const boughMesh = new T.InstancedMesh(cardGeo, nearFade(cardMat(needleTex)), bough.length); bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));
+ const boughMesh = new T.InstancedMesh(cardGeo, nearFade(cardMat(needleTex, 0xffffff, .34)), bough.length); bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));
  // designér plošiny: jehličí a větve nad rovinou clipPlane se skryjí (výchozí rovina je v nekonečnu)
 const clipPlane = new T.Plane(new T.Vector3(0, -1, 0), 1e4); renderer.localClippingEnabled = true;
 for (const m of [glbNeedles, boughMesh.material, twigMat]) m.clippingPlanes = [clipPlane];
-boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDepthMaterial = depthFor(needleTex); scene.add(boughMesh);
+boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDepthMaterial = depthFor(needleTex, .34); scene.add(boughMesh);
 
  // ---------- undergrowth ----------
  const path = pathPts;
@@ -365,12 +380,16 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  };
  if (!ph) plant(.85, 1.25, fernTex, 150, 13, 1.0, 0xe6f0c8, true);
  if (!groundMask) plant(.6, .5, grassTex, ph ? 140 : 260, 12, .6, 0xe8dfba, false);
+ // Místa s věcmi a úkoly na zemi: kolem nich je podrost nízký.
+ const goals = Object.values((window.Campaign && window.Campaign.sites) || {}).filter(p => Array.isArray(p) && p[1] === 0);
+ const nearGoal = (x, z) => goals.some(p => Math.hypot(x - p[0], z - p[2]) < 1.8);
  // Poly Haven props: each variant node becomes one InstancedMesh.
  function scatter(src, names, places, {shadow = true, sink = 0, obstacle = 0} = {}) {
   const byVar = new Map(); const o = new T.Object3D();
   for (const p of places) { const name = names[p.v % names.length]; let node = src.getObjectByName(name), mesh = null;
    node && node.traverse(m => { if (!mesh && m.isMesh) mesh = m; }); if (!mesh) continue;
    mesh.geometry.computeBoundingBox(); const bb = mesh.geometry.boundingBox;
+   if (nearGoal && /^fern/.test(name) && nearGoal(p.x, p.z)) p.s *= .55; // kapradí nezakrývá věci k sebrání
    o.position.set(p.x, (-bb.min.y - (bb.max.y - bb.min.y) * sink) * p.s, p.z); o.rotation.set(0, p.yaw, 0); o.scale.setScalar(p.s); o.updateMatrix();
    if (!byVar.has(mesh)) byVar.set(mesh, []); byVar.get(mesh).push(o.matrix.clone());
    if (obstacle) obstacles.push({x: p.x, z: p.z, r: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .5 * p.s * obstacle, lv: 0}); }
@@ -384,6 +403,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   const forestOnly = (x, z) => !groundMask || groundMask.meadow(x, z) < .3;
   const pts = (n, radius, rClear, s0, s1, ok = () => true) => { const out = []; for (let i = 0; i < n * 6 && out.length < n; i++) { const [x, z] = at(rr(-radius, radius), rr(-radius * .8, radius * .75)); if (clear(x, z, rClear) && ok(x, z)) out.push({x, z, s: rr(s0, s1), yaw: rand() * 6.28, v: Math.floor(rand() * 8)}); } return out; };
   const fernNames = ['fern_02_a', 'fern_02_b', 'fern_02_c', 'fern_02_d'];
+  ph.fern.traverse(m => { if (m.isMesh && m.material.alphaTest) m.material.alphaTest = .3; });
   lodProps.push(...scatter(ph.fern, fernNames, pts(90, 13, 1.0, 1.25, 2.1, forestOnly)));
   // ferns hugging the trunk base like in the concept
   scatter(ph.fern, fernNames, Array.from({length: 6}, (_, i) => { const a = i * .9 + 2.2; return {x: TX + Math.cos(a) * rr(1.3, 1.9), z: TZ + Math.sin(a) * rr(1.3, 1.9), s: rr(1.5, 2.1), yaw: rand() * 6.28, v: i}; }).filter(p => clear(p.x, p.z, .9) || Math.hypot(p.x - TX, p.z - TZ) > 1.25));
@@ -426,7 +446,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   for (const o of obstacles) if (!o.lv) { const i0 = Math.floor((o.x - o.r) / 2), i1 = Math.floor((o.x + o.r) / 2), j0 = Math.floor((o.z - o.r) / 2), j1 = Math.floor((o.z + o.r) / 2);
    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(o); } }
   const blocked = (x, z) => inDay2Zone(x, z) || (cell.get(key(Math.floor(x / 2), Math.floor(z / 2))) || []).some(o => Math.hypot(x - o.x, z - o.z) < o.r * .85);
-  grass = window.makeGrass(T, scene, {mask: groundMask, rand, blocked, bounds: [-22, -12, 22, 38], maxClumps: 26000, col: hex => col(hex)});
+  grass = window.makeGrass(T, scene, {mask: groundMask, rand, blocked, bounds: [-22, -12, 22, 38], maxClumps: 26000, col: hex => col(hex), low: nearGoal});
  }
 
  // ---------- the platform: boards around the trunk, beams, braces, ladder ----------
@@ -486,13 +506,18 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   g.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
   anim = window.makeSurvivorAnimator(T, g);
   if (!anim) body.remove(g);
+  // Hrdinova košile: tlumená cihlová (díl košile v atlasu kombinézy), kalhoty zůstávají olivové. Marta je šedomodrá.
+  g.traverse(m => { if (!m.isMesh || !/worksuit/i.test(m.material && m.material.name || '')) return; const src = m.material.map, img = src && src.image; if (!img || !img.width) return;
+   const c = document.createElement('canvas'), w = c.width = img.width, h = c.height = img.height, cx = c.getContext('2d'); cx.drawImage(img, 0, 0);
+   cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#e0744f'; cx.fillRect(w * .32, h * .05, w * .36, h * .27);
+   const t = src.clone(); t.image = c; t.needsUpdate = true; m.material = m.material.clone(); m.material.map = t; });
   // Batoh na zádech: umístí se ve světě podle hrudní kosti v klidové póze a pak se k ní připne (attach), takže se hýbe s trupem.
   const sp = anim && g.getObjectByName('spine_03');
   if (sp) { player.updateMatrixWorld(true); const bp = new T.Group(), at = new T.Vector3(); sp.getWorldPosition(at); bp.position.set(at.x, at.y - .06, at.z - .095); scene.add(bp);
-   const canvas = new T.MeshStandardMaterial({color: col(0x5b4a30), roughness: .95}), strap = new T.MeshStandardMaterial({color: col(0x2f2619), roughness: .9});
+   const canvas = new T.MeshStandardMaterial({color: col(0x9a855c), roughness: .95}), strap = new T.MeshStandardMaterial({color: col(0x4a3020), roughness: .9});
    const part = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; bp.add(o); return o; };
    part(.27, .34, .13, 0, 0, 0, canvas); part(.28, .1, .145, 0, .15, -.005, strap); part(.2, .12, .05, 0, -.07, -.085, canvas);
-   const roll = new T.Mesh(new T.CylinderGeometry(.055, .055, .3, 10), mat(0x3d4a3a)); roll.rotation.z = Math.PI / 2; roll.position.set(0, .2, 0); roll.castShadow = true; bp.add(roll);
+   const roll = new T.Mesh(new T.CylinderGeometry(.055, .055, .3, 10), mat(0x5d6640)); roll.rotation.z = Math.PI / 2; roll.position.set(0, .2, 0); roll.castShadow = true; bp.add(roll);
    for (const x of [-.085, .085]) part(.035, .3, .02, x, .02, .075, strap);
    sp.attach(bp); window.__pack = bp; }
  }
@@ -511,7 +536,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  for (const s of [-1, 1]) { const a = new T.Group(), l = new T.Group(); a.position.set(s * .21, 1.15, 0); l.position.set(s * .1, .76, 0); body.add(a, l); a.rotation.z = s * .17; arms.push(a); legs.push(l);
   part(a, sp, coat, 0, -.18, 0, .078, .2, .08); part(a, sp, skin, 0, -.36, .012, .05, .065, .05); part(l, sp, pants, 0, -.29, 0, .098, .31, .1); part(l, sp, pants, s * .06, -.27, .02, .04, .07, .07); part(l, cyl, boot, 0, -.6, .02, .085, .14, .09); part(l, sp, boot, 0, -.67, .05, .09, .07, .15); }
  }
- const hiddenMat = new T.MeshBasicMaterial({color: 0x68dcd6, depthFunc: T.GreaterDepth, depthWrite: false, toneMapped: false, fog: false}); hiddenMat.color.convertSRGBToLinear();
+ const hiddenMat = new T.MeshBasicMaterial({color: 0x93744e, depthFunc: T.GreaterDepth, depthWrite: false, toneMapped: false, fog: false}); hiddenMat.color.convertSRGBToLinear();
  { const pieces = []; player.traverse(m => { if (m.isMesh && !/shoes/.test(m.name)) pieces.push(m); }); /* boots touch planks/soil: no x-ray there */ for (const p of pieces) { let h;
   if (p.isSkinnedMesh) { const hm = hiddenMat.clone(); hm.skinning = true; h = new T.SkinnedMesh(p.geometry, hm); h.bind(p.skeleton, p.bindMatrix); h.frustumCulled = false; p.parent.add(h); h.position.copy(p.position); h.quaternion.copy(p.quaternion); h.scale.copy(p.scale); }
   else { h = new T.Mesh(p.geometry, hiddenMat); p.add(h); }
