@@ -201,7 +201,7 @@
     if(rained&&d.collector)d.tank=Math.min(3,(d.tank||0)+(d.cover?3:2));
     // Přes noc vítr shodí další suché větve: hromady klád se znovu naplní, dřevo nikdy úplně nedojde.
     if(Array.isArray(d.piles))d.piles=d.piles.map(()=>6);
-    d.watered=false;d.rain=0;d.zombies=[];d.clock=0;d.duskWarned=false;s.day++;s.stage2=`d${s.day}day`;if(Com)Com.ensure(s).morningMsg=Com.morning(s);{const b=beaconRef()?.morning(s);if(b?.text&&Com)Com.ensure(s).morningMsg=[b.text,...(Com.ensure(s).morningMsg||[])];}}return;
+    d.watered=false;d.rain=0;d.zombies=[];d.clock=0;d.duskWarned=false;s.day++;s.stage2=`d${s.day}day`;if(Com)Com.ensure(s).morningMsg=Com.morning(s);{const t=traderRef()?.morning(s);if(t&&Com)Com.ensure(s).morningMsg=[t,...(Com.ensure(s).morningMsg||[])];}{const b=beaconRef()?.morning(s);if(b?.text&&Com)Com.ensure(s).morningMsg=[b.text,...(Com.ensure(s).morningMsg||[])];}}return;
   }
   if(isDay(s)){
    d.clock+=dt;if(d.clock>=dayLength(s.day,fast)){s.stage2=`d${s.day}night`;Com?.nightfall(s);}
@@ -721,6 +721,7 @@
  for(const id of Object.keys(decks))if(id!=='workshop'&&decks[id].roofable){const k='roofDeck:'+id,[l,b,r,f]=decks[id].rect;
   builds[k]=2.05;sites[k]=[(l+r)/2,decks[id].y,(b+f)/2];projects[k]=martaNames[k]=`střechu nad ${deckNames[id]}`;labels[k]=`Střecha nad ${deckNames[id]}`;
   checks[k]=(d,i)=>!roofBuilt(d,id)&&!(id==='player'&&d.upperBuild?.ladder)&&(!decks[id].key||!!d[decks[id].key])&&costOk(i,roofCost(id));}
+ function traderRef(){return typeof module!=='undefined'?require('./trader.js'):window.Trader;}
  function beaconRef(){return typeof module!=='undefined'?require('./beacon.js'):window.Beacon;}
  function opportunities(s){const d=s.d2;if(!d||s.day<2)return [];
   const out=[{id:'shelter',title:'Bezpečný úkryt',detail:d.cover?'Střecha chrání před deštěm.':'Najdi plachtu a postav střechu proti dešti.',done:!!d.cover,optional:true}];

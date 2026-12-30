@@ -187,6 +187,7 @@
   if(window.MemberWork)MemberWork.migrate(st,C); // práce členů: neplatný náklad/stav pryč, nic se nepřipisuje
   if(window.Scrap)Scrap.migrate(st); // šrot a světlušky: denní stavy se zkontrolují, poškozené se zahodí, zásoby se nikdy nepřipisují
   if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
+  if(window.Trader)Trader.migrate(st); // obchodník: jen denní limity výměn
   if(window.Wires)Wires.migrate(st); // kabely: nic nepřepisuje, jen vyčistí osiřelé/poškozené spoje
   return st;}
  let rollbackFailed=false;
@@ -894,10 +895,12 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   for(let i=leavers.length-1;i>=0;i--){const L=leavers[i];if(moveToward(L,comFrom,dt,comSpeed())||(L.t+=dt)>40)leavers.splice(i,1);}
   if(dlgState&&dlgState.mode!=='result'){const e=dlgState.mode==='visitor'?c.visitor:dlgState.mode==='member'?c.members.find(m=>m.id===dlgState.id):dlgState.pos;
    const far=dlgState.mode==='bed'?(s.level!==dlgState.level||Math.hypot(s.x-dlgState.pos[0],s.z-dlgState.pos[2])>2.2):!e||e.level!==s.level||dist2(e,s)>3.6||(dlgState.mode==='visitor'&&atNight());
-   if(far||s.climbing||s.upperClimb||s.bridgeWalk)closeDialog();}
+   if(far||s.climbing||s.upperClimb||s.bridgeWalk||(dlgState.mode==='trade'&&!Trader.present(s)))closeDialog();}
   // seznam postav pro scénu
   const list=[],ent=(key,m,extra={})=>list.push({key,id:m.id,look:Com.byId(m.id).look,x:m.x,y:m.y,z:m.z,heading:m.heading||0,moving:!!m.moving,climbing:m.climbing||0,climbPhase:m.climbPhase||0,pose:m.pose||'idle',meal:m.meal,carry:m.carry||0,haul:m.haul?1:0,chore:m.chore,chorePhase:m.chorePhase,gesture:m.gesture,gestureTime:m.gestureTime||0,level:m.level||0,bedY:m.bedY,talking:!!(dlgState&&dlgState.id===m.id&&(dlgState.mode==='member'||dlgState.mode==='visitor')),...extra});
   if(v)ent('v:'+v.id,v);for(const m of c.members)ent('m:'+m.id,m);for(const L of leavers)ent('l:'+L.id,L);
+  if(window.Trader&&Trader.present(s)){const [x,y,z]=Trader.POS,close=!s.level&&Math.hypot(s.x-x,s.z-z)<2.6; // obchodník není obyvatel: jen postava ve scéně, bez kolize
+   list.push({key:'t:obchodnik',id:'obchodnik',look:Trader.LOOK,pack:true,x,y,z,heading:close?Math.atan2(s.x-x,s.z-z):Math.atan2(points.climb[0]-x,points.climb[2]-z),level:0,pose:'idle'});}
   if(list.length||peopleSent){art.setPeople&&art.setPeople(list);peopleSent=list.length>0;}
  }
  let peopleSent=false;
@@ -947,11 +950,20 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
     if(h&&TreeDecks.isLevel(s.level))acts.append(btn(`Uvolnit ${sl.slot?'horní':'dolní'} lůžko`,()=>{Com.assignBed(s,sl.id,null);dlgState={...st,note:'Lůžko je volné.'};renderDialog();}));
     if(!h)for(const m of c.members.filter(m=>m.bed!==sl.id))acts.append(btn(`Přiřadit sem: ${Com.byId(m.id).name} (${sl.slot?'horní':'dolní'})`,()=>{const r=Com.assignBed(s,sl.id,m.id);dlgState={...st,note:r.ok?`${Com.byId(m.id).name} spí tady.`:r.reason};renderDialog();}));}
    if(st.note)kids.push(el('p',st.note,'cd-why'));kids.push(el('p',comLine(Com.status(s)),'cd-status'),el('p',Com.status(s).hint,'cd-trait'));acts.append(btn('Zavřít',closeDialog));}
+  else if(st.mode==='trade'){kids.push(...tradeView(st));acts.append(btn('Zavřít',closeDialog));}
   else{kids.push(el('h2',st.title||''));for(const para of String(st.text||'').split('\n\n'))kids.push(el('p',para,'cd-say'));kids.push(el('p',comLine(Com.status(s)),'cd-status'));acts.append(btn('Zavřít',closeDialog));}
-  dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
+  dlg.setAttribute('aria-label',st.mode==='trade'?'Obchod s pocestným':'Rozhovor s přeživším');dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
+ // ----- pocestný obchodník (trader.js) v témže panelu -----
+ function tradeView(st){const out=[el('h2','Pocestný obchodník'),el('p','Do setmění. Vrátí se za tři dny.','cd-trait')],N=Trader.NAMES;
+  for(const o of Trader.status(s).offers){const row=el('div',null,'tr-row'),text=el('div'),b=btn('Vyměnit',()=>{const r=Trader.apply(s,o.id);st.note=r.ok?`Máš: ${N[o.get].toLowerCase()} +${o.getN}.`:r.reason;renderDialog();(dlg.querySelector(`[data-offer="${o.id}"]:not(:disabled)`)||dlg.querySelector('.cd-actions button')).focus();},!o.ok);
+   b.dataset.offer=o.id;b.setAttribute('aria-label',`Vyměnit: ${o.giveN} ${N[o.give]} za ${o.getN} ${N[o.get]}`);
+   text.append(el('b',`${N[o.give]} ${o.giveN} → ${N[o.get]} ${o.getN}`),el('small',`máš ${o.have} · dnes zbývá ${o.left}/${o.limit}`));if(!o.ok)text.append(el('small',o.reason,'cd-why'));row.append(text,b);out.push(row);}
+  if(st.note){const n=el('p',st.note,'cd-status');n.setAttribute('role','status');out.push(n);}return out;}
+ addEventListener('keydown',e=>{if(e.code==='Escape'&&dlgState?.mode==='trade'&&panel.hidden){e.preventDefault();e.stopPropagation();closeDialog();}},true);
  function communityActions(add){
   const c=Com.ensure(s),v=c.visitor;
   if(v&&v.stage==='waiting'&&!s.level&&dist2(v,s)<1.7)add(`Promluvit s přišedším: ${Com.byId(v.id).name}`,()=>openDialog({mode:'visitor',id:v.id}));
+  if(window.Trader&&Trader.present(s)&&!s.level&&Math.hypot(s.x-Trader.POS[0],s.z-Trader.POS[2])<1.6)add('Obchodovat',()=>{openDialog({mode:'trade',pos:{x:Trader.POS[0],z:Trader.POS[2],level:0}});(dlg.querySelector('[data-offer]:not(:disabled)')||dlg.querySelector('.cd-actions button'))?.focus();});
   for(const m of c.members)if(m.pose!=='sleep'&&m.level===s.level&&!m.link&&!m.bridge&&!m.climbing&&dist2(m,s)<1.5)add(`Promluvit s ${Com.byId(m.id).name}`,()=>openDialog({mode:'member',id:m.id}));
   for(const f of furnitureHere())if(f.type==='bed'&&near(f.site,.8))add('Palanda: kdo tu spí',()=>openDialog({mode:'bed',item:f.id,pos:[f.x,f.y,f.z],level:s.level}));
  }
