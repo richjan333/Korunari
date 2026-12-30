@@ -1375,7 +1375,9 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   const num2=[s.deathWhy,...options.map(a=>a.label),job?.key,job?.actor,s.stage2,advice,s.d2dead>0].join('|');
   if(num2!==signature2){signature2=num2;const [num,title,why]=title2();document.body.dataset.stage=s.stage2;$('step').textContent=num;$('objective').textContent=s.d2dead?s.deathWhy:title;$('hint').textContent=s.d2dead?'Den začíná znovu…':(advice||why)+(s.day>=3&&d.fatigue?' Únava '+Math.round(d.fatigue*100)+' %.':'');action.hidden=!t&&!job;action.disabled=!t;action.textContent=t?t.label:job?.actor?'Marta staví '+C.martaNames[job.key]+'…':job?'Stavím…':'';restart.hidden=true;$('commands').hidden=!t&&!job;$('phase').textContent=num.replace(/^(DEN|NOC) (\d+)/,'$2 · $1');document.querySelector('header h1').textContent=C.isDay(s)?title:(nightNames[s.day]||'Noc '+s.day);
    extraActions.classList.toggle('dialogue-options',!!(d.talking||d.shelfOpen));
-   extraActions.replaceChildren(...options.slice(1).map(({label})=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>nearbyActions().find(a=>a.label===label)?.run();return b;}));
+   // Tlačítka vyměnit jen při změně nabídky: výměna uprostřed stisku by hráči klik zahodila.
+   const extraKey=options.slice(1).map(a=>a.label).join('|');if(extraActions.dataset.key!==extraKey||!extraActions.childElementCount){extraActions.dataset.key=extraKey;
+    extraActions.replaceChildren(...options.slice(1).map(({label})=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>nearbyActions().find(a=>a.label===label)?.run();return b;}));}
   }
   progress.hidden=!job;if(job)progress.value=job.time/job.duration;
   const tp=target2();marker.hidden=!tp;arrow.hidden=true;

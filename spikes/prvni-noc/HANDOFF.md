@@ -10,6 +10,12 @@
 - **Atmosféra (`atmosphere.js`):** noc, mlha, oheň a svítání. Přepisuje světla z `forest.js` každý snímek, jas se proto ladí tady.
 - **Role obyvatel (`roles.js`, `s.d2.roles`):** práce se vybírá v panelu Osada, účinek proběhne jednou ráno ze skutečných zásob. Testy `roles.test.cjs`, `roles-smoke.cjs`.
 - **Kapitola 8 „Třetí hlas“ (`voice.js`, `s.d2.voice`):** začíná 2 dny po dohodě s Liborem, výsledkem je předpověď deště a nájezdů. Testy `voice.test.cjs`, `voice-smoke.cjs`.
+- **Kapitola 9 „Ticho ve skladu“ (`depot.js`, `s.d2.depot`):** začíná 2 dny po kapitole 8: horečka, výprava z rozcestníku na východním okraji (jídlo / světlo / prázdný batoh), Otovo tajemství, trvalá ošetřovna a vracející se rýma. Test `depot-smoke.cjs`; bez Oty, mlčení a prázdný batoh kryjí jen unit testy.
+- **Rady k růstu (`Community.growth`, `Scrap.find`):** ráno při přebytku zásob palanda, na čekajícího s volným lůžkem míří značka, chybějící hřebíky/součástky vedou k nejbližšímu neprohledanému šrotu. Test `growth-smoke.cjs`.
+- **Oheň:** na vyhaslý oheň si hráč při předání klád Martě jednu nechá; bez klády rada posílá do lesa.
+- **Lišta akcí:** vedlejší tlačítka se vyměňují jen při změně nabídky, jinak se ztrácel klik (`nearby-click-smoke.cjs`). Dialog nezakrývá akce ani „Osada“ od 900 px.
+- **Průchody robotem:** normální délka od 5. do 9. dne bez smrti (38 min, starší verze 56e4720); zrychlený od 6. dne na 8126691 podle rad postavil stožár.
+- **Zastaralé smoky, které padají (nepřepsané):** beams, floors, floors-roof, bridges, marta-materials, designer, two-expeditions, tree-expedition, upper-build, west-build, marta, smoke. Neprozkoumané: west-corner, designer-ui, spans, spans-editor-selection, marta-deck, arcbench.
 - **Útěk:** asi 32 s; `menu-intro-smoke.cjs URL část` má 7 samostatných částí (`menu`, `preskoceni`, `utek`, `dopadeni`, `save`, `zkratky`, `stare`).
 - **Obrana (`defense.js`, `s.d2.defense`):** od 5. dne tři zábrany u žebříku (max. 8 bodů), nájezd 7. noc a pak každou třetí (síla 2 až 6). Prohra bere jen malou část zásob a náladu, nikdy zdraví ani lidi. Testy `defense.test.cjs`, `defense-smoke.cjs`.
 - **Obchodník (`trader.js`, `s.d2.trader`):** 6. den a pak každý třetí, denní limity, dává se jen za prkna, klády a brambory. Testy `trader.test.cjs`, `trader-smoke.cjs`.
