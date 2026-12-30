@@ -95,7 +95,7 @@
   if(op==='raise'){q.antennas.find(a=>a.tree===r.mount.tree).y=r.mount.y;return {ok:true,text:`Odsud slyší líp. Signál ${SIGNAL[r.mount.signal]}.`};}
   for(const [k,n] of Object.entries(COST))s.inv[k]-=n;q.antennas.push({tree:r.mount.tree,y:r.mount.y});const left=NEED-q.antennas.length;
   return {ok:true,text:`Anténa drží, signál ${SIGNAL[r.mount.signal]}. `+(left?`Ještě ${left===1?'jedna':'dvě'}, na jiném stromě.`:'Tři směry. Teď k vysílačce.')};}
- const epilogue=s=>({title:TITLE,text:(lives(s,'lenka')?'„Pracovala jsem pro ně,“ řekla Lenka u ohně. „Ty štítky jsem na kmeny přibíjela sama. Nikdy nám neřekli proč.“ Nikdo se nezlobil. Marta jí přisunula hrnek.':'Kdo ty štítky na kmeny přibil, nevíme. Ale někdo ten les kdysi poslouchal strom po stromu.')+
+ const epilogue=s=>({title:TITLE,text:(lives(s,'lenka')?'„Pracovala jsem pro ně,“ řekla Lenka u ohně. „Ty štítky jsem na kmeny přibíjela sama. Nikdy nám neřekli proč.“ Nikdo se nezlobil. Někdo jí přisunul hrnek.':'Kdo ty štítky na kmeny přibil, nevíme. Ale někdo ten les kdysi poslouchal strom po stromu.')+
   (lives(s,'tomas')?' Tomáš seděl u vysílačky do svítání a poprvé se nikoho nezeptal, jestli to dělá správně.':'')+
   '\n\nHlas neodpovídá na otázky. Ale když víš, jak ho poslouchat, řekne předem, kdy přijde déšť a kdy nájezd. Dá se u něj i usnout.\n\nU jednoho čísla pokaždé jen mlčí. Je to strom u skladu na kraji města.'});
  // Nálada klesne jen do dalšího rána: přesně to, co ubylo, se zase vrátí.
