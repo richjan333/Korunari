@@ -107,4 +107,13 @@ body.designer-open #top-status,body.wires-open #top-status,body.beams-open #top-
 @media(min-width:1180px){
  body.status-bar-ready #community-dialog{left:calc(var(--hud-width) + 12px);right:412px;width:auto;max-width:36rem;margin-inline:auto;transform:none}
 }
+/* 900–1179 px: vedle 372px akční lišty se rozhovor nevejde. Během rozhovoru se akce zúží na 260 px
+   a panel stojí nalevo od nich, nad tlačítkem Osada. */
+@media(min-width:900px) and (max-width:1179px){
+ body.status-bar-ready #community-dialog{left:calc(var(--hud-width) + 12px);right:294px;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);width:auto;max-width:36rem;margin-inline:auto;transform:none}
+ body.status-bar-ready:has(#community-dialog:not([hidden])) footer .controls{width:min(260px,100%)}
+ body.status-bar-ready #community-dialog .cd-actions button{flex-basis:7.5rem;padding-inline:8px}
+}
 @media(prefers-reduced-motion:reduce){.top-status-meter i{transition:none}}
+/* Od 1180 px: dialog stojí nad tlačítkem Osada v levém dolním rohu. */
+@media(min-width:1180px){body.status-bar-ready #community-dialog{bottom:calc(env(safe-area-inset-bottom,0px) + 56px)}}

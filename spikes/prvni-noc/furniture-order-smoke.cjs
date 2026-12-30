@@ -19,7 +19,7 @@ const {chromium}=require(process.env.PW||'playwright');
   await st(()=>{const s=__t.s(),d=s.d2;Object.assign(d,{deck2:true,beds:true,saw:true,shelf2:true,martaStool:true,martaChest:true,clock:10,queue:[],job:null,rats:[],zombies:[]});d.marta.here=true;s.inv.prkna=20;s.inv.klady=0;});
   await keep();
   const tele=()=>st(()=>{const s=__t.s();s.d2.talking=false;Object.assign(s,{level:1,x:-2.2,y:2.96,z:-1.2,climbing:0,down:0,upperClimb:null});});
-  const j=()=>st(()=>{const s=__t.s(),d=s.d2,f=d.furnishing;return {prkna:s.inv.prkna,items:f.items.map(i=>({...i})),stock:{...f.stock},orders:(f.orders||[]).map(o=>({...o})),job:d.job&&{key:d.job.key,order:d.job.order,time:d.job.time},queue:[...d.queue],marta:{level:d.marta.level,pose:d.marta.pose}};});
+  const j=()=>st(()=>{const s=__t.s(),d=s.d2,f=d.furnishing;return {prkna:s.inv.prkna,items:f.items.filter(i=>i.type!=='cauldron' /* kotlík u ohniště doplní hra sama při načtení */).map(i=>({...i})),stock:{...f.stock},orders:(f.orders||[]).map(o=>({...o})),job:d.job&&{key:d.job.key,order:d.job.order,time:d.job.time},queue:[...d.queue],marta:{level:d.marta.level,pose:d.marta.pose}};});
   // 1) designér + objednání přes UI (klepnutí na kartu a na buňku)
   await tele();await p.waitForTimeout(700);await tap(btn('Navrhnout plošinu'));await wait(()=>korunariDesigner().open&&document.body.classList.contains('designer-open'));await p.waitForTimeout(1500);
   assert.ok(await p.locator('.designer-orderable .designer-card[data-order=chair]').count(),'designér nabízí objednávku židle');

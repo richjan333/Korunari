@@ -39,7 +39,7 @@
  const sites={stones:[1,0,3.8],tarp:[13.2,0,16.6],cans:[-13.4,0,13.2],soil:[3.8,0,5.8],deck:decks.marta.ladder[0],garden:decks.garden.planterSite,playerDeck:decks.player.ladder[0],shelf1:[-.65,2.96,-2.62],shelf2:[-4.4,4.55,-2.75],roof:[-2.8,2.96,-1]};
  const labels={stones:'Sebrat kameny',tarp:'Sebrat plachtu',fire:'Postavit a zapálit ohniště (kameny + kláda)',fuel:'Přiložit kládu',roof:'Postavit střechu (plachta + 2 klády)',logs:'Předat Martě klády',sleep:'Jít spát',cans:'Sebrat konzervy',soil:'Nabrat hlínu',deck:'Navrhnout Martinu plošinu',shelf1:'Postavit regál (2 prkna)',shelf2:'Postavit regál (2 prkna)',garden:'Postavit vyvýšený záhonek (2 prkna + hlína)'};
  const checks={stones:(d)=>!d.stones,tarp:d=>!d.tarp,fire:(d,i)=>d.stones&&!d.firePit&&i.klady>=1,fuel:(d,i)=>d.firePit&&d.fuel<.65&&i.klady>=1,roof:(d,i)=>d.tarp&&!d.cover&&i.klady>=2,logs:(d,i)=>d.saw&&d.marta.level>0&&i.klady>0,sleep:(d,i,s)=>!d.carryOwnBed&&/night$/.test(s.stage2||''),cans:d=>!d.cans,soil:d=>!d.soil,deck:(d,i)=>!d.deck2&&i.prkna>=4,shelf1:(d,i)=>!d.shelf1&&i.prkna>=2,shelf2:(d,i)=>d.deck2&&!d.shelf2&&i.prkna>=2,garden:(d,i)=>(d.bridgeEast||gardenOnMarta(d))&&d.soil&&!d.garden&&costOk(i,catalog.planter.cost)};
- Object.assign(sites,{beacon:[-2.02,2.96,-1.0],storyRadio:[-2.02,2.96,-1.0],storyDrop:[-14.6,0,25.2]}); // nástup k signálnímu stožáru u předního okraje dílny
+ Object.assign(sites,{beacon:[-2.02,2.96,-1.0],storyRadio:[-2.02,2.96,-1.0],storyDrop:[-14.6,0,25.2],depotRoad:[14.2,0,-2.6],infirmary:[-2.02,2.96,-.8]}); // nástup k signálnímu stožáru u předního okraje dílny
  labels.playerDeck='Postavit vlastní spací plošinu (4 prkna)';
  checks.playerDeck=(d,i)=>d.deck2&&!d.playerDeck&&i.prkna>=4;
  // Visuté lávky: místo stavby je nástup na rodičovské plošině.
@@ -203,6 +203,7 @@
     if(Array.isArray(d.piles))d.piles=d.piles.map(()=>6);
     d.watered=false;d.rain=0;d.zombies=[];d.clock=0;d.duskWarned=false;s.day++;s.stage2=`d${s.day}day`;if(Com)Com.ensure(s).morningMsg=Com.morning(s);{const t=traderRef()?.morning(s);if(t&&Com)Com.ensure(s).morningMsg=[t,...(Com.ensure(s).morningMsg||[])];}{const b=beaconRef()?.morning(s);if(b?.text&&Com)Com.ensure(s).morningMsg=[b.text,...(Com.ensure(s).morningMsg||[])];const t=storyRef()?.morning(s);if(t?.text&&Com)Com.ensure(s).morningMsg=[...(Com.ensure(s).morningMsg||[]),t.text];const v=voiceRef()?.morning(s);if(v?.text&&Com)Com.ensure(s).morningMsg=[...(Com.ensure(s).morningMsg||[]),v.text];}
     {const r=defenseRef()?.morning(s);if(r?.text&&Com)Com.ensure(s).morningMsg=[r.text,...(Com.ensure(s).morningMsg||[])];}
+    {const r=depotRef()?.morning(s);if(r?.text&&Com)Com.ensure(s).morningMsg=[...(Com.ensure(s).morningMsg||[]),r.text];}
     {const r=rolesRef()?.morning(s);if(r?.text&&Com)Com.ensure(s).morningMsg=[...(Com.ensure(s).morningMsg||[]),r.text];}}return; // noční nájezd (defense.js), pak práce lidí (roles.js)
   }
   if(isDay(s)){
@@ -683,7 +684,7 @@
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
   // Finále má přednost před záhonkem, dokud je v zásobě aspoň pár porcí; jinak by rada hráče vracela z půli cesty.
   const larder=['brambory',...MEALS].reduce((n,k)=>n+countOf(i[k])+Object.values(d.store||{}).reduce((t,st)=>t+countOf(st?.[k]),0),0);
-  const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const v=voiceRef()?.next(s);if(v)return v.need&&planks(v.need,'anténu')||v;const b=beaconRef()?.next(s);if(b?.planks)return planks(b.planks,'lampu a baterii')||b;if(!b||b.op!=='mast')return b;
+  const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const v=voiceRef()?.next(s);if(v)return v.need&&planks(v.need,'anténu')||v;const w=depotRef()?.next(s);if(w)return w.need&&planks(w.need,'ošetřovnu')||w;const b=beaconRef()?.next(s);if(b?.planks)return planks(b.planks,'lampu a baterii')||b;if(!b||b.op!=='mast')return b;
    if(i.prkna<8)return planks(8,'signální stožár')||b;
    return i.klady<4?wood(4,'Na signální stožár chybí klády.'):b;};
   // Růst osady: příchozí hned; o lůžka se hlásí ráno (do čtyř lidí), aby rada nezakryla cíl na celý den.
@@ -737,6 +738,7 @@
   checks[k]=(d,i)=>!roofBuilt(d,id)&&!(id==='player'&&d.upperBuild?.ladder)&&(!decks[id].key||!!d[decks[id].key])&&costOk(i,roofCost(id));}
  function storyRef(){return typeof module!=='undefined'?require('./story.js'):window.Story;}
  function voiceRef(){return typeof module!=='undefined'?require('./voice.js'):window.Voice;}
+ function depotRef(){return typeof module!=='undefined'?require('./depot.js'):window.Depot;}
  function traderRef(){return typeof module!=='undefined'?require('./trader.js'):window.Trader;}
  function rolesRef(){return typeof module!=='undefined'?require('./roles.js'):window.Roles;}
  function defenseRef(){return typeof module!=='undefined'?require('./defense.js'):window.Defense;}
@@ -753,6 +755,7 @@
    detail:st.done?'Signální světlo svítí nad osadou a někdo na něj spoléhá.':(st.title?st.title+' ':'')+(st.rows||[]).map(r=>`${r.ok?'✓':'✗'} ${r.label}${r.need!=null&&r.need!==true?` ${r.have}/${r.need}`:''}`).join('; ')+'.'});}
   {const t=storyRef()?.status(s);if(t)out.push({id:'story',title:t.title,optional:true,done:t.done,detail:t.detail});}
   {const t=voiceRef()?.status(s);if(t)out.push({id:'voice',title:t.title,optional:true,done:t.done,detail:t.detail});}
+  {const t=depotRef()?.status(s);if(t)out.push({id:'depot',title:t.title,optional:true,done:t.done,detail:t.detail});}
   {const H=beaconRef()?.haven(s);if(H)out.push({id:'haven',title:'Přístav v korunách',optional:true,done:H.done,detail:H.done?'Osada je domov, o kterém se v lese mluví.':H.rows.map(r=>`${r.ok?'✓':'✗'} ${r.label} ${r.have}/${r.need}`).join('; ')+'.'});}
   {const t=defenseRef()?.status(s);if(t)out.push({id:'defense',title:'Obrana osady',optional:true,done:t.ok,detail:`Příští nájezd: noc ${t.next.day}. dne, síla ${t.need}. Obrana ${t.points}${t.guard?` (hlídka +${t.guard})`:''}. ${t.parts.map(p=>`${p.name} ${p.built?`${p.points}/${p.max}`:'nepostaveno'}`).join('; ')}. Staví a opravuje se ve dne na zemi u žebříku; nahoře jsi vždy v bezpečí.`});}
   if(s.day>=5)out.push({id:'explore',title:'Výprava ke kůlně',detail:'Daleko na jihozápadě, hluboko v lese, prohledej kůlnu s rudým hadrem. Vyraz brzy, cesta je dlouhá.',done:!!d.shed,optional:true});

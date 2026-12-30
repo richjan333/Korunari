@@ -30,7 +30,9 @@
  const roleOf=(s,id)=>{const r=obj(s?.d2?.roles?.by)?.[id];return allowed(id,r)?r:defaultRole(id);};
  // Sběr nebo lov zadaný v rozhovoru (food-work.js) má přednost: jeden člověk dělá jednu práci.
  const foodJob=(s,id)=>s?.d2?.foodWork?.[id]?.job||null;
- const active=(s,id)=>foodJob(s,id)?null:roleOf(s,id);
+ // Nemocný (depot.js) odpočívá: role mu zůstane, jen ji nedělá.
+ const DEP=()=>isNode?require('./depot.js'):window.Depot,ill=(s,id)=>!!DEP()?.sick(s,id);
+ const active=(s,id)=>foodJob(s,id)||ill(s,id)?null:roleOf(s,id);
  const hungry=(s,id)=>count(s?.d2?.community?.foodHunger?.[id])>0;
  const weak=(s,id)=>hungry(s,id)||COM().moodOf(s,id)<LOW_MOOD;
  const skilled=(id,role)=>SKILLED[id]===role;
@@ -38,7 +40,7 @@
  const power=(s,id,role=roleOf(s,id))=>2+(skilled(id,role)?1:0)-(weak(s,id)?1:0);
  const logCap=(s,id)=>power(s,id,'drevo')*LOGS_PER_POWER;
  // Hlídka: 1 bod, s dovedností 2, hladový nebo nespokojený o bod míň; celá osada nejvýš 2.
- const guard=s=>Math.min(GUARD_MAX,members(s).reduce((n,m)=>n+(active(s,m.id)==='hlidka'?power(s,m.id,'hlidka')-1:0),0));
+ const guard=s=>{const n=Math.min(GUARD_MAX,members(s).reduce((n,m)=>n+(active(s,m.id)==='hlidka'?power(s,m.id,'hlidka')-1:0),0));return n?n+(DEP()?.watch(s)||0):0;}; // bod navíc za mlčení o Otovi
 
  function assign(s,id,role){
   if(!members(s).some(m=>m.id===id))return {ok:false,reason:'Ten člověk v osadě není.'};
@@ -59,7 +61,7 @@
  function lastText(s,id){const l=s?.d2?.roles?.last?.[id];if(!l||s.d2.roles.day!==s.day||l.role!==active(s,id))return '';
   const did=l.n&&DONE[l.role]?DONE[l.role](l.n):l.role==='zahrada'&&l.n?l.note:'';return did?`${l.role==='drevo'?'Včera':'Dnes'}: ${did}.`:l.note?`Dnes nic: ${l.note}.`:'';}
  const status=s=>members(s).map(m=>{const id=m.id,job=foodJob(s,id);return {id,name:COM().byId(id).name,role:roleOf(s,id),job,options:rolesFor(id).map(r=>({id:r,name:ROLES[r]+(skilled(id,r)?' (umí)':'')})),
-  text:job?`Teď ${job==='hunt'?'loví':'sbírá jídlo'}. Výběrem práce to změníš.`:describe(s,id),last:job?'':lastText(s,id)};});
+  text:ill(s,id)?'Stůně a odpočívá. Pomůžou léky.':job?`Teď ${job==='hunt'?'loví':'sbírá jídlo'}. Výběrem práce to změníš.`:describe(s,id),last:job||ill(s,id)?'':lastText(s,id)};});
 
  // ---------- ráno ----------
  const boxes=s=>{const C=CM(),store=obj(s.d2.store);return store?C.shelves(s).filter(q=>C.reachable(s,q.deck)).map(q=>obj(store[q.id])).filter(Boolean):[];};
