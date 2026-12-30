@@ -99,3 +99,7 @@ test('rada k reflektoru vede lampou a baterií krok po kroku a počítá i jejic
  const bat=place(s,'battery');a.match(S.next(s).text,/baterie stojí bez kabelu/);a.doesNotMatch(S.next(s).text,/lampa/);
  a.ok(W.apply(s,{op:'connect',a:'battery:'+bat,b:'lamp:'+lamp}).ok);a.equal(S.next(s).key,'beacon');
 });
+test('klidná rána říkají jménem, kdo nejedl, a kolik máš sytosti',()=>{
+ const {s}=atStage(3);a.match(S.next(s).text,/Dnes ještě nejedli: Marta\./);K.foodServe(s,'marta');a.match(S.next(s).text,/Dnes už jedli všichni/);
+ s.d2.community.foodServed={};s.sytost=40;const r=nextDay(s,false);a.match(r.text,/nedostali jídlo: Marta; tvoje sytost je 40 %/);
+});

@@ -87,12 +87,16 @@
   if(people.some(id=>c.foodServed?.[id]!==s.day-1))return true;
   // Kdo od rozsvícení odešel kvůli hladu, už v members není, ale hladový byl.
   return !!away&&ids(c.foodAbsent).some(id=>!away.includes(id));}
+ // Kdo nedostal porci v daný den – aby rada uměla říct jména, ne jen „nakrm všechny“.
+ function unfed(s,day){const c=s.d2.community||{},K=isNode?require('./community.js'):window.Community;
+  return [...(s.d2.marta?.here?['marta']:[]),...(c.members||[]).map(m=>m.id)].filter(id=>c.foodServed?.[id]!==day).map(id=>id==='marta'?'Marta':K?.byId(id)?.name||id);}
  // Volat jednou po s.day++ (a po Community.morning, aby se počítala i Věřina snídaně).
  function morning(s){if(!obj(s?.d2)||!obj(s.d2.beacon))return null;const b=ensure(s);
   if(b.doneDay!==null)return havenMorning(s,b);
   if(b.stage===3){if(b.calmDay===s.day)return null;
    if(b.calmDay!==s.day-1)b.calm=0;b.calmDay=s.day;
-   if(someoneHungry(s)||!(s.sytost>=MIN_SYTOST)){b.calm=0;return {ok:false,text:'Ráno nebylo klidné: nakrm všechny a sám se drž aspoň na 50 % sytosti.'};}
+   if(someoneHungry(s)||!(s.sytost>=MIN_SYTOST)){b.calm=0;const why=[],names=unfed(s,s.day-1);if(names.length)why.push(`včera nedostali jídlo: ${names.join(', ')}`);if(!(s.sytost>=MIN_SYTOST))why.push(`tvoje sytost je ${Math.floor(+s.sytost||0)} %`);
+     return {ok:false,text:`Ráno nebylo klidné${why.length?' ('+why.join('; ')+')':''}: nakrm všechny a sám se drž aspoň na ${MIN_SYTOST} % sytosti.`};}
    b.calm++;if(b.calm<CALM_MORNINGS)return {ok:true,text:'Klidné ráno. Ještě jedno takové a můžete svítit.'};
    b.stage=4;return {ok:true,text:'Druhé klidné ráno. Dobij baterii a rozsviť signál.'};}
   if(!b.attempt||b.attempt.day>=s.day)return null;
@@ -132,7 +136,7 @@
    return {key:null,text:`Přístav v korunách: klidná rána ${b.haven.calm}/${HAVEN.calm}. Drž v regálech pečené brambory, kořínky nebo maso pro všechny a sám měj aspoň ${MIN_SYTOST} % sytosti.`};}
   const act=text=>({key:'beacon',text}),wait=text=>({key:null,text});
   if(b.stage===0)return {key:'beaconPlan',text:'V kůlně zůstal náčrt signálního světla. Dojdi si pro něj.'};
-  if(b.stage===3)return wait(`Klidná rána: ${b.calm}/${CALM_MORNINGS}. Ulož do regálu jídlo pro všechny (pečené brambory, kořínky, maso; konzervy si lidé sami neberou) a ráno měj aspoň ${MIN_SYTOST} % sytosti.`);
+  if(b.stage===3){const names=unfed(s,s.day);return wait(`Klidná rána: ${b.calm}/${CALM_MORNINGS}. Ulož do regálu jídlo pro všechny (pečené brambory, kořínky, maso; konzervy si lidé sami neberou) a ráno měj aspoň ${MIN_SYTOST} % sytosti.${names.length?` Dnes ještě nejedli: ${names.join(', ')}.`:' Dnes už jedli všichni.'}`);}
   if(b.stage===4){if(b.attempt)return wait('Signál svítí. Nakrm osadu a jdi spát.');
    const c=check(s,'light');return c.ok?act('Baterie je nabitá. Rozsviť u stožáru signál.'):wait(c.reason);}
   const op=b.stage===1?'mast':'reflector',c=check(s,op);
