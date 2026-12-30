@@ -1,7 +1,9 @@
 // „Samostatný hráč“: hraje od úvodu bez zkratek (?den, hooky, page.route) a řídí se jen tím, co vidí hráč:
 // značkou cíle (secondDay().target = poloha značky), tlačítky akcí a kartou sytosti. Zjišťuje, jestli hra
 // někde neuvízne (žádný pokrok déle než STALL s) a jestli se dá dojít až do DAYS. dne. Jen desktop (myš).
-// Použití: node solo-smoke.cjs URL   (env DAYS=6, RYCHLE=1 pro zkrácené dny, STALL=120, SHOTS=složka)
+// Od signálního světla dál plní i finále (Marta, návrhář, kabely, příchozí, role) a na konci vypíše milníky; končí odpovědí na signál nebo po DAYS. dni.
+// Použití: node solo-smoke.cjs URL   (env DAYS=6, RYCHLE=1 pro zkrácené dny, STALL=120, SHOTS=složka, LIMIT=minut,
+//   SAVE=soubor pro navazující běhy přes Uložit/Načíst hru)
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PW||'playwright');
 const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(process.env.LIMIT||40)*60000;
