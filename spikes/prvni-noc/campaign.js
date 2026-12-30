@@ -686,6 +686,8 @@
   const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const v=voiceRef()?.next(s);if(v)return v.need&&planks(v.need,'anténu')||v;const b=beaconRef()?.next(s);if(!b||b.op!=='mast')return b;
    if(i.prkna<8)return planks(8,'signální stožár')||b;
    return i.klady<4?wood(4,'Na signální stožár chybí klády.'):b;};
+  // Růst osady: příchozí hned; o lůžka se hlásí ráno (do čtyř lidí), aby rada nezakryla cíl na celý den.
+  {const g=s.day>=4?Com?.growth(s,larder):null;if(g&&(g.key||(!d.beacon?.doneDay&&Com.status(s).count<4&&d.clock<dayLength(s.day)*.4)))return g;}
   if(larder>=4){const b=goal();if(b?.key)return b;}
   if(s.day>=4&&!d.barrel)return {key:'brook',text:'U potoka na východě leží starý sud a vědro. Prohledej břeh potoka.'};
   if(s.day>=3&&!d.cans)return {key:'cans',text:'Najdi konzervy: bedýnka je u kapradí na druhé straně mýtiny. Sleduj značku.'};
@@ -712,7 +714,7 @@
     const n=planCost[k],p=i.prkna<n&&planks(n,{deck:'Martinu plošinu',bridgeEast:'lávku k pěstební plošině',garden:'záhonek',shelf1:'regál',playerDeck:'vlastní plošinu'}[k]||'lávku');if(p)return p;
    }
   }
-  if(!(d.firePit&&d.fuel<.25&&i.klady>0)){const b=goal();if(b)return b;} // Světlo pro ostatní (beacon.js): cíl od 6. dne
+  if(!(d.firePit&&d.fuel<.25&&i.klady>0)){const b=goal();if(b)return b;const g=s.day>=4?Com?.growth(s,larder):null;if(g)return g;} // Světlo pro ostatní (beacon.js): cíl od 6. dne
   if(d.freePlatforms&&d.deck2&&s.day>=3&&!(d.firePit&&d.fuel<.25&&i.klady>0))return {key:null,text:'Další plošinu založ v návrháři: lano, návrh, stavba a lávka.'};
   if(d.firePit&&d.fuel<.25&&i.klady>0)return {key:'fuel',text:'Oheň dohasíná. Přilož kládu.'};
   return {key:null,text:s.day===2?'Na noc je hotovo. Až se setmí, dojdi na místo ke spánku.':'Základna stojí. Nos klády na prkna a šetři jídlo na další dny.'};

@@ -206,6 +206,8 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
  const sites={...C.sites,fire:P.fire,fuel:P.fire,logs:P.saw,deck:P.deck2.ladder[0],playerDeck:BL.decks.player.ladder[0],...Object.fromEntries(P.bridges.map(w=>[w.key,w.ladder[0]]))};
   sites.beaconPlan=C.sites.shed;
  if(window.Defense)for(const [id,q] of Object.entries(Defense.PARTS))sites['defense:'+id]=q.pos;
+ if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;
+ Object.defineProperty(sites,'visitor',{enumerable:true,get:()=>{const v=s.d2?.community?.visitor;return v?.stage==='waiting'?[v.x,0,v.z]:null;}});
  if(window.Voice)Object.defineProperty(sites,'voiceMount',{enumerable:true,get:()=>s.d2&&Voice.nextMount(s)?.at||null});
  for(const k of ['garden','plant','waterGarden'])Object.defineProperty(sites,k,{enumerable:true,get:()=>C.gardenPlace(s).site});
  // Po stavbě vlastní plošiny se spí ve vlastní posteli, dílna zůstane volná.

@@ -133,3 +133,20 @@ test('Průměrná nálada osady: bez obyvatel null, jinak Marta a přijatí lid�
  require('node:assert/strict').equal(M({d2:{}}),null);
  require('node:assert/strict').equal(M({d2:{marta:{here:true},community:{members:[]}}}),50);
  require('node:assert/strict').equal(M({d2:{marta:{here:true},community:{members:[{id:'jirka'}],foodMood:{marta:80,jirka:55}}}}),68);});
+
+test('Rada k růstu: při přebytku palanda, na volné lůžko příchozí, bez zásob nebo během výroby mlčí',()=>{
+ const s=mk();K.ensure(s);const g=(food=20,limit)=>K.growth(s,food,limit);
+ a.match(g().text,/palandu/);a.equal(g().key,null);a.equal(g(3),null,'málo jídla');
+ s.inv.prkna=12;a.equal(g(),null,'prkna zůstanou na stavbu');s.inv.prkna=40;
+ s.d2.queue=['make:bed'];a.equal(g(),null,'už se vyrábí');s.d2.queue=[];
+ arrive(s,'jirka').stage='waiting';a.match(g().text,/palandu/,'bez lůžka nejdřív palanda');
+ give(s,'bed');a.match(g().text,/Umísti/);s.d2.furnishing.stock.bed=0;addBed(s);
+ a.equal(g().key,'visitor');a.match(g().text,/Jirka/);a.equal(K.growth(s,0).key,'visitor','příchozí i s malou zásobou');
+ a.ok(K.admit(s,'jirka').ok);a.equal(g(),null,'druhé lůžko je ještě volné');s.stage2='d5night';a.equal(g(),null);
+});
+test('Rada k lůžkům se ráno ukáže před dalším cílem, odpoledne ustoupí; next() stav nemění',()=>{
+ const s=mk({barrel:true,bucket:true,collector:true,dynamo:true,wheel:true,shed:true,cans:true,garden:true,soil:false,planted:true,watered:true,grow:.2,queue:[]},{brambory:12});s.day=6;s.stage2='d6day';K.ensure(s);
+ const meal=C.mealNeed(s);if(meal?.missing)s.d2.store={shelf1:{pecene:meal.missing+2}};
+ s.d2.clock=20;const before=JSON.stringify(s),am=C.next(s);a.equal(JSON.stringify(s),before);a.match(am.text,/palandu/,am.text);
+ s.d2.clock=C.dayLength(6)*.6;a.doesNotMatch(C.next(s).text,/palandu/);
+});

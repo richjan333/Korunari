@@ -120,7 +120,8 @@
  function next(s){if(!obj(s?.d2))return null;const q=read(s);if(!q.stage||q.stage===3)return null;
   if(q.stage===1)return {key:'storyRadio',text:'Vysílačka v noci opakovala čísla. Dojdi k ní a zapiš si je.'};
   if(q.antennas.length<NEED){const miss=missing(s),head=`Třetí hlas: antény ${q.antennas.length}/${NEED}.`;
-   if(miss.length)return {key:null,need:miss.length===1&&miss[0][0]==='prkna'?COST.prkna:0,text:`${head} Na další chybí ${miss.map(([k,n])=>`${NAMES[k]} ${have(s,k)}/${n} (${SOURCE[k]})`).join('; ')}.`};
+   const found=miss.some(([k])=>k!=='prkna')?req('./scrap.js','Scrap')?.find(s,miss.map(([k])=>k)):null;
+   if(miss.length)return {key:found?.key||null,need:miss.length===1&&miss[0][0]==='prkna'?COST.prkna:0,text:`${head} Na další chybí ${miss.map(([k,n])=>`${NAMES[k]} ${have(s,k)}/${n} (${SOURCE[k]})`).join('; ')}.`};
    const m=nextMount(s);return {key:m?'voiceMount':null,text:`${head} Další upevni na jiný strom, čím výš, tím líp${m?` (${m.name}${m.level?'':', stačí ze země'})`:''}.`};}
   return check(s,'focus').ok?{key:'storyRadio',text:'Tři antény poslouchají. U vysílačky zaměř, odkud hlas mluví.'}:null;}
  function status(s){if(!obj(s?.d2))return null;const q=read(s);if(!q.stage)return null;

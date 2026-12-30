@@ -28,7 +28,7 @@ test('ceny jsou atomické a nic se nekoupí dvakrát',()=>{
 });
 test('next() po krocích, po dokončení navazuje přístav',()=>{
  const s=mk({prkna:0,klady:0,hrebiky:0,soucastky:0,plachty:0});a.equal(S.next(s).key,'beaconPlan');S.apply(s,'plan');
- a.equal(S.next(s).key,null);a.match(S.next(s).text,/Marta/);Object.assign(s.inv,{prkna:8,klady:4,hrebiky:6});a.equal(S.next(s).key,'beacon');S.apply(s,'mast');
+ a.equal(S.next(s).key,'scrap:near','hřebíky jsou na šrotu');a.match(S.next(s).text,/Marta/);Object.assign(s.inv,{prkna:8,klady:4,hrebiky:6});a.equal(S.next(s).key,'beacon');S.apply(s,'mast');
  a.match(S.next(s).text,/baterie.*lampa|lampa/);wireUp(s);Object.assign(s.inv,{soucastky:2,plachty:1});a.equal(S.next(s).key,'beacon');S.apply(s,'reflector');
  a.equal(S.next(s).key,null);nextDay(s);nextDay(s);a.equal(S.next(s).key,'beacon');a.equal(S.status(s).ready,true);
  S.apply(s,'light');a.equal(S.next(s).key,null);nextDay(s);a.match(S.next(s).text,/Přístav v korunách/);a.equal(S.status(s).done,true);
@@ -82,3 +82,10 @@ test('rada: finále má přednost před záhonkem, jen když je zásoba jídla; 
  a.equal(C.next(s).key,'beaconPlan');s.inv.brambory=0;a.equal(C.next(s).key,'harvest','bez zásob napřed jídlo');
  s.inv.brambory=5;a.ok(S.apply(s,'plan').ok);a.match(C.next(s).text,/stožár chybí prkna/);
  s.inv.prkna=8;s.inv.klady=0;a.equal(C.next(s).key,'wood');s.inv.klady=4;a.equal(C.next(s).key,'beacon');});
+
+test('chybí hřebíky: rada vede na dnes neprobraný šrot, po probrání dál a nakonec bez značky',()=>{
+ const X=require('./scrap.js'),s=mk({hrebiky:2});a.ok(S.apply(s,'plan').ok);let t=S.next(s);a.equal(t.key,'scrap:near');a.equal(t.op,'mast');a.match(t.text,/Rezavý plot/);
+ a.ok(X.apply(s,'near').ok);s.inv.hrebiky=2;a.equal(S.next(s).key,'scrap:mid');
+ a.ok(X.apply(s,'mid').ok);a.ok(X.apply(s,'far').ok);s.inv.hrebiky=2;t=S.next(s);a.equal(t.key,null);a.match(t.text,/hřebíky 2\/6/);
+ s.inv.hrebiky=6;a.equal(S.next(s).key,'beacon');
+});

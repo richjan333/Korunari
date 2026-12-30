@@ -32,6 +32,8 @@
   const parts=[];for(const [k,n] of Object.entries(c.loot))parts.push(`${n} ${({hrebiky:n===1?'hřebík':n<5?'hřebíky':'hřebíků',soucastky:n===1?'součástka':n<5?'součástky':'součástek',plachty:n===1?'plachta':n<5?'plachty':'plachet'})[k]}`);
   return {ok:true,loot:c.loot,site:c.site,text:`${c.site.text} Našel jsi: ${parts.join(', ')}.`};}
  const status=s=>unlocked(s)?SITES.filter(x=>available(s,x.id)).map(x=>({id:x.id,name:x.name,pos:x.pos,done:done(s,x.id)})):[];
+ // Nejbližší dnes neprobrané místo, kde je něco z chybějících věcí (pro rady a značku); null = dnes už nikde.
+ const find=(s,need)=>{const x=SITES.find(x=>check(s,x.id).ok&&need.some(k=>lootFor(x.id,s.day)[k]>0));return x?{key:'scrap:'+x.id,name:x.name}:null;};
  // Světlušky: od 5. dne každou třetí noc na okraji dílny; pozorování léčí a nic nestojí. Zbytek je jen atmosféra.
  const glowDay=day=>Number.isInteger(day)&&day>=UNLOCK_DAY&&(day-UNLOCK_DAY)%3===0;
  const glow=s=>{const g=s?.d2?.glow,ok=!!(s&&s.d2&&glowDay(s.day)&&ph(s)==='night'&&!s.d2dead&&!(g&&g.day===s.day));return {available:ok,seen:g&&Number.isInteger(g.seen)?g.seen:0,pos:GLOW_POS};};
@@ -40,6 +42,6 @@
  function migrate(s){const d=s?.d2;if(!d||typeof d!=='object')return;
   const sc=d.scrap;if(sc!==undefined){let keep=null;if(sc&&typeof sc==='object'&&!Array.isArray(sc)&&Number.isInteger(sc.day)&&sc.day>=0&&sc.day===s.day&&sc.found&&typeof sc.found==='object'&&!Array.isArray(sc.found)){const f={};for(const x of SITES)if(sc.found[x.id]===true)f[x.id]=true;keep={day:sc.day,found:f};}if(keep)d.scrap=keep;else delete d.scrap;}
   const g=d.glow;if(g!==undefined){if(g&&typeof g==='object'&&Number.isInteger(g.day)&&g.day>=0&&Number.isInteger(g.seen)&&g.seen>=0)d.glow={day:g.day,seen:Math.min(9999,g.seen)};else delete d.glow;}}
- const api={SITES,UNLOCK_DAY,HUNGER_COST,MIN_SYTOST,GLOW_HEAL,GLOW_POS,NOTE,lootFor,check,apply,status,glow,glowDay,watch,migrate,unlocked};
+ const api={SITES,UNLOCK_DAY,HUNGER_COST,MIN_SYTOST,GLOW_HEAL,GLOW_POS,NOTE,lootFor,check,apply,find,status,glow,glowDay,watch,migrate,unlocked};
  if(isNode)module.exports=api;else window.Scrap=api;
 })();

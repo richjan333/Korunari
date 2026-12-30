@@ -17,6 +17,7 @@
   hrebiky:['Hřebíky','hřebíky jsou v lesní kůlně a na šrotu u rezavého plotu po cestě'],
   soucastky:['Součástky','součástky jsou v rozbité dodávce u potoka a na šrotu cestou ke kůlně'],
   plachty:['Plachta','plachta je u rezavého plotu po cestě a v lesní kůlně']};
+ const scrapRef=()=>typeof module!=='undefined'?require('./scrap.js'):window.Scrap;
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:null;
  const int=(v,min,max,d)=>Number.isInteger(v)?Math.max(min,Math.min(max,v)):d;
  const have=(s,k)=>{const n=s?.inv?.[k];return Number.isFinite(n)&&n>0?n:0;};
@@ -124,6 +125,8 @@
   if(c.ok)return act(labels[op]+'.');
   const miss=Object.entries(c.cost).filter(([k,n])=>have(s,k)<n).map(([k,n])=>`${NEED[k][0].toLowerCase()} ${have(s,k)}/${n} (${NEED[k][1]})`);
   if(op==='reflector'){const p=power(s);if(!p.lamp)miss.unshift('svítící lampa (zadej ji Martě přes „Co umíš vyrobit?“, polož v „Navrhnout plošinu“ a zapoj v „Upravit kabely a světla“)');if(!p.batteries.length)miss.unshift('baterie (vyrobí ji Marta, polož ji a zapoj kabelem)');}
+  const need=['hrebiky','soucastky','plachty'].filter(k=>c.cost[k]&&have(s,k)<c.cost[k]),found=need.length?scrapRef()?.find(s,need):null;
+  if(found)return {op,key:found.key,text:`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}. Značka vede na šrot: ${found.name}.`};
   return {op,...wait(miss.length?`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}.`:c.reason)};}
  const api={HAVEN,haven,havenEpilogue,UNLOCK_DAY,CALM_MORNINGS,MIN_SYTOST,LIGHT_CHARGE,labels,epilogue,ensure,status,next,check,apply,morning,migrate};
  if(isNode)module.exports=api;else window.Beacon=api;

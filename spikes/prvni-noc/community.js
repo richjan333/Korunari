@@ -88,6 +88,15 @@
   if (st.count >= MAX) return {ok: false, reason: 'Komunita je plná: víc než 10 lidí se na základnu nevejde.'};
   if (!st.free) return {ok: false, reason: 'Nemáme volné lůžko. Požádej Martu o výrobu palandy (2 lůžka) a postav ji na plošině (ne na pěstební).'};
   return {ok: true}; }
+ // Rada k růstu osady: přijmout příchozího na volné lůžko, jinak při přebytku prken a jídla přidat palandu. food = porce v batohu i regálech.
+ const GROW_PLANKS = 13, GROW_GOAL = 6; // 5 prken na palandu a 8 zbude na další stavbu; šest lidí chce „Přístav v korunách“
+ function growth(s, food, limit = GROW_GOAL) { const d = s?.d2, c = d?.community; if (!c || !d.beds || !d.marta?.here || phase(s) !== 'day') return null; const st = status(s), v = c?.visitor;
+  if (v?.stage === 'waiting' && st.free > 0) return {key: 'visitor', text: `U žebříku čeká ${byId(v.id)?.name || 'někdo'} a máte volné lůžko. Slez dolů a promluvte si.`};
+  if (st.free > 0 || st.full || st.count >= limit) return null;
+  if ((d.furnishing?.stock?.bed || 0) > 0 && !(d.furnishing.orders || []).some(o => o.type === 'bed')) return {key: null, text: 'Palanda je hotová. Umísti ji přes „Navrhnout plošinu“, ne na pěstební plošinu.'};
+  if ((d.queue || []).includes('make:bed') || d.job?.key === 'make:bed' || (d.furnishing?.orders || []).some(o => o.type === 'bed')) return null;
+  if (countOf(s.inv?.prkna) < GROW_PLANKS || food < 2 * (st.count + 1)) return null;
+  return {key: null, text: `Zásob je dost, ale lůžka jen pro ${st.count}. Promluv s Martou, „Co umíš vyrobit?“, a zadej palandu (5 prken, 2 lůžka). Další lidé pak mohou vařit, sázet i hlídat.`}; }
  function pickNext(s) { const c = ensure(s); if (c.members.length >= MAX_MEMBERS) return null;
   return CANDIDATES.find(k => !c.members.some(m => m.id === k.id) && !c.foodAbsent?.includes(k.id) && c.visitor?.id !== k.id && !(c.declined[k.id] > s.day))?.id ?? null; }
  function arrivalDue(s, fast) { const d = s.d2, c = d && ensure(s); if (!c || c.visitor || !d.beds || !d.deck2 || s.day < FIRST_DAY || phase(s) !== 'day') return false;
@@ -201,6 +210,6 @@
   c.foodMood={};for(const [id,n] of Object.entries(raw?.foodMood||{}))if((id==='marta'||byId(id))&&Number.isFinite(n))c.foodMood[id]=Math.max(0,Math.min(100,n));
   c.foodPending={};for(const [id,m] of Object.entries(raw?.foodPending||{})){const meal=savedMeal(m);if(c.foodAbsent.includes(id)&&id!=='marta'&&meal?.carrying)c.foodPending[id]=meal;}
   d.community = c; for(const id of c.foodAbsent)releaseFood(s,id); return s; }
- const api = {foodServe, foodEndDay, foodReturn, moodOf, averageMood, FOOD_LEAVE_DAYS, MAX, MAX_MEMBERS, FIRST_DAY, CANDIDATES, byId, fresh, ensure, status, overview, canAdmit, pickNext, arrivalDue, spawnVisitor, admit, decline, nightfall, assignBed, bedOf, holder, freeBeds, bedItems, bedSlots, holderOfItem, morning, migrate, relationship, collaborate};
+ const api = {foodServe, foodEndDay, foodReturn, moodOf, averageMood, FOOD_LEAVE_DAYS, MAX, MAX_MEMBERS, FIRST_DAY, CANDIDATES, byId, fresh, ensure, status, overview, canAdmit, growth, pickNext, arrivalDue, spawnVisitor, admit, decline, nightfall, assignBed, bedOf, holder, freeBeds, bedItems, bedSlots, holderOfItem, morning, migrate, relationship, collaborate};
  if (typeof module !== 'undefined') module.exports = api; else window.Community = api;
 })();
