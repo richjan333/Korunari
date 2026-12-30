@@ -3,7 +3,7 @@
 // Hráč i lidé jsou nahoře vždy v bezpečí; nájezd může vzít jen část zásob a pokazit náladu. Žádná náhoda: noc i síla plynou ze dne.
 (() => {
  const isNode=typeof module!=='undefined';
- const CM=()=>isNode?require('./campaign.js'):window.Campaign,COM=()=>isNode?require('./community.js'):window.Community; // líně kvůli kruhové závislosti
+ const CM=()=>isNode?require('./campaign.js'):window.Campaign,COM=()=>isNode?require('./community.js'):window.Community,ROL=()=>isNode?require('./roles.js'):window.Roles; // líně kvůli kruhové závislosti
  const UNLOCK_DAY=5,FIRST_RAID=7,NOTICE=2,EVERY=3,MAX_STRENGTH=6,MOOD_LOSS=8;
  // points = body nové zábrany; opotřebení ubírá po bodu, repair je cena jednoho bodu. Místa jsou na zemi vedle nástupu k žebříku.
  const PARTS={
@@ -30,7 +30,7 @@
  function ensure(s){if(!obj(s?.d2))return null;const d=read(s);return obj(s.d2.defense)?Object.assign(s.d2.defense,d):s.d2.defense=d;}
  function migrate(s){if(obj(s?.d2))s.d2.defense=read(s);return s;}
  const open=s=>!!(obj(s?.d2)&&s.day>=UNLOCK_DAY);
- const pointsOf=d=>IDS.reduce((n,id)=>n+(d.parts[id]||0),0),points=s=>pointsOf(read(s));
+ const pointsOf=d=>IDS.reduce((n,id)=>n+(d.parts[id]||0),0),guard=s=>ROL()?.guard(s)||0,points=s=>pointsOf(read(s))+guard(s); // hlídka (roles.js) se neopotřebuje
  // Pevný rozvrh: první nájezd, pak každá třetí noc; síla 2, 2, 3, 3, … nejvýš 6 (plná obrana má 8).
  const raidOn=(d,day)=>day>=d.first&&(day-d.first)%EVERY===0;
  const strengthOn=(d,day)=>raidOn(d,day)?Math.min(MAX_STRENGTH,2+Math.floor((day-d.first)/EVERY/2)):0;
@@ -51,7 +51,7 @@
  function apply(s,id){const r=check(s,id);if(!r.ok)return r;const d=ensure(s);
   for(const [k,n] of Object.entries(r.cost))s.inv[k]-=n;
   d.parts[id]=(d.parts[id]||0)+r.gain;const u=upcoming(s);
-  return {...r,text:`${PARTS[id].name}: ${r.op==='build'?'hotovo':'opraveno'}. Obrana ${pointsOf(d)} / ${u.strength}.`};}
+  return {...r,text:`${PARTS[id].name}: ${r.op==='build'?'hotovo':'opraveno'}. Obrana ${points(s)} / ${u.strength}.`};}
  const label=(s,id)=>{const r=check(s,id),p=PARTS[id];return `${read(s).parts[id]===undefined?'Postavit':'Opravit'}: ${p.name} (${costText(r.cost)})`;};
  // Ubere bod vždy nejzachovalejší zábraně, aby se jedna nerozpadla jako první.
  function wear(d,n){for(;n>0;n--){const id=IDS.filter(k=>d.parts[k]>0).sort((a,b)=>d.parts[b]-d.parts[a])[0];if(!id)return;d.parts[id]--;}}
@@ -68,18 +68,18 @@
  // Volat jednou po s.day++. Noc patří předchozímu dni; resolved se ukládá se hrou, takže ji načtení nezopakuje.
  function morning(s){if(!obj(s?.d2))return null;const d=ensure(s),night=dayOf(s)-1,out=[];let ok=true;
   if(d.resolved>=night)return null;d.resolved=night;
-  const strength=strengthOn(d,night),have=pointsOf(d);
+  const strength=strengthOn(d,night),have=pointsOf(d)+guard(s);
   if(strength){ok=have>=strength;d.last={day:s.day,ok,strength,points:have};
    if(ok){wear(d,strength>4?2:1);out.push(`Noční nájezd zábrany zastavily (${have} / ${strength}). Osada spala klidně. Zábrany se trochu opotřebily, oprav je.`);}
    else {const lost=rob(s,strength-have);sadden(s);wear(d,1);
     const what=costText(lost).replace('kláda','kládu').replace('1 porce','1 porci');
     out.push(`V noci přišel nájezd a obrana nestačila (${have} / ${strength}). ${what?`Zmizelo: ${what}.`:'Nic cenného nenašli.'} Nahoře jsou všichni v pořádku. Pomůže stavba a oprava zábran u žebříku.`);}}
-  const u=upcoming(s);if(u&&u.inDays<=1)out.push(warnText(u,pointsOf(d)));
+  const u=upcoming(s);if(u&&u.inDays<=1)out.push(warnText(u,points(s)));
   return out.length?{ok,raid:!!strength,text:out.join(' ')}:null;}
  // Večerní připomínka jen v den nájezdu.
  function dusk(s){const u=upcoming(s);return u&&u.inDays===0?warnText(u,points(s)):'';}
- function status(s){const d=read(s),u=upcoming(s);if(!u)return null;const have=pointsOf(d);
-  return {points:have,need:u.strength,max:MAX,ok:have>=u.strength,next:u,last:d.last,
+ function status(s){const d=read(s),u=upcoming(s);if(!u)return null;const watch=guard(s),have=pointsOf(d)+watch;
+  return {points:have,guard:watch,need:u.strength,max:MAX,ok:have>=u.strength,next:u,last:d.last,
    parts:IDS.map(id=>({id,name:PARTS[id].name,pos:PARTS[id].pos,built:d.parts[id]!==undefined,points:d.parts[id]||0,max:PARTS[id].points}))};}
  const hud=s=>{const t=status(s);return t?`${t.points} / ${t.need}`:null;};
  // Rada: oprava má přednost před stavbou, hotové možnosti před těmi, na které chybí materiál.
