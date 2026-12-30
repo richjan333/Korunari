@@ -149,7 +149,7 @@
    case 'fire':i.klady--;d.firePit=true;d.fuel=1;d.marta.here=true;ensureCauldron(s);break;
    case 'fuel':i.klady--;d.fuel=1;break;
    case 'roof':i.klady-=2;d.cover=true;break;
-   case 'logs':d.stock+=i.klady;i.klady=0;Com?.collaborate(s);break;
+   case 'logs':{const keep=d.firePit&&!(d.fuel>.05)&&i.klady>1?1:0;d.stock+=i.klady-keep;i.klady=keep;Com?.collaborate(s);break;} // na vyhaslý oheň si hráč jednu kládu nechá
    case 'sleep':s.stage2=`d${s.day}rest`;d.rest=0;break;
    case 'brook':d.barrel=d.bucket=true;break;
    case 'dynamo':i.dynamo=(i.dynamo||0)+1;i.kabel=(i.kabel||0)+30;d.dynamo=true;break;
@@ -637,7 +637,7 @@
   const why=m.left?'Marta odešla hladová. Vrátí se, až bude v regálu hotové jídlo.':`Osada dnes ještě nejedla (hotové porce ${m.ready}/${m.need}). Kdo tři dny nejí, odejde.`;
   const noLogs=()=>Array.isArray(d.piles)&&!d.piles.some(x=>x>0)?null:{key:'wood',text:why+' Oheň vyhasl: přines kládu od padlých kmenů.'};
   if(MEALS.some(k=>i[k]>0))return {key:sh,text:why+' Ulož uvařené jídlo do regálu.'};
-  if(d.roast&&d.roast.progress<ROAST_TIME&&!(d.fuel>0)&&!(i.klady>0)){const w=noLogs();if(w)return w;}
+  if(d.roast&&d.roast.progress<ROAST_TIME&&!(d.fuel>0)&&!(i.klady>0))return noLogs(); // bez klád v lese (null) poradí další krok dne
   if(d.roast)return {key:d.roast.progress>=ROAST_TIME||d.fuel>0?'fire':'fuel',text:why+(d.roast.progress>=ROAST_TIME?' Vyzvedni upečenou bramboru u ohně.':d.fuel>0?' Brambora se opéká u ohně.':' Oheň vyhasl, přilož kládu.')};
   const spare=d.garden&&d.harvested?1:0; // jedna brambora zůstává na sadbu
   if(i.brambory>spare)return d.fuel>0?{key:'fire',text:why+' Upeč bramboru u ohně.'}:i.klady>0?{key:'fuel',text:why+' Přilož do ohně a upeč bramboru.'}:noLogs();

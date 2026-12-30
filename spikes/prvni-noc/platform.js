@@ -390,8 +390,8 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   // Hlavní tlačítko = akce, kterou právě radí nápověda (jinak by u kozlíku vyhrálo „Předat klády“ nad „Přiložit“).
   const tip=!d.talking&&!d.shelfOpen&&C.isDay(s)&&C.next(s)?.key,want=tip==='harvest'?'Sklidit brambory':tip==='fire'&&d.firePit?(d.roast?.progress>=C.ROAST_TIME?'Vzít pečenou bramboru z ohně':'Opéct bramboru na ohni'):C.labels[tip];
   const at=want?list.findIndex(a=>a.label===want):-1;if(at>0)list.unshift(...list.splice(at,1));
-  // Kládu na oheň nenabízet cestou jako první Martě.
-  if(tip==='fuel'){const give=list.findIndex(a=>a.label===C.labels.logs);if(give>=0)list.push(...list.splice(give,1));}
+  // Kládu na oheň nenabízet cestou jako první Martě; poslední vůbec, jinak by zase nebylo čím topit.
+  if(tip==='fuel'){const give=list.findIndex(a=>a.label===C.labels.logs);if(give>=0){const [g]=list.splice(give,1);if(s.inv.klady>1)list.push(g);}}
   communityActions(add); // rozhovory s lidmi jsou až za hlavními akcemi (žebřík, stavba)
   return list;
  }
