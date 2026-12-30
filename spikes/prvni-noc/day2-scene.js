@@ -134,6 +134,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   for (const e of peopleList) { seen.add(e.key); let p = people.get(e.key); if (!p) { p = makePerson(e); people.set(e.key, p); }
    const on = e.level === s.level || Math.hypot(e.x - s.x, e.z - s.z) < 9; p.g.visible = on; p.sh.visible = on && !e.climbing && e.pose !== 'sleep'; p.visible = on; p.entry = e;
    if (!on) continue;
+   if (e.pack && !p.packG) { const pg = new T.Group(), sack = new T.Mesh(new T.BoxGeometry(.42, .52, .24), new T.MeshStandardMaterial({color: col(0x6b5a34), roughness: .95})), roll = new T.Mesh(new T.CylinderGeometry(.1, .1, .5, 10), new T.MeshStandardMaterial({color: col(0x3f5a4a), roughness: .95})); sack.position.set(0, 1.02, -.24); roll.position.set(0, 1.36, -.24); roll.rotation.z = Math.PI / 2; sack.castShadow = roll.castShadow = true; pg.add(sack, roll); p.body.add(pg); p.packG = pg; }
    p.g.position.set(e.x, e.y, e.z); let dh = e.heading - p.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); p.heading += dh * Math.min(1, dt * 8); p.g.rotation.y = p.heading;
    if (p.anim) p.body.position.y = p.anim.update({x: e.x, z: e.z, dt, meal: e.meal, moving: !!e.moving, climbing: e.climbing ? .5 : 0, climbPhase: e.climbPhase || 0, harvesting: e.pose === 'pick', working: false, sawing: false, chore: e.chore || (e.pose === 'rest' ? 'rest' : null), chorePhase: e.chorePhase ?? .5, talking: !!e.talking, gesture: e.gesture, gestureTime: e.pose === 'idle' ? (e.gestureTime || 0) : 0}) * p.scale + .016;
    // náklad klád na rameni (member-work.js: e.carry = 0..2 kusy v rukou)

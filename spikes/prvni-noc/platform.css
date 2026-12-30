@@ -109,6 +109,7 @@ body.designer-open header,body.designer-open footer,body.designer-open #campaign
 /* komunita: dialog s příchozím / členem a palandou */
 #community-dialog{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);z-index:40;width:min(36rem,calc(100vw - 20px));max-height:min(62vh,34rem);overflow:auto;box-sizing:border-box;padding:14px 16px;background:rgba(24,22,16,.94);border:1px solid var(--edge,#6b5a3a);border-radius:10px;color:#efe4c8;box-shadow:0 8px 30px rgba(0,0,0,.55)}
 #community-dialog[hidden]{display:none}
+#community-dialog .tr-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--edge-soft,#8a705066)}#community-dialog .tr-row small{display:block;font-size:.82rem;color:var(--dim,#cabb97)}#community-dialog .tr-row small.cd-why{color:var(--danger,#f0b48a)}#community-dialog .tr-row button{flex:none;min-height:40px;padding:0 14px;font:inherit;cursor:pointer}#community-dialog .tr-row button:disabled{opacity:.45;cursor:not-allowed}
 #community-dialog h2{margin:0 0 6px;font-size:1.25rem}#community-dialog h2 small{font-size:.8rem;font-weight:400;color:#cabb97}
 #community-dialog p{margin:.35rem 0;line-height:1.35}#community-dialog .cd-say{font-style:italic;white-space:pre-line}#community-dialog .cd-trait{color:#cabb97;font-size:.9rem}
 #community-dialog .cd-status{font-size:.88rem;color:#e6d9ae}#community-dialog .cd-why{color:#f0b48a;font-size:.9rem}
