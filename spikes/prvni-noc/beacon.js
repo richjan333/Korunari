@@ -7,6 +7,9 @@
  const UNLOCK_DAY=6,CALM_MORNINGS=2,MIN_SYTOST=50,LIGHT_CHARGE=90;
  const labels={plan:'Vzít náčrt signálního světla',mast:'Postavit signální stožár (8 prken, 4 klády, 6 hřebíků)',reflector:'Osadit reflektor (2 součástky + plachta)',light:'Rozsvítit signální světlo'};
  const epilogue={title:'Viděli jsme vás',text:'Ráno stál pod žebříkem vzkaz: „Viděli jsme vás. Je nás pět. — L.“ Začalo to úkrytem ve větvích. Teď na vaše světlo někdo spoléhá.'};
+ // Volitelné pokračování po epilogu: „Přístav v korunách“. Počítá se hráč, Marta i přijatí lidé.
+ const HAVEN={people:6,lamps:3,calm:3};
+ const havenEpilogue={title:'Přístav v korunách',text:'Šest lidí, světla mezi větvemi a tři rána, kdy nikdo nevstával hladový. Lesem se nese, že nad zemí stojí místo, kde se dá zůstat.'};
  const SUCCESS='Na východě třikrát bliklo světlo. Les odpověděl.';
  const FAIL='Světlo svítilo, ale osada šla spát hladová. Nakrm lidi, dobij baterii a zkus to znovu.';
  const OPS={plan:{stage:0,cost:{}},mast:{stage:1,cost:{prkna:8,klady:4,hrebiky:6}},reflector:{stage:2,cost:{soucastky:2,plachty:1}},light:{stage:4,cost:{}}};
@@ -19,15 +22,27 @@
  const have=(s,k)=>{const n=s?.inv?.[k];return Number.isFinite(n)&&n>0?n:0;};
  const past=(v,day)=>Number.isInteger(v)&&v>=1&&(!Number.isInteger(day)||v<=day);
  const ids=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
- const fresh=()=>({version:1,stage:0,calm:0,calmDay:null,attempt:null,tries:0,last:null,doneDay:null,seen:false});
+ const fresh=()=>({version:1,stage:0,calm:0,calmDay:null,attempt:null,tries:0,last:null,doneDay:null,seen:false,haven:{calm:0,calmDay:null,doneDay:null,seen:false}});
  // Vrací vždy novou, zkontrolovanou kopii; nic nezapisuje a nic nepřidává do zásob.
  function clean(raw,day){const r=obj(raw),b=fresh();if(!r)return b;
   b.stage=int(r.stage,0,4,0);b.calm=int(r.calm,0,CALM_MORNINGS,0);b.calmDay=past(r.calmDay,day)?r.calmDay:null;
   b.tries=int(r.tries,0,9999,0);b.seen=r.seen===true;b.doneDay=past(r.doneDay,day)?r.doneDay:null;
   if(b.doneDay!==null)b.stage=4;
   if(b.stage===4&&b.doneDay===null&&obj(r.attempt)&&past(r.attempt.day,day))b.attempt={day:r.attempt.day,away:ids(r.attempt.away)};
+  const h=obj(r.haven);if(h&&b.doneDay!==null)b.haven={calm:int(h.calm,0,HAVEN.calm,0),calmDay:past(h.calmDay,day)?h.calmDay:null,doneDay:past(h.doneDay,day)?h.doneDay:null,seen:h.seen===true};
   const l=obj(r.last);if(l&&past(l.day,day))b.last={day:l.day,ok:l.ok===true,reason:typeof l.reason==='string'?l.reason.slice(0,200):''};
   return b;}
+ const people=s=>1+(s?.d2?.marta?.here?1:0)+(s?.d2?.community?.members||[]).length;
+ function litLamps(s){try{const st=W().state(s);return Object.values(st.lamps).filter(l=>l.level>0).length;}catch(_){return 0;}}
+ function haven(s){const b=read(s);if(b.doneDay===null)return null;const n=people(s),l=litLamps(s);
+  return {done:b.haven.doneDay!==null,rows:[{label:'Lidé v osadě',have:n,need:HAVEN.people,ok:n>=HAVEN.people},{label:'Svítící lampy',have:l,need:HAVEN.lamps,ok:l>=HAVEN.lamps},{label:'Klidná rána po sobě',have:b.haven.calm,need:HAVEN.calm,ok:b.haven.calm>=HAVEN.calm}]};}
+ // Klidná rána přístavu se počítají, až když osada má dost lidí i světel; hlad řadu přeruší.
+ function havenMorning(s,b){const h=b.haven;if(h.doneDay!==null||h.calmDay===s.day)return null;
+  if(h.calmDay!==s.day-1)h.calm=0;h.calmDay=s.day;
+  if(people(s)<HAVEN.people||litLamps(s)<HAVEN.lamps){h.calm=0;return null;}
+  if(someoneHungry(s)||!(s.sytost>=MIN_SYTOST)){const had=h.calm>0;h.calm=0;return had?{ok:false,text:'Někdo vstával hladový. Klidná rána se počítají znovu.'}:null;}
+  if(++h.calm<HAVEN.calm)return {ok:true,text:`Klidné ráno v přístavu: ${h.calm}/${HAVEN.calm}.`};
+  h.doneDay=s.day;return {ok:true,text:'Třetí klidné ráno. Tohle už není úkryt, ale domov.'};}
  const read=s=>clean(s?.d2?.beacon,s?.day);
  function ensure(s){if(!obj(s?.d2))return null;const b=clean(s.d2.beacon,s.day);
   if(obj(s.d2.beacon))return Object.assign(s.d2.beacon,b);return s.d2.beacon=b;}
@@ -73,7 +88,7 @@
   return !!away&&ids(c.foodAbsent).some(id=>!away.includes(id));}
  // Volat jednou po s.day++ (a po Community.morning, aby se počítala i Věřina snídaně).
  function morning(s){if(!obj(s?.d2)||!obj(s.d2.beacon))return null;const b=ensure(s);
-  if(b.doneDay!==null)return null;
+  if(b.doneDay!==null)return havenMorning(s,b);
   if(b.stage===3){if(b.calmDay===s.day)return null;
    if(b.calmDay!==s.day-1)b.calm=0;b.calmDay=s.day;
    if(someoneHungry(s)||!(s.sytost>=MIN_SYTOST)){b.calm=0;return {ok:false,text:'Ráno nebylo klidné: nakrm všechny a sám se drž aspoň na 50 % sytosti.'};}
@@ -82,7 +97,7 @@
   if(!b.attempt||b.attempt.day>=s.day)return null;
   const hungry=someoneHungry(s,b.attempt.away),ok=!hungry&&s.sytost>0;b.attempt=null;
   b.last={day:s.day,ok,reason:ok?'':hungry?'Někdo v osadě šel spát hladový.':'Došla ti sytost.'};
-  if(ok){b.doneDay=s.day;return {ok,text:SUCCESS};}
+  if(ok){b.doneDay=s.day;const c=s.d2.community;if(c)c.nextArrival=Math.min(Number.isFinite(c.nextArrival)?c.nextArrival:s.day+1,s.day+1);return {ok,text:SUCCESS};}
   b.tries++;return {ok,text:FAIL};}
  const TITLES=['Náčrt v kůlně','Signální stožár','Reflektor','Klidná rána','Signál'];
  function status(s){const b=read(s),done=b.doneDay!==null,rows=[],row=(label,n,need)=>rows.push({label,have:n,need,ok:n>=need});
@@ -95,7 +110,11 @@
   }
   const op=Object.keys(OPS).find(k=>OPS[k].stage===b.stage);
   return {stage:b.stage,title:done?'Světlo pro ostatní':TITLES[b.stage],rows,ready:!!op&&!done&&check(s,op).ok,done,attempt:b.attempt};}
- function next(s){if(!open(s))return null;const b=read(s);if(b.doneDay!==null)return null;
+ function next(s){if(!open(s))return null;const b=read(s);
+  if(b.doneDay!==null){if(b.haven.doneDay!==null)return null;const [n,l]=haven(s).rows;
+   if(!n.ok)return {key:null,text:`Přístav v korunách: ${n.have}/${n.need} lidí. Světlo přivádí nové tváře k žebříku; Marta vyrobí palandy a ty je rozestavíš.`};
+   if(!l.ok)return {key:null,text:`Přístav v korunách: svítí ${l.have}/${l.need} lamp. Vyrob další lampy a zapoj je; když nestačí proud, přidej solár, turbínu nebo baterii.`};
+   return {key:null,text:`Přístav v korunách: klidná rána ${b.haven.calm}/${HAVEN.calm}. Drž v regálech jídlo pro všechny a sám měj aspoň ${MIN_SYTOST} % sytosti.`};}
   const act=text=>({key:'beacon',text}),wait=text=>({key:null,text});
   if(b.stage===0)return {key:'beaconPlan',text:'V kůlně zůstal náčrt signálního světla. Dojdi si pro něj.'};
   if(b.stage===3)return wait(`Klidná rána: ${b.calm}/${CALM_MORNINGS}. Ulož do regálu jídlo pro všechny (pečené brambory, kořínky, maso) a ráno měj aspoň ${MIN_SYTOST} % sytosti.`);
@@ -106,6 +125,6 @@
   const miss=Object.entries(c.cost).filter(([k,n])=>have(s,k)<n).map(([k,n])=>`${NEED[k][0].toLowerCase()} ${have(s,k)}/${n} (${NEED[k][1]})`);
   if(op==='reflector'){const p=power(s);if(!p.lamp)miss.unshift('svítící lampa (vyrob ji a spoj kabelem se zdrojem)');if(!p.batteries.length)miss.unshift('baterie (vyrob ji a spoj kabelem)');}
   return wait(miss.length?`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}.`:c.reason);}
- const api={UNLOCK_DAY,CALM_MORNINGS,MIN_SYTOST,LIGHT_CHARGE,labels,epilogue,ensure,status,next,check,apply,morning,migrate};
+ const api={HAVEN,haven,havenEpilogue,UNLOCK_DAY,CALM_MORNINGS,MIN_SYTOST,LIGHT_CHARGE,labels,epilogue,ensure,status,next,check,apply,morning,migrate};
  if(isNode)module.exports=api;else window.Beacon=api;
 })();

@@ -103,7 +103,7 @@
   const ok = canAdmit(s); if (!ok.ok) return ok;
   const bed = freeBeds(s)[0].id;
   c.members.push({id, bed, joined: s.day, x: v.x, y: v.y, z: v.z, level: v.level || 0, heading: v.heading || 0, moving: false, pose: 'idle', link: null});
-  c.visitor = null; delete c.declined[id]; c.nextArrival = s.day + 2; return {ok: true, bed}; }
+  c.visitor = null; delete c.declined[id]; c.nextArrival = s.day + (Number.isInteger(s.d2.beacon?.doneDay) ? 1 : 2); return {ok: true, bed}; }
  function decline(s, id) { const c = ensure(s), v = c.visitor;
   if (!v || v.id !== id) return {ok: false, reason: 'Nikdo takový nečeká.'};
   c.visitor = null; c.declined[id] = s.day + RETURN_AFTER; c.nextArrival = s.day + 1; return {ok: true, returnDay: c.declined[id]}; }

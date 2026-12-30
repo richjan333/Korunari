@@ -48,9 +48,13 @@ const {chromium}=require(process.env.PW||'playwright');
  await light();const d3=await night(true);await toMast();await p.waitForTimeout(2200);await shot('noc');await sleep(d3);b=await beacon();assert.ok(b.doneDay);
  await p.getByRole('heading',{name:'Viděli jsme vás'}).waitFor({timeout:12000});await shot('epilog');
  await act('Zavřít');const before=await p.evaluate(()=>__s().day);
- assert.equal(await p.evaluate(()=>Beacon.next(__s())),null);
+ assert.match(await p.evaluate(()=>Beacon.next(__s()).text),/Přístav v korunách: \d\/6 lidí/);
  await act('Nastavení');await act('Uložit hru');await p.reload();await wait(()=>document.body.dataset.ready==='1',null,60000);await act('Nastavení');await act('Načíst hru');
  await p.getByRole('status').filter({hasText:'Hra načtena'}).waitFor();b=await beacon();assert.ok(b.doneDay&&b.seen);assert.equal(await p.evaluate(()=>__s().day),before);
- assert.deepEqual(errors,[]);console.log('PASS finále: náčrt, stožár, reflektor, klidná rána, neúspěch, signál, epilog, save/load');
+ await p.getByRole('button',{name:'Zavřít',exact:true}).first().click();
+ // druhý epilog se ukáže jednou po splnění (splnění je z přípravku, pravidla pokrývá beacon.test.cjs)
+ await p.evaluate(()=>{const s=__s(),b=s.d2.beacon;b.haven={calm:0,calmDay:null,doneDay:s.day,seen:false};});
+ await sleep(await night(true));await p.getByRole('heading',{name:'Přístav v korunách'}).waitFor({timeout:12000});await shot('pristav');assert.equal((await beacon()).haven.seen,true);
+ assert.deepEqual(errors,[]);console.log('PASS finále: náčrt, stožár, reflektor, klidná rána, neúspěch, signál, epilog, save/load, přístav');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -26,12 +26,12 @@ test('ceny jsou atomické a nic se nekoupí dvakrát',()=>{
  a.equal(S.apply(s,'reflector').ok,false,'bez lampy a baterie');a.deepEqual([s.inv.soucastky,s.inv.plachty],[2,1]);
  wireUp(s);s.inv.prkna=0;a.ok(S.apply(s,'reflector').ok);a.deepEqual([s.inv.soucastky,s.inv.plachty],[0,0]);a.equal(s.d2.beacon.stage,3);a.equal(S.apply(s,'reflector').ok,false);
 });
-test('next() po krocích, po dokončení null',()=>{
+test('next() po krocích, po dokončení navazuje přístav',()=>{
  const s=mk({prkna:0,klady:0,hrebiky:0,soucastky:0,plachty:0});a.equal(S.next(s).key,'beaconPlan');S.apply(s,'plan');
  a.equal(S.next(s).key,null);a.match(S.next(s).text,/Marta/);Object.assign(s.inv,{prkna:8,klady:4,hrebiky:6});a.equal(S.next(s).key,'beacon');S.apply(s,'mast');
  a.match(S.next(s).text,/baterie.*lampa|lampa/);wireUp(s);Object.assign(s.inv,{soucastky:2,plachty:1});a.equal(S.next(s).key,'beacon');S.apply(s,'reflector');
  a.equal(S.next(s).key,null);nextDay(s);nextDay(s);a.equal(S.next(s).key,'beacon');a.equal(S.status(s).ready,true);
- S.apply(s,'light');a.equal(S.next(s).key,null);nextDay(s);a.equal(S.next(s),null);a.equal(S.status(s).done,true);
+ S.apply(s,'light');a.equal(S.next(s).key,null);nextDay(s);a.match(S.next(s).text,/Přístav v korunách/);a.equal(S.status(s).done,true);
 });
 test('klidné ráno se počítá jednou denně a chyba ho vynuluje',()=>{
  const {s}=atStage(3);nextDay(s);a.equal(s.d2.beacon.calm,1);a.equal(S.morning(s),null);a.equal(s.d2.beacon.calm,1);
@@ -62,4 +62,18 @@ test('JSON a migrace: idempotentní, ořízne nesmysly, nepřidá zásoby, star�
  for(const junk of [null,7,'x',[],{stage:99,calm:-3,attempt:{day:999},tries:'a',last:5,doneDay:999,seen:'ano'}]){
   const x=mk();x.d2.beacon=junk;const inv=JSON.stringify(x.inv);S.migrate(x);const once=JSON.stringify(x.d2.beacon);S.migrate(x);
   a.equal(JSON.stringify(x.d2.beacon),once);a.equal(JSON.stringify(x.inv),inv);a.equal(x.d2.beacon.attempt,null);a.equal(x.d2.beacon.doneDay,null);a.ok(x.d2.beacon.stage<=4);}
+});
+
+const havenState=()=>{const {s,bat}=lit();s.d2.energy.charge[bat]=120;a.ok(S.apply(s,'light').ok);a.ok(nextDay(s).ok);a.ok(s.d2.beacon.doneDay);return s;};
+const fillPeople=s=>{const c=K.ensure(s);c.members=['jirka','vera','hruby','x'].map(id=>({id}));};
+const feedAll=s=>{const c=K.ensure(s);c.foodServed=c.foodServed||{};for(const id of ['marta',...c.members.map(m=>m.id)])c.foodServed[id]=s.day;};
+test('přístav: začíná až po epilogu, potřebuje lidi, lampy a tři klidná rána po sobě',()=>{
+ a.equal(S.haven(mk()),null);const s=havenState();a.match(S.next(s).text,/2\/6 lidí/);a.ok(K.ensure(s).nextArrival<=s.day+1,'světlo přivede další lidi hned');
+ fillPeople(s);a.match(S.next(s).text,/lamp/);for(let i=0;i<2;i++){const l=place(Object.assign(s,{inv:{...s.inv,prkna:9,hrebiky:9}}),'lamp');s.inv.kabel=99;const r=W.apply(s,{op:'connect',a:'wheel',b:'lamp:'+l});a.ok(r.ok,r.reason);}
+ a.match(S.next(s).text,/klidná rána 0\/3/);
+ const day=()=>{feedAll(s);s.day++;s.stage2=`d${s.day}day`;s.sytost=80;return S.morning(s);};
+ day();day();a.equal(s.d2.beacon.haven.calm,2);s.day++;a.equal(S.morning(s).ok,false,'hlad řadu přeruší');a.equal(s.d2.beacon.haven.calm,0);
+ day();const once=JSON.stringify(s.d2.beacon);a.equal(S.morning(s),null);a.equal(JSON.stringify(s.d2.beacon),once,'jednou za den');day();a.ok(day().ok);
+ a.equal(s.d2.beacon.haven.doneDay,s.day);a.equal(S.next(s),null);
+ const t=JSON.parse(JSON.stringify(s));S.migrate(t);a.deepEqual(t.d2.beacon,s.d2.beacon);
 });

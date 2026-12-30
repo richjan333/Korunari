@@ -1113,7 +1113,9 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   const len=C.dayLength(s.day,fast);
   if(s.day>=2&&C.isDay(s)&&!d.duskWarned&&d.clock>len*.72){d.duskWarned=true;say2(d.marta.here?'Marta':'Ty',s.level?'Stmívá se. Dodělej, co musíš, a pak spát.':'Stmívá se! Vrať se nahoru, než z lesa vylezou.',7000);}
   if(vBefore&&!d.community.visitor&&atNight()&&!leavers.some(L=>L.id===vBefore.id)){leavers.push({...vBefore,key:'l',moving:true,t:0});if(dlgState&&dlgState.mode==='visitor')closeDialog();}
-  if(previous!==s.day){focus=null;morning3=JSON.stringify(s);const cm=d.community?.morningMsg||[];if(window.Beacon&&d.beacon&&!d.beacon.seen&&d.beacon.doneDay!=null){d.beacon.seen=true;morning3=JSON.stringify(s);setTimeout(()=>{if(s.d2===d)openDialog({mode:'result',title:Beacon.epilogue.title,text:Beacon.epilogue.text+'\n\nOsada žije dál. Můžeš stavět, zvát další lidi a hrát, jak dlouho chceš.'});},3500);}
+  if(previous!==s.day){focus=null;morning3=JSON.stringify(s);const cm=d.community?.morningMsg||[];if(window.Beacon&&d.beacon?.doneDay!=null){const h=d.beacon.haven,ep=!d.beacon.seen?Beacon.epilogue:h?.doneDay!=null&&!h.seen?Beacon.havenEpilogue:null;
+    if(ep){if(ep===Beacon.epilogue)d.beacon.seen=true;else h.seen=true;morning3=JSON.stringify(s);
+     setTimeout(()=>{if(s.d2===d)openDialog({mode:'result',title:ep.title,text:ep.text+'\n\nOsada žije dál. Můžeš stavět, zvát další lidi a hrát, jak dlouho chceš.'});},3500);}}
    if(cm.length)setTimeout(()=>{if(s.d2===d)say2('Komunita',cm.join(' '),7000);},9000);
    const tired=d.fatigue?'Noc tě vyčerpala. ':'';
    say2(s.day===4&&d.marta.here?'Marta':'Ráno',

@@ -1,5 +1,7 @@
 ## Finále „Světlo pro ostatní“ a průvodce 2. dne (30. 12. 2026) — jen lokálně, nenasazeno
 - **Finále (`beacon.js`, `s.d2.beacon`):** od 6. dne, když stojí vodní kolo a je prohledaná kůlna. Kroky: náčrt v kůlně → stožár u předního okraje dílny (8 prken, 4 klády, 6 hřebíků) → reflektor (2 součástky, 1 plachta, zapojená svítící lampa a baterie) → dvě klidná rána po sobě (všichni jedli, hráč ≥ 50 % sytosti) → signál (90 náboje z baterie, jen ve dne). Ráno: všichni jedli = epilog, jinak se dá pokus opakovat. Po epilogu hra pokračuje.
+- **Po epilogu „Přístav v korunách“ (`beacon.haven`):** 6 lidí včetně hráče a Marty, 3 svítící lampy a 3 klidná rána po sobě; světlo zkrátí čekání na další příchozí na 1 den. Pak druhý epilog a volná hra.
+- **Déšť:** 2. a 4. noc a od 7. dne každá třetí (7, 10, 13…); ráno ho hra ohlásí (`Campaign.rainForecast`).
 - **Napojení:** `campaign.js` (`next`, `opportunities`, ranní vyhodnocení po `Com.morning`, `sites.beacon`), `platform.js` (akce, migrace savu, epilog), `day2-scene.js` (stožár a světlo).
 - **Průvodce 2. dne:** plachta, střecha a postele mají přednost před Martinou plošinou. Značka cíle už nezmizí, když je cíl na stejné plošině na stromě.
 - **Testy:** `beacon.test.cjs`, `beacon-smoke.cjs` (přípravek: 7. den, materiál a jídlo doplněné), `goal-marker.test.cjs`. `solo-smoke.cjs` umí nové panely a lávky; bez systémového Chromia pusť s `CHROME=/usr/sbin/chromium`.
