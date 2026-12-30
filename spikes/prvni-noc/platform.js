@@ -2,11 +2,11 @@
 (async () => {
  const BL=window.BaseLayout; // registr plošin (base-layout.js)
  const $=id=>document.getElementById(id),action=$('action'),restart=$('restart'),marker=$('marker'),arrow=Object.assign(document.body.appendChild(document.createElement('div')),{id:'arrow',hidden:true,innerHTML:'<i></i>'}),stick=$('stick'),knob=stick.firstElementChild;
- // run1/run2 = mezicíle úvodního útěku lesem (start je ~33 m od mýtiny).
- const points={escape:[2,0,6],wood:[-4.2,0,3.8],build:[-2.6,0,.2],climb:[-1.42,0,1.66],sleep:[-1.42,2.96,-2.14],run1:[13,0,23],run2:[7.5,0,14],start:[10.5,0,32.5]};
- const escapeStart=[points.start[0],points.start[2]], sprintSpeed=5.1, escapeRoute=['run1','run2','escape'];
+ // run1/run2 = mezicíle úvodního útěku lesem, start = původní začátek stezky; body utek0–utek4 přidává escape-run.js.
+ const points={escape:[2,0,6],wood:[-4.2,0,3.8],build:[-2.6,0,.2],climb:[-1.42,0,1.66],sleep:[-1.42,2.96,-2.14],run1:[13,0,23],run2:[7.5,0,14],start:[10.5,0,32.5],...EscapeRun.points};
+ const escapeStart=[points.utek0[0],points.utek0[2]], sprintSpeed=5.1, escapeRoute=EscapeRun.route; // trasa a události útěku: escape-run.js
  // Pochozí svět na zemi: [x0,z0,x1,z1]. Úvodní sprint smí dál na sever (z), kde začíná.
- const WORLD=(window.Campaign&&window.Campaign.WORLD)||[-16.5,-7.5,16.5,24], WORLD_ESCAPE_Z=34.5;
+ const WORLD=(window.Campaign&&window.Campaign.WORLD)||[-16.5,-7.5,16.5,24], WORLD_ESCAPE_Z=EscapeRun.WORLD_Z;
  const plan={cost:6,height:2.96,left:-3.63,right:-.37,back:-3.22,front:-.48,points,world:WORLD,
   // Druhý den (A1, rozhraní dané v TASKS.md): souřadnice podle HANDOFF.md bod 4; scéna a UI je jen čtou.
   day2:{logs:[[5.2,0,3.0],[-5.2,0,7.3],[1.0,0,7.4]],perPile:4,
@@ -26,7 +26,7 @@
    perfMeter=window.KorunariPerf.create();perfPanel=document.createElement('div');perfPanel.id='perf-overlay';perfPanel.style.cssText='position:fixed;right:5px;bottom:5px;z-index:1000;background:#111e;color:#fff;padding:6px;font:12px monospace;pointer-events:none';document.body.append(perfPanel);
   }catch(e){console.warn('Diagnostiku výkonu se nepodařilo načíst',e);}
  }
- copy.escape=['01 / 03','Utíkej!', 'Musíme najít útočiště. Nejlépe někde, kam se ze země nedostanou. Táhni směrem ke značce.'];
+ copy.escape=['01 / 03','Utíkej!', 'Jsou těsně za tebou. Drž směr ke značce a nezastavuj. Na mýtině najdeš prkna a strom, na který nevylezou.'];
  copy.search=['NOC 01','Hledají tě dole','Zůstaň nahoře. Na plošinu se za tebou nedostanou.'];
  copy.sleep=['NOC 01','Blíží se noc','Dojdi ke značce na plošině a zvol „Jít spát“.','Jít spát'];
  copy.settling=['NOC 01','Čas na odpočinek','Nahoře jsi v bezpečí.'];
@@ -65,7 +65,7 @@
   for(const k of ['lod','shadows'])$(k).addEventListener('input',()=>{q={...q,[k]:+$(k).value};applyQ(false);try{localStorage.setItem('korunari.prvniNoc.grafika',JSON.stringify(q));}catch(e){}});
  }else for(const id of ['lod','shadows','filtr'])$(id).closest('label').hidden=true;
  if(!art.setQuality)$('graphicsTitle').hidden=true;
- function showSettings(v){if(v===!panel.hidden)return;clear();if(v)refreshSaveInfo();panel.hidden=!v;gear.setAttribute('aria-expanded',v);if(v)$('settingsClose').focus();else gear.focus();}
+ function showSettings(v){if(v===!panel.hidden)return;clear();if(v)refreshSaveInfo();panel.hidden=!v;gear.setAttribute('aria-expanded',v);if(v)$('settingsClose').focus();else if(MainMenu.isOpen())MainMenu.focusSettings();else gear.focus();}
  gear.onclick=()=>showSettings(panel.hidden);$('settingsClose').onclick=()=>showSettings(false);
  addEventListener('keydown',e=>{if(e.code==='Escape'&&!panel.hidden){e.preventDefault();e.stopPropagation();showSettings(false);}},true);
  document.body.classList.toggle('forest',!old&&!!art.obstacles);
@@ -84,9 +84,8 @@
  function freshD2(){const P=plan.day2;return{...C.fresh(),freePlatforms:true,piles:P.logs.map(()=>6),fuel:0,firePit:false,saw:false,stock:0,planks:0,sawing:0,garden:false,planted:false,grow:0,harvested:false,deck2:false,rain:0,
   rats:[],ratTimer:fast?4:9,ratSeq:0,ratsKilled:0,zombies:[],warned:false,
   marta:{here:false,x:7.5,y:0,z:7.5,heading:0,moving:false,climbing:0,climbPhase:0,pose:'idle',level:0,up:0}};}
- const fresh=()=>({stage:startDay2?'done':'escape',stage2:startDay2?'d2day':null,wood:0,x:startDay2?TOP[0]:escapeStart[0],y:startDay2?H1:0,z:startDay2?TOP[2]:escapeStart[1],heading:Math.PI,level:startDay2?1:0,built:!!startDay2,climbing:0,down:0,harvest:0,time:0,dark:0,working:0,
-  // druhá krysa čeká v kapradí u první zatáčky a vyrazí, až hráč proběhne kolem (wait)
-  intro:{mode:'chase',leg:0,atClearing:false,escapeLeadGained:false,searchTime:0,sleepTime:0,rats:[{id:-1,x:11.6,z:34,heading:Math.PI,hp:2,bite:.5},{id:-2,x:16,z:20.5,heading:-Math.PI/2,hp:2,bite:.5,wait:true}],zombies:[{id:0,x:9.6,z:33.8,heading:Math.PI,bite:.6},{id:1,x:12.4,z:34.4,heading:Math.PI,bite:.6}]},
+ const fresh=()=>({stage:startDay2?'done':'escape',stage2:startDay2?'d2day':null,wood:0,x:startDay2?TOP[0]:escapeStart[0],y:startDay2?H1:0,z:startDay2?TOP[2]:escapeStart[1],heading:startDay2?Math.PI:.9,level:startDay2?1:0,built:!!startDay2,climbing:0,down:0,harvest:0,time:0,dark:0,working:0,
+  intro:EscapeRun.intro(),
   day:startDay2?2:1,d2:startDay2?freshD2():null,sytost:100,zdravi:100,hurt:0,swing:0,inv:{klady:0,prkna:0,konzervy:0,brambory:0,voda:0,osivo:0,hrebiky:0},d2dead:0,deathWhy:'',harvest2:0});
  // ?den=2&noc=1 – vývojová zkratka rovnou do druhé noci (vše postavené, hráč nahoře)
  function nightShortcut(){const d=s.d2;Object.assign(d,{firePit:true,fuel:1,saw:true,cover:true,beds:true,planks:2});
@@ -150,7 +149,7 @@
    migrateLayout(next);
    if(!validSaveState(next)||(nextMorning&&!validSaveState(JSON.parse(nextMorning))))throw new Error('Neplatný stav po migraci');
    if(next.d2?.job&&sites[next.d2.job.key]){const k=next.d2.job.key;next.d2.job.site=k==='sleep'?(next.d2.ownBed?.pos||(next.d2.playerDeck&&next.d2.beds?BL.decks.player.bedSite:points.sleep)):['garden','plant','waterGarden'].includes(k)?C.gardenPlace(next).site:sites[k];}
-   if(next.intro&&!Number.isInteger(next.intro.leg))next.intro.leg=escapeRoute.length-1;
+   EscapeRun.migrate(next.intro);
    nextFocus=typeof data.focus==='string'&&Object.hasOwn(sites,data.focus)?data.focus:data.focus==='wood'?'wood':null;
   }catch(e){console.warn('Načtení uložené hry selhalo',e);savedStatus.textContent='Uloženou hru nelze načíst: data jsou poškozená nebo nepodporovaná. Rozehraná hra i uložená data zůstala beze změny.';return false;}
   finally{for(const [a,values] of shared){a.length=values.length;for(let i=0;i<values.length;i++)a[i]=values[i];}}
@@ -1189,9 +1188,8 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   s.hurt=Math.max(0,s.hurt-dt);
   const mobs=[...i.rats,...i.zombies];
   if(i.mode==='chase'){
-   // trasa lesem: značka vede přes run1 → run2 → mýtinu; zkratka přímo na mýtinu je také v pořádku
-   const leg=points[escapeRoute[Math.min(i.leg|0,escapeRoute.length-1)]];
-   if((i.leg|0)<escapeRoute.length-1&&Math.hypot(s.x-leg[0],s.z-leg[2])<2.2)i.leg=(i.leg|0)+1;
+   // trasa lesem: značka vede po bodech EscapeRun.route; zkratka přímo na mýtinu je také v pořádku
+   i.leg=EscapeRun.advance(i.leg,s.x,s.z,points);
    if(Math.hypot(s.x-points.escape[0],s.z-points.escape[2])<1.15){i.atClearing=true;i.leg=escapeRoute.length-1;}
    const lead=Math.min(...mobs.filter(m=>!m.wait).map(m=>Math.hypot(s.x-m.x,s.z-m.z)));
    i.escapeLeadGained ||= lead>4;
@@ -1201,7 +1199,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
    if(i.mode==='chase'){
     const dist=Math.hypot(s.x-m.x,s.z-m.z),rat=k<i.rats.length;
     if(m.wait){if(dist>6.5){m.moving=false;return;}m.wait=false;}
-    if(dist>.62)moveToward(m,[s.x,0,s.z],dt,rat?(m.id===-2?3.3:2.45):1.55);
+    if(dist>.62)moveToward(m,[s.x,0,s.z],dt,EscapeRun.speed(rat,m.id,dist));
     else{m.moving=false;m.bite-=dt;if(m.bite<=0){m.bite=1.3;s.hurt=.4;s.zdravi=Math.max(0,s.zdravi-(rat?10:25));}}
    }else if(i.mode==='retreat'){m.wait=false;moveToward(m,[k%2?-12:12,0,16+k*2],dt,2.5);}
    else if(i.mode==='search'){
@@ -1209,7 +1207,8 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
     moveToward(m,[TOP[0]+Math.cos(a)*1.5,0,points.climb[2]+.35+Math.sin(a)],dt,2.25);
    }
   });
-  if(!s.zdravi){s.stage='caught';clear();}
+  i.look=Math.max(0,(i.look||0)-dt);if(s.stage==='escape'&&i.mode==='chase'){const ev=EscapeRun.tick(i,s.x,s.z);if(ev)EscapeRun.fire(ev);}
+  if(!s.zdravi){s.stage='caught';clear();EscapeRun.say('');}
   if(i.mode==='search')i.searchTime+=dt;
   if(s.stage==='search'&&i.searchTime>=5)s.stage='sleep';
   if(s.stage==='settling'){
@@ -1361,12 +1360,20 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  // Read-only snapshot for running gesture smoke tests against the live preview.
  window.firstNight=()=>({x:s.x,y:s.y,z:s.z,built:s.built,health:s.zdravi,sleeping:s.day===1&&s.stage==='done',escapeLeadGained:s.intro.escapeLeadGained,threatMode:s.intro.mode,occluded:art.occluded?art.occluded():null,points:Object.fromEntries(Object.entries(points).map(([k,p])=>[k,p.slice()]))});
  window.secondDay=()=>({day:s.day,stage2:s.stage2,sytost:s.sytost,zdravi:s.zdravi,dead:s.d2dead,deathWhy:s.deathWhy,rats:s.d2?s.d2.rats.filter(r=>r.hp>0).map(r=>[+r.x.toFixed(2),+r.z.toFixed(2)]):[],ratsKilled:s.d2?s.d2.ratsKilled:0,zombies:s.d2?s.d2.zombies.map(z=>[+z.x.toFixed(2),+z.z.toFixed(2)]):[],inv:{...s.inv},d2:s.d2?{...s.d2,marta:{...s.d2.marta}}:null,x:s.x,y:s.y,z:s.z,level:s.level,bridgeWalk:s.bridgeWalk?{...s.bridgeWalk}:null,target:s.day>=2?target2():null,task:s.day>=2&&task2()?task2().label:null});
+ // Hlavní menu a úvod (main-menu.js, intro.js): dokud jsou otevřené, hra stojí a jen se kreslí. ?den=N a ?menu=0 je přeskočí.
+ let playing=startDay2;const paused=()=>MainMenu.isOpen()||Intro.isOpen(),begin=()=>{clear();playing=true;prev=performance.now();};
+ const newGame=()=>{if(playing||s.day>1||startDay2){location.assign(MainMenu.newGameUrl(location.href));return;}clear();s=fresh();Intro.play(begin);};
+ MainMenu.init({store,canResume:()=>playing,openSettings:()=>showSettings(true),newGame,
+  load:v=>{const ok=restoreGame(v.payload,v.kind==='auto'?(v.fromBackup?'Záloha autosave načtena':'Autosave načten'):'Hra načtena')!==false;if(ok)begin();return ok;}});
+ // Pozadí titulní obrazovky před hrou: hrdina u hromádky prken pod smrkem, bez pronásledovatelů.
+ const menuView=now=>!paused()?{}:playing||Intro.isOpen()?{time:s.time+now/1000}:{time:now/1000,x:points.wood[0]+.9,z:points.wood[2]+.5,heading:2.6+Math.sin(now/5200)*.35,moving:false,busy:true,target:[points.wood[0]-6+Math.sin(now/9000)*3,0,points.wood[2]+5],intro:{...s.intro,rats:[],zombies:[]}};
  let prev=performance.now();function frame(now){const elapsed=now-prev,dt=Math.min(.07,Math.max(0,elapsed/1000));prev=now;
  if(perfMeter&&document.body.dataset.ready==='1'&&!document.hidden){perfMeter.add(elapsed);if(now-perfLast>1000){const p=perfMeter.summary();perfPanel.textContent=`FPS (medián) ${p.fps} | snímek p50 ${p.p50.toFixed(1)} ms p95 ${p.p95.toFixed(1)} ms | ${p.count} sn.`;perfLast=now;}}
- if(document.body.dataset.ready==='1'&&panel.hidden&&!designerDeck&&!wireEdit&&!beamEdit&&!floorEdit&&!spanEdit&&!ropeEdit&&!tdEdit)update(dt);autosaveTick();paintChat();art.render({...s,sleepTime:s.day===1?s.intro.sleepTime:C.isRest(s)?s.d2.rest:s.nap?Math.min(s.nap,(3-s.nap)*2):0,busy:!!s.climbing||!!s.working||!!s.down,target:s.day>=2?target2():firstTarget(),cache:s.day===1&&['escape','wood'].includes(s.stage)},dt);ui();
+ if(document.body.dataset.ready==='1'&&!paused()&&panel.hidden&&!designerDeck&&!wireEdit&&!beamEdit&&!floorEdit&&!spanEdit&&!ropeEdit&&!tdEdit)update(dt);autosaveTick();paintChat();art.render({...s,sleepTime:s.day===1?s.intro.sleepTime:C.isRest(s)?s.d2.rest:s.nap?Math.min(s.nap,(3-s.nap)*2):0,busy:!!s.climbing||!!s.working||!!s.down,target:s.day>=2?target2():firstTarget(),cache:s.day===1&&['escape','wood'].includes(s.stage),...menuView(now)},dt);ui();
  requestAnimationFrame(frame);}if(startDay2&&qs.get('noc')==='1')nightShortcut();if(startDayN>=3)laterDayShortcut(startDayN);requestAnimationFrame(frame);
  // splash zmizí, až jsou dotažené textury a proběhly první snímky (kompilace shaderů)
- {const t0=performance.now();let frames=0;const done=()=>{const el=$('splash');if(!el)return;el.classList.add('pryc');document.body.dataset.ready='1';setTimeout(()=>el.remove(),600);};
+ {const t0=performance.now();let frames=0;const done=()=>{const el=$('splash');if(!el)return;el.classList.add('pryc');document.body.dataset.ready='1';setTimeout(()=>el.remove(),600);
+   const e=MainMenu.entry(qs);if(qs.get('menu')==='nova')history.replaceState(null,'',MainMenu.cleanUrl(location.href));if(e==='menu')MainMenu.open();else if(e==='uvod')Intro.play(begin);else begin();};
   const tick=()=>{frames++;const [l,t]=splash.tex,texOk=!t||l>=t;splash.set(texOk?90+Math.min(10,frames*2):72+18*(t?l/t:1),texOk?'Rozsvěcuji les…':'Načítám textury… '+l+' / '+t);
    if((texOk&&frames>=5)||performance.now()-t0>20000)done();else requestAnimationFrame(tick);};requestAnimationFrame(tick);}
 })();

@@ -6,6 +6,8 @@
 - **Vzhled HUD (PC):** tmavé dřevo, karta cíle nahoře, ikony, ukazatele a jednotná lišta akcí (`platform.css`, `top-status.*`). „Spokojenost“ je průměr nálady Marty a obyvatel (`Community.averageMood`); „Obrana“ nemá herní systém, řádek je skrytý. Známé: mezi 900 a 1179 px může dialog překrýt akční lištu.
 - **Příběh (`story.js`, `s.d2.story`):** kapitola „Pětka z autobusu“ se odemkne po signálu: vysílačka → Libor → balík u cesty → dohoda (součástky, nebo konzervy; dar každý třetí den). Další kapitoly jsou návrh v `PRIBEH.md`. Testy `story.test.cjs`, `story-smoke.cjs` (přípravek: 12. den, materiál, přesuny).
 - **Večeře osady (`Campaign.mealNeed`):** od 4. dne rada hlídá hotové porce v regálu; tři dny bez jídla = odchod, hra ho oznámí a poradí, jak člověka získat zpět.
+- **Hlavní menu a úvod (`main-menu.js`, `intro.js`, `intro.css`):** bez parametrů se otevře menu; `?menu=0` a `?den=N` jdou rovnou do hry, `?menu=nova` do úvodu. Útěk řídí `escape-run.js` (trasa, události, migrace savu). Testy `escape-menu.test.cjs`, `menu-intro-smoke.cjs`.
+- **Atmosféra (`atmosphere.js`):** noc, mlha, oheň a svítání. Přepisuje světla z `forest.js` každý snímek, jas se proto ladí tady.
 - **Obrana (`defense.js`, `s.d2.defense`):** od 5. dne tři zábrany u žebříku (max. 8 bodů), nájezd 7. noc a pak každou třetí (síla 2 až 6). Prohra bere jen malou část zásob a náladu, nikdy zdraví ani lidi. Testy `defense.test.cjs`, `defense-smoke.cjs`.
 - **Obchodník (`trader.js`, `s.d2.trader`):** 6. den a pak každý třetí, denní limity, dává se jen za prkna, klády a brambory. Testy `trader.test.cjs`, `trader-smoke.cjs`.
 - **Průchod v normální délce dne:** od 1. do 7. dne 41 min (před opravou jídla, Marta odešla) a od 4. do 8. dne 37 min (po opravě), obojí beze smrti.

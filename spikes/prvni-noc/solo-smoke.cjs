@@ -8,7 +8,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
 (async()=>{const b=await require('./smoke-launch.cjs')(chromium);
  const p=await b.newPage({viewport:{width:1280,height:800}}),errors=[];
  p.on('pageerror',e=>errors.push(e.stack||e.message));p.on('console',m=>{if(m.type()==='error'&&!/favicon/.test(m.location().url||''))errors.push(m.text());});
- const u=new URL(process.argv[2]||'http://127.0.0.1:18130/spikes/prvni-noc/');if(process.env.RYCHLE)u.searchParams.set('rychle','1');
+ const u=new URL(process.argv[2]||'http://127.0.0.1:18130/spikes/prvni-noc/');u.searchParams.set('menu','0');if(process.env.RYCHLE)u.searchParams.set('rychle','1');
  await p.goto(u.href);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
  const O=[640,450];let held=false;
  async function steer(dx,dz){const n=Math.hypot(dx,dz);if(n<1e-6)return release();const mx=O[0]+Math.round(52*(.786*dx-.618*dz)/n),my=O[1]+Math.round(52*(.618*dx+.786*dz)/n);
@@ -46,8 +46,8 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    if(v.d1){
     if(v.stage==='caught'){deaths.push('den1');await click('Zkusit znovu').catch(()=>{});await p.locator('#restart').click().catch(()=>{});day1Leg=0;await p.waitForTimeout(300);continue;}
     if(v.buttons.length&&v.stage!=='search'&&v.stage!=='settling'){await click(v.buttons[0]);await p.waitForTimeout(250);continue;}
-    const route=['run1','run2','escape','wood'];let g=null;
-    if(v.stage==='escape'){g=v.points[route[day1Leg]];if(Math.hypot(g[0]-v.x,g[2]-v.z)<1.2&&day1Leg<3)day1Leg++;}
+    const route=['utek1','utek2','utek3','utek4','start','run1','run2','escape','wood'];let g=null;
+    if(v.stage==='escape'){g=v.points[route[day1Leg]];if(Math.hypot(g[0]-v.x,g[2]-v.z)<1.2&&day1Leg<route.length-1)day1Leg++;}
     else if(v.points[v.stage])g=v.points[v.stage];
     if(g&&Math.hypot(g[0]-v.x,g[2]-v.z)>.35)await steer(g[0]-v.x,g[2]-v.z);else await release();
     await p.waitForTimeout(120);continue;}
