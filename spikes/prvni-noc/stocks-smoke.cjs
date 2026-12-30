@@ -19,7 +19,7 @@ const {chromium}=require(process.env.PW||'playwright');
   const action=async name=>{try{await tap(btn(name));}catch(e){throw new Error(`Akce ${name} chybí: ${JSON.stringify(await p.evaluate(()=>[...document.querySelectorAll('#commands button')].filter(b=>!b.hidden).map(b=>b.textContent)))}`,{cause:e});}};
   const shot=k=>process.env.SHOTS?p.screenshot({path:`${process.env.SHOTS}/stocks-${k}-${tag}.png`}):null;
   const teleport=(level,x,y,z)=>p.evaluate(([l,x,y,z])=>{const s=__t.s();s.d2.shelfOpen=null;s.d2.clock=0;s.sytost=100;s.zdravi=100;s.d2.rats.length=0;Object.assign(s,{level:l,x,y,z,climbing:0,down:0,upperClimb:null});},[level,x,y,z]);
-  const sum=()=>p.locator('#d2ui .d2stock').innerText(),row=name=>p.evaluate(n=>{const tr=[...document.querySelectorAll('#stocks tbody tr')].find(t=>t.querySelector('th')&&t.querySelector('th').textContent.startsWith(n));return tr?[...tr.querySelectorAll('td')].map(t=>t.textContent):null;},name);
+  const sum=()=>p.locator('#d2ui [data-k=stocksum]').textContent(),row=name=>p.evaluate(n=>{const tr=[...document.querySelectorAll('#stocks tbody tr')].find(t=>t.querySelector('th')&&t.querySelector('th').textContent.startsWith(n));return tr?[...tr.querySelectorAll('td')].map(t=>t.textContent):null;},name);
   const ov=()=>st(()=>{const r={};for(const x of Stocks.overview(__t.s()).rows)r[x.key]=[x.player,x.shelf,x.marta,x.total];return r;});
   // FIXTURE: čistý start, nic nikde
   await st(()=>{const s=__t.s(),d=s.d2;Object.assign(d,{playerDeck:true,deck2:true,martaBedMoved:true,shelf1:true,shelf2:true});d.marta.here=false;d.job=null;d.queue=[];d.store={};d.stock=0;
@@ -57,7 +57,7 @@ const {chromium}=require(process.env.PW||'playwright');
   await action('Zavřít regál');
   // uložení a načtení přes UI; po načtení se přehled musí shodovat
   const before=JSON.stringify(await ov());await tap(p.locator('#gear'));await tap(p.locator('#saveGame'));await tap(p.locator('#gear'));
-  await st(()=>{const s=__t.s();s.inv.klady=0;s.d2.stock=0;s.d2.store={};});await wait(()=>/0 klád/.test(document.querySelector('#d2ui .d2stock')?.innerText||''));assert.match(await sum(),/0 klád/);
+  await st(()=>{const s=__t.s();s.inv.klady=0;s.d2.stock=0;s.d2.store={};});await wait(()=>/0 klád/.test(document.querySelector('#d2ui [data-k=stocksum]')?.textContent||''));assert.match(await sum(),/0 klád/);
   await tap(p.locator('#gear'));await tap(p.locator('#loadGame'));await wait(()=>__t.s().inv.klady===4,null,8000);await p.waitForTimeout(600);
   assert.equal(JSON.stringify(await ov()),before,'po načtení je přehled stejný');
   if(await p.locator('#loadGame').isVisible().catch(()=>false)&&await p.locator('#gear[aria-expanded=true]').count())await tap(p.locator('#gear'));

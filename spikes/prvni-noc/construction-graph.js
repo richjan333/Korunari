@@ -2,14 +2,14 @@
 // Čtecí graf skutečně pochozích pater: nevlastní stav ani migrační formát savu.
 (()=>{const node=typeof module!=='undefined',BL=node?require('./base-layout.js'):window.BaseLayout,BW=node?require('./bridge-walk.js'):window.BridgeWalk,E=node?require('./tree-expedition.js'):window.TreeExpedition,U=node?require('./upper-build.js'):window.UpperBuild,F=node?require('./floors.js'):window.Floors;const TDk=()=>node?require('./tree-decks.js'):window.TreeDecks;
  function view(s){const nodes=[{id:'ground',level:0}],edges=[];if(!s?.d2)return {nodes,edges};const d=s.d2;
-  for(const x of BL.list)if((!x.key||d[x.key]||(x.id==='west'&&d.westBuild?.deck))&&(x.id!=='marta'||s.day>=3))nodes.push({id:x.id,level:x.level});
+  for(const x of BL.list)if((!x.key||d[x.key]||(x.id==='west'&&d.westBuild?.deck))&&(x.id!=='marta'||s.day>=3&&!d.martaHome))nodes.push({id:x.id,level:x.level});
   const ex=E?.view(s);if(ex?.built)nodes.push({id:'expedition',level:ex.level});const floor=F?.active(s);if(floor)nodes.push({id:'floor',level:floor.level});if(U?.present(s)&&d.upperBuild.deck)nodes.push({id:'upper',level:U.LEVEL});
   const ex2=E?.viewSecond(s);if(ex2?.built)nodes.push({id:ex2.id,level:ex2.level});
   const tds=TDk()?.view(s)||[];for(const v of tds)nodes.push({id:'treeDeck:'+v.id,level:v.level});
   const levels=new Set(nodes.map(x=>x.level));const add=(id,type,la,lb,a,b)=>{if(levels.has(la)&&levels.has(lb)&&la!==lb)edges.push({id,type,a:{level:la,pos:a.slice()},b:{level:lb,pos:b.slice()}});};
   for(const x of BL.list)if(x.kind==='ladder')add('ladder:'+x.id,'ladder',x.parent,x.level,x.ladder[0],x.ladder[1]);
   if(floor)add('ladder:floor','ladder',floor.parent,floor.level,floor.ladder[0],floor.ladder[1]);
-  for(const v of tds)add('ladder:treeDeck:'+v.id,'ladder',v.parent,v.level,v.ladder[0],v.ladder[1]);
+  for(const v of tds)if(!v.span)add('ladder:treeDeck:'+v.id,'ladder',v.parent,v.level,v.ladder[0],v.ladder[1]);
   if(U?.present(s))add('upper','ladder',U.PARENT,U.LEVEL,U.A,U.B);
   for(const b of BW?.bridges(s)||[])add(b.id,(b.id==='expedition'&&!ex?.bridge||b.id===E?.SECOND_ID&&!ex2?.bridge)?'rope':'bridge',b.a.level,b.b.level,b.a.pos,b.b.pos);
   return {nodes,edges};}

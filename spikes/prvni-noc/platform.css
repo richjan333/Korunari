@@ -248,6 +248,10 @@ body:has(#settings:not([hidden])) #camera-controls{visibility:hidden;pointer-eve
 #treedeck .floors-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}
 #treedeck .floors-actions button{min-height:46px}
 #treedeck .floors-done{border-color:var(--gold);color:var(--gold)}
+#treedeck .td-edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 24px;margin-top:8px}
+#treedeck .td-edges .floors-row{display:grid;grid-template-columns:1fr 44px 62px 44px;font-variant-numeric:tabular-nums}
+#treedeck .td-edges b{text-align:center;color:var(--gold)}
+#treedeck .td-edges button{min-height:44px;font-size:20px}
 @media(max-width:650px){#treedeck{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0;max-height:50vh}}
 @media(max-width:650px){#treedeck .floors-title{font-size:17px}}
 #treedeck .td-opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#treedeck .td-opts button{display:inline-flex;align-items:center;gap:6px;min-width:44px;justify-content:center}#treedeck .td-dims{margin-top:8px;gap:10px}#treedeck .td-dims>button{white-space:nowrap}#treedeck .td-dims span{display:inline-flex;align-items:center;gap:4px;font-size:.88rem}#treedeck .td-field{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.9rem}#treedeck select{min-height:40px;flex:1;background:var(--panel);color:var(--ink);border:1px solid var(--edge);padding:4px 8px}

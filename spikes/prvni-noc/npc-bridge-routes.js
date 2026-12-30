@@ -87,7 +87,14 @@
  // Přijatý člen = záznam v s.d2.community.members (ne návštěvník ani odcházející).
  const eligible = (s, m) => !!m && typeof m.id === 'string' && Array.isArray(s?.d2?.community?.members) && s.d2.community.members.some(x => x === m || x.id === m.id);
  // Lávky obsazené členy (pro kontrolu odebrání lávky v integraci).
- function occupied(s) { const out = new Set(); for (const m of (s?.d2?.community?.members || [])) if (validState(m.bridge)) out.add(m.bridge.id); return [...out]; }
+ function occupied(s) {
+  const out=new Set();
+  for(const m of [s?.d2?.marta,...(s?.d2?.community?.members||[])]){
+   if(validState(m?.bridge))out.add(m.bridge.id);
+   if(typeof m?.link?.bridge==='string')out.add(m.link.bridge);
+  }
+  return [...out];
+ }
  // Po načtení: člen bez m.bridge se nemění (staré savy). Platný přechod se ponechá (d oříznuto), jinak se člen vrátí na nejbližší přístavní bod nebo se stav zahodí.
  function sanitize(s, m) {
   if (!m || m.bridge == null) return {keep: false, place: null, changed: false};

@@ -81,7 +81,8 @@
     const it = selId != null ? itemById(selId) : null, type = curType(), tn = it ? (it.name || it.type) : ((orderSel ? (model.orderable || []).find(o => o.type === selType) : stockOf(selType)) || {}).name || selType;
     let info;
     const empty = !model.items.length && !model.stock.some(s => s.count > 0);
-    if (!type) info = empty ? 'Plošina je prázdná a sklad také. Marta ti může nábytek vyrobit (Co umíš vyrobit?), pak ho tu rozmístíš.' : 'Vyber kus ze skladu, nebo klepni na položený kus. Pak klepni na plošinu.';
+    if(!type&&model.bunkOnly)info=empty?'Zadej Martě výrobu palandy (5 prken). Hotovou ji sem umístíš ze skladu.':'Vyber nebo přesuň palandu. Po zavření designéru u ní přiděl dolní a horní lůžko.';
+    else if (!type) info = empty ? 'Plošina je prázdná a sklad také. Marta ti může nábytek vyrobit (Co umíš vyrobit?), pak ho tu rozmístíš.' : 'Vyber kus ze skladu, nebo klepni na položený kus. Pak klepni na plošinu.';
     else { const [w, d] = cellsOf(type, rot); info = `${it ? 'Položeno' : 'Vybráno'}: ${tn} · ${w}×${d} · otočení ${(rot % 4) * 90}°${cell ? ` · buňka ${cell.col + 1}, ${cell.row + 1}` : ' · klepni na plošinu'}${cat(type).hugsTrunk ? ' · objímá kmen: kmen musí stát v oblouku, kus se přichytí k nejbližší platné poloze' : ''}`; }
     if (onSelect) onSelect({type: it ? (it.fixed ? null : it.type) : selType, id: selId, rot, fixed: !!(it && it.fixed), order: orderSel && selId == null});
     $('.designer-info').textContent = info; $('.designer-help').hidden = !!type || empty;

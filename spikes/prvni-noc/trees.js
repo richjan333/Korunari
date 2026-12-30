@@ -88,7 +88,7 @@
  // Stávající paluby jako překážky: base-layout (jen postavené, když je předán stav) + vlastní (extra: [{id, rect, y}]).
  function existingDecks(s, extra) {
   const out = [];
-  for (const d of BL.list) if (!s || !d.key || (s.d2 && s.d2[d.key])) out.push({id: d.id, name: d.name, rect: d.rect, y: d.y});
+  for (const d of BL.list) if (!s || !d.key || (s.d2 && s.d2[d.key] && !(d.level===2&&s.d2.martaHome))) out.push({id: d.id, name: d.name, rect: d.rect, y: d.y});
   for (const d of extra || []) if (d && Array.isArray(d.rect) && Number.isFinite(d.y)) out.push({id: d.id, name: d.name || d.id, rect: d.rect, y: d.y});
   return out;
  }
@@ -110,13 +110,19 @@
   if (q.mode !== 'center' && (Math.min(w, d) < 2 * inset + .5)) return fail('Plošina je pro díru kmene u kraje příliš úzká.');
   if (q.mode === 'center' && Math.min(w, d) < 2 * inset + .8) return fail('Kolem kmene uprostřed musí zůstat aspoň 40 cm paluby na každé straně.');
   const rect = rectFor(t, q.mode, w, d, side).map(r3), y = layer.y;
+  // Přestavba mění konkrétní hranu, nikoli pozici kmene ani protější hranu.
+  if(opts.origin!==undefined){
+   if(!Array.isArray(opts.origin)||opts.origin.length!==2||!opts.origin.every(Number.isFinite))return fail('Neplatný počátek plošiny.');
+   const [x,z]=opts.origin;rect.splice(0,4,r3(x),r3(z),r3(x+w),r3(z+d));
+   if(trunkVsRect(t,rect,HOLE-.002)!=='inside')return fail('Nosný kmen musí zůstat uvnitř plošiny.',{rect,y});
+  }
   // Kmeny: každý, kterým plošina prochází, je opora a musí mít v té výšce patro; kmen nesmí ležet na hraně paluby.
   const supports = [];
   for (const o of TREES) { const rel = trunkVsRect(o, rect, o === t ? HOLE - 2e-3 : HOLE);
    if (rel === 'cut') return fail(`${o.name} by procházel hranou plošiny – posuň nebo zmenši plošinu.`, {rect, y});
    if (rel === 'inside') { const ol = layerAt(o, y); if (!ol) return fail(`${o.name} prochází plošinou, ale v této výšce nemá patro.`, {rect, y}); supports.push({tree: o.id, layer: ol.id, x: o.x, z: o.z, r: o.r}); } }
   // Další paluby: ve svislém dosahu HEADROOM se obdélníky nesmí překrývat (nad sebou musí zůstat průchozí výška).
-  for (const e of existingDecks(opts.state, opts.decks)) if (Math.abs(e.y - y) < HEADROOM && overlap(rect, e.rect)) return fail(`Překážela by plošina „${e.name}“ (${Math.abs(e.y - y) < LAYER_TOL ? 've stejné výšce' : 'nad ní by nebyla průchozí výška'}).`, {rect, y});
+  for (const e of existingDecks(opts.state, opts.decks)) if ((!opts.skipDeck || e.id !== opts.skipDeck) && Math.abs(e.y - y) < HEADROOM && overlap(rect, e.rect)) return fail(`Překážela by plošina „${e.name}“ (${Math.abs(e.y - y) < LAYER_TOL ? 've stejné výšce' : 'nad ní by nebyla průchozí výška'}).`, {rect, y});
   // Vyložení: nejvzdálenější roh od nejbližší opory (od osy kmene).
   const corners = [[rect[0], rect[1]], [rect[2], rect[1]], [rect[0], rect[3]], [rect[2], rect[3]]];
   const reach = r3(Math.max(...corners.map(([x, z]) => Math.min(...supports.map(p => Math.hypot(x - p.x, z - p.z))))));

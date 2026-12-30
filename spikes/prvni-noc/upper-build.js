@@ -10,7 +10,7 @@
  const outline=()=>{const [l,b,r,f]=RECT,y=B[1],p=[[l,y,b],[r,y,b],[r,y,f],[l,y,f]];return p.map((a,i)=>[a,p[(i+1)%p.length]]);};
  const pointConflict=p=>{const [l,b,r,f]=RECT;return p[0]>l-.3&&p[0]<r+.3&&p[2]>b-.3&&p[2]<f+.3&&p[1]>B[1]-.3&&p[1]<B[1]+2.0||Math.hypot(p[0]-A[0],p[2]-A[2])<.55&&p[1]>A[1]-.3&&p[1]<B[1]+1.5;};
  const segmentConflict=(a,b)=>Array.from({length:65},(_,i)=>a.map((v,k)=>v+(b[k]-v)*i/64)).some(pointConflict);
- function place(s,source,target,trees){const d=s?.d2;if(!d||!d.playerDeck||s.level!==PARENT||s.ladderWalk||s.bridgeWalk||s.upperClimb||s.climbing||s.down||d.upperBuild||source!=='player'||target!=='above')return {ok:false,reason:'Vyber existující hráčovu plošinu a patro nad ní.'};
+ function place(s,source,target,trees){if(s?.d2?.freePlatforms)return {ok:false,reason:'Novou plošinu založ v návrháři plošin.'};const d=s?.d2;if(!d||!d.playerDeck||s.level!==PARENT||s.ladderWalk||s.bridgeWalk||s.upperClimb||s.climbing||s.down||d.upperBuild||source!=='player'||target!=='above')return {ok:false,reason:'Vyber existující hráčovu plošinu a patro nad ní.'};
   if(!at(s,A,1.1))return {ok:false,reason:'Dojdi k severní hraně své plošiny.'};if(d.roofs?.player)return {ok:false,reason:'Nad hráčovou plošinou stojí střecha; žebřík by jí procházel.'};
   if(!Number.isSafeInteger(s.inv?.prkna)||s.inv.prkna<LADDER_COST)return {ok:false,reason:'Na žebřík potřebuješ 2 prkna.'};
   const box=[A[0]-.35,A[2]-.35,A[0]+.35,A[2]+.35],hit=q=>box[0]<q[2]&&box[2]>q[0]&&box[1]<q[3]&&box[3]>q[1];

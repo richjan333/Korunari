@@ -9,7 +9,8 @@
  function distance(p,a,b){const v=b.map((x,i)=>x-a[i]),den=v.reduce((q,x)=>q+x*x,0),t=den?Math.max(0,Math.min(1,v.reduce((q,x,i)=>q+x*(p[i]-a[i]),0)/den)):0;return Math.hypot(...p.map((x,i)=>x-a[i]-t*v[i]));}
  // Společná geometrická rezerva trasy; nepřekáží vzdáleným stavbám.
  function intersects(a,b,clearance=1){return Array.isArray(a)&&Array.isArray(b)&&points().some(p=>distance([p[0],p[1]+.9,p[2]],a,b)<clearance);}
- function place(s,source,tree,trees){const d=s?.d2;if(!d||!s.inv||s.day<3||s.level!==1||s.bridgeWalk||d.bridgeWest||d.westBuild)return {ok:false,reason:'Lano lze připravit z dílny k dosud nepostavené západní plošině.'};
+ function place(s,source,tree,trees){if(s?.d2?.freePlatforms)return {ok:false,reason:'Novou plošinu založ v návrháři plošin.'};const d=s?.d2;if(!d||!s.inv||s.day<3||s.level!==1||s.bridgeWalk||d.bridgeWest||d.westBuild)return {ok:false,reason:'Lano lze připravit z dílny k dosud nepostavené západní plošině.'};
+  if(!d.deck2)return {ok:false,reason:'Nejdřív dokonči Martinu plošinu.'};
   if(source!==SOURCE||tree!==TREE)return {ok:false,reason:'Vyber západní hranu dílny a západní smrk.'};
   if(Math.hypot(s.x-A[0],s.z-A[2])>1.25||Math.abs(s.y-A[1])>.35)return {ok:false,reason:'Dojdi k západnímu okraji dílny.'};
   if(!Number.isSafeInteger(s.inv.prkna)||s.inv.prkna<DECK_COST)return {ok:false,reason:'Na cestu si vezmi alespoň 4 prkna na plošinu.'};

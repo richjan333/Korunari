@@ -1,1 +1,6 @@
 __pycache__/
+.worktrees/
+.hermes/
+evidence/
+spikes/godot-prvni-plosina/.godot/
+spikes/godot-prvni-plosina/screenshots/

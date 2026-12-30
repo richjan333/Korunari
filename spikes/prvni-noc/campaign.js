@@ -28,20 +28,23 @@
   lantern:['Stará lucerna','Prohlédnout lucernu',0], blanket:['Nalezená deka','Zabalit se do deky',0]};
  const extraItems=Object.keys(extras);
  for(const [type,[name,action,price]] of Object.entries(extras))catalog[type]={type,name,action,cost:price?{prkna:price}:{},cells:[1,1],allowed:homes,discovery:!price,effect:'home'};
+ const fixedPlatformJobs=new Set(['deck','playerDeck','bridgeWest','bridgeEast','bridgeFar']);
+ const gardenOnMarta=d=>d.gardenHome==='marta'||d.freePlatforms&&!d.bridgeEast&&d.deck2;
+ const gardenPlace=s=>s.d2.martaHome?{deck:'marta',level:s.d2.martaHome.level,at:s.d2.martaHome.garden,site:s.d2.martaHome.garden}:gardenOnMarta(s.d2)?{deck:'marta',level:2,at:[-6.25,4.55,-4.18],site:[-6.25,4.55,-3.45]}:{deck:'garden',level:6,at:decks.garden.planter,site:decks.garden.planterSite};
  const orderKey=k=>k==='gardenDeck'?'bridgeEast':k==='make:planter'?'garden':k;
  const makes={ 'make:chair':catalog.chair,'make:table':catalog.table,'make:shelf':catalog.shelf,'make:torch':catalog.torch,'make:bed':catalog.bed,'make:arcbench':catalog.arcbench,'make:lamp':catalog.lamp,'make:solar':catalog.solar,'make:turbine':catalog.turbine,'make:battery':catalog.battery };
  for(const t of extraItems)if(!catalog[t].discovery)makes['make:'+t]=catalog[t];
  const costOk=(i,cost)=>Object.entries(cost).every(([k,n])=>i[k]>=n);
  // Plachta a konzervy leží daleko na krajích lesa (mapa je od verze lavky1 výrazně větší).
  const sites={stones:[1,0,3.8],tarp:[13.2,0,16.6],cans:[-13.4,0,13.2],soil:[3.8,0,5.8],deck:decks.marta.ladder[0],garden:decks.garden.planterSite,playerDeck:decks.player.ladder[0],shelf1:[-.65,2.96,-2.62],shelf2:[-4.4,4.55,-2.75],roof:[-2.8,2.96,-1]};
- const labels={stones:'Sebrat kameny',tarp:'Sebrat plachtu',fire:'Postavit a zapálit ohniště (kameny + kláda)',fuel:'Přiložit kládu',roof:'Postavit střechu (plachta + 2 klády)',logs:'Předat Martě klády',sleep:'Jít spát',cans:'Sebrat konzervy',soil:'Nabrat hlínu',deck:'Postavit Martinu plošinu (4 prkna)',shelf1:'Postavit regál (2 prkna)',shelf2:'Postavit regál (2 prkna)',garden:'Postavit vyvýšený záhonek (2 prkna + hlína)'};
- const checks={stones:(d)=>!d.stones,tarp:d=>!d.tarp,fire:(d,i)=>d.stones&&!d.firePit&&i.klady>=1,fuel:(d,i)=>d.firePit&&d.fuel<.65&&i.klady>=1,roof:(d,i)=>d.tarp&&!d.cover&&i.klady>=2,logs:(d,i)=>d.saw&&d.marta.level>0&&i.klady>0,sleep:(d,i,s)=>/night$/.test(s.stage2||''),cans:d=>!d.cans,soil:d=>!d.soil,deck:(d,i)=>!d.deck2&&i.prkna>=4,shelf1:(d,i)=>!d.shelf1&&i.prkna>=2,shelf2:(d,i)=>d.deck2&&!d.shelf2&&i.prkna>=2,garden:(d,i)=>d.bridgeEast&&d.soil&&!d.garden&&costOk(i,catalog.planter.cost)};
+ const labels={stones:'Sebrat kameny',tarp:'Sebrat plachtu',fire:'Postavit a zapálit ohniště (kameny + kláda)',fuel:'Přiložit kládu',roof:'Postavit střechu (plachta + 2 klády)',logs:'Předat Martě klády',sleep:'Jít spát',cans:'Sebrat konzervy',soil:'Nabrat hlínu',deck:'Navrhnout Martinu plošinu',shelf1:'Postavit regál (2 prkna)',shelf2:'Postavit regál (2 prkna)',garden:'Postavit vyvýšený záhonek (2 prkna + hlína)'};
+ const checks={stones:(d)=>!d.stones,tarp:d=>!d.tarp,fire:(d,i)=>d.stones&&!d.firePit&&i.klady>=1,fuel:(d,i)=>d.firePit&&d.fuel<.65&&i.klady>=1,roof:(d,i)=>d.tarp&&!d.cover&&i.klady>=2,logs:(d,i)=>d.saw&&d.marta.level>0&&i.klady>0,sleep:(d,i,s)=>!d.carryOwnBed&&/night$/.test(s.stage2||''),cans:d=>!d.cans,soil:d=>!d.soil,deck:(d,i)=>!d.deck2&&i.prkna>=4,shelf1:(d,i)=>!d.shelf1&&i.prkna>=2,shelf2:(d,i)=>d.deck2&&!d.shelf2&&i.prkna>=2,garden:(d,i)=>(d.bridgeEast||gardenOnMarta(d))&&d.soil&&!d.garden&&costOk(i,catalog.planter.cost)};
  labels.playerDeck='Postavit vlastní spací plošinu (4 prkna)';
  checks.playerDeck=(d,i)=>d.deck2&&!d.playerDeck&&i.prkna>=4;
  // Visuté lávky: místo stavby je nástup na rodičovské plošině.
  Object.assign(sites,{bridgeWest:decks.west.ladder[0],bridgeEast:decks.garden.ladder[0],bridgeFar:decks.far.ladder[0]});
  Object.assign(labels,{bridgeWest:'Postavit visutou lávku na západní smrk (5 prken)',bridgeEast:'Postavit visutou lávku k pěstební plošině (5 prken)',bridgeFar:'Postavit dlouhou lávku na daleký smrk (6 prken + 4 hřebíky)'});
- Object.assign(checks,{bridgeWest:()=>false,bridgeEast:(d,i)=>!d.bridgeEast&&i.prkna>=5,bridgeFar:(d,i)=>d.bridgeWest&&!d.bridgeFar&&i.prkna>=6&&(i.hrebiky||0)>=4});
+ Object.assign(checks,{bridgeWest:()=>false,bridgeEast:(d,i)=>d.deck2&&!d.bridgeEast&&i.prkna>=5,bridgeFar:(d,i)=>d.bridgeWest&&!d.bridgeFar&&i.prkna>=6&&(i.hrebiky||0)>=4});
  // Fáze dne: stage2 = d<číslo dne><day|night|rest>, např. d4night.
  const phase=s=>/(day|night|rest)$/.exec(s.stage2||'')?.[1];
  const isDay=s=>phase(s)==='day',isNight=s=>phase(s)==='night',isRest=s=>phase(s)==='rest';
@@ -86,10 +89,11 @@
  sites.seedFind=sites.brook;labels.seedFind='Nasbírat divoké kořínky a osivo u potoka (nouzové jídlo, 1× denně)';
  checks.seedFind=(d,i,s)=>!!((seedNeeded(d,i)||foodNeeded(d,i,s))&&d.seedFind?.day!==s.day&&pack.load({...i,osivo:(i.osivo||0)+(seedNeeded(d,i)?1:0)})<=pack.cap+1e-9);
  checks.plant=(d,i)=>d.garden&&d.harvested&&((i.osivo||0)>0||i.brambory>0);
+ checks.deck=()=>false; // nové Martiny plošiny vznikají výhradně v editoru
  const day3=new Set(['seedFind','cans','soil','deck','shelf1','shelf2','garden','playerDeck','bridgeWest','bridgeEast','bridgeFar']),day4=new Set(['brook','collector','drawTank','fetchStream','dynamo','wheel','salvage']),day5=new Set(['shed']);
  day5.add('findBook');
  const unlocked=(s,k)=>day5.has(k)?s.day>=5:day4.has(k)?s.day>=4:day3.has(k)?s.day>=3:true;
- function can(s,k){k=orderKey(k);if(k==='install')return !!(active(s)&&readyOrder(s));if(Object.hasOwn(makes,k))return !!(active(s)&&(!makes[k].requires||s.d2[makes[k].requires])&&costOk(s.inv,makes[k].cost));
+ function can(s,k){k=orderKey(k);if(s.d2?.freePlatforms&&fixedPlatformJobs.has(k))return false;if(k==='install')return !!(active(s)&&readyOrder(s));if(Object.hasOwn(makes,k))return !!(active(s)&&(!makes[k].requires||s.d2[makes[k].requires])&&costOk(s.inv,makes[k].cost));
   return !!(Object.hasOwn(checks,k)&&(k==='sleep'?isNight(s):isDay(s)&&unlocked(s,k))&&checks[k](s.d2,s.inv,s));}
  const builds={install:2.4,fire:1.55,roof:2.05,deck:2.1,shelf1:1.55,shelf2:1.55,garden:1.7,martaStool:1.8,martaChest:2.4,playerDeck:2.1,collector:1.8,wheel:2.4,bridgeWest:2.6,bridgeEast:2.6,bridgeFar:3.2};
  const furniture={shelf2:2,martaStool:2,martaChest:3},reserve=4;
@@ -108,8 +112,8 @@
  for(const [old,k] of [['gardenDeck','bridgeEast'],['make:planter','garden']])for(const map of [sites,labels,builds,projects,martaNames])
   Object.defineProperty(map,old,{value:map[k],enumerable:map===sites&&old==='gardenDeck'});
  const active=s=>s.day>=3&&isDay(s)&&s.d2?.deck2&&s.d2.marta?.here;
- function assignable(s,k){k=orderKey(k);const d=s.d2;return !!(k!=='install'&&active(s)&&Object.hasOwn(projects,k)&&(!Object.hasOwn(makes,k)||!makes[k].requires||d[makes[k].requires])&&!d[k==='roof'?'cover':k]&&d.job?.key!==k&&
-  (!Object.hasOwn(makes,k)||!d.queue.includes(k))&&(k!=='roof'||d.tarp)&&(k!=='garden'||d.bridgeEast));}
+ function assignable(s,k){k=orderKey(k);const d=s.d2;if(d?.freePlatforms&&fixedPlatformJobs.has(k))return false;return !!(k!=='install'&&active(s)&&Object.hasOwn(projects,k)&&(!Object.hasOwn(makes,k)||!makes[k].requires||d[makes[k].requires])&&!d[k==='roof'?'cover':k]&&d.job?.key!==k&&
+  (!Object.hasOwn(makes,k)||!d.queue.includes(k))&&(k!=='roof'||!d.tarp||d.ownBed)&&(k!=='garden'||d.bridgeEast||gardenOnMarta(d)));}
  function assign(s,k){k=orderKey(k);const d=s.d2;if(!assignable(s,k)||d.queue.includes(k))return false;
   if(d.job?.personal)d.job=null;d.queue.push(k);return true;}
  function cancel(s,k){k=orderKey(k);const d=s.d2;d.queue=d.queue.filter(x=>x!==k);if(d.job?.actor==='marta'&&d.job.key===k&&!d.job.personal)d.job=null;}
@@ -126,12 +130,12 @@
   // střechy pro obytné plošiny členů: až když nečeká žádná zakázka hráče a jsou volné zdroje nad rezervou
   const rp=roofPlan(s).find(x=>!x.built);if(rp?.ready)return 'roofDeck:'+rp.deck;
   if(!d.beds)return null;
-  const next=Object.keys(furniture).find(k=>!d[k]&&!marthaBlocked(s,k));
+  const next=Object.keys(furniture).find(k=>(!d.martaHome||k==='shelf2')&&!d[k]&&!marthaBlocked(s,k));
   return next&&s.inv.prkna>=reserve+furniture[next]?next:null;}
  function beginMarta(s,k){k=orderKey(k);if(!k||martaProject(s)!==k)return false;s.d2.job={key:k,time:0,duration:builds[k],actor:'marta',personal:!s.d2.queue.includes(k),...(k==='install'?{order:readyOrder(s).id}:{})};return true;}
  function begin(s,k){k=orderKey(k);if(Object.hasOwn(makes,k)||!builds[k]||s.d2.job||!can(s,k))return false;s.d2.job={key:k,time:0,duration:builds[k]};return true;}
  function use(s,k){k=orderKey(k);const j=s.d2.job;if(Object.hasOwn(makes,k)||(j&&(!j.actor||builds[k]||k==='sleep'||((k==='logs'||k==='fuel')&&j.key==='roof')))||!can(s,k))return false;commit(s,k);return true;}
- function commit(s,k){const d=s.d2,i=s.inv;
+ function commit(s,k){const d=s.d2,i=s.inv;if(d.freePlatforms&&fixedPlatformJobs.has(orderKey(k)))return;
   if(k==='install'){installCommit(s);}
   else if(Object.hasOwn(makes,k)){const {type,cost}=makes[k];
    for(const [key,n] of Object.entries(cost))i[key]-=n;
@@ -155,12 +159,12 @@
    case 'plant':if(i.osivo>0)i.osivo--;else i.brambory--;Object.assign(d,{harvested:false,planted:true,grow:0,watered:false});break;
    case 'shed':i.osivo=(i.osivo||0)+4;i.hrebiky=(i.hrebiky||0)+12;i.plachty=(i.plachty||0)+2;d.shed=d.shedCanvas=true;break;
    case 'cans':i.konzervy+=3;d.cans=true;break;
-   case 'deck':i.prkna-=4;d.deck2=true;break;
+   case 'deck':break; // historická nedokončená zakázka nesmí obejít editor
    case 'playerDeck':i.prkna-=4;d.playerDeck=true;break;
    case 'bridgeWest':break; // stará rozpracovaná zakázka nesmí obejít lanovou stavbu
    case 'bridgeEast':i.prkna-=5;d.bridgeEast=d.gardenDeck=true;break;
    case 'bridgeFar':i.prkna-=6;i.hrebiky-=4;d[k]=true;break;
-   case 'garden':i.prkna-=catalog.planter.cost.prkna;d.soil=false;d.garden=true;d.planted=true;break;
+   case 'garden':if(gardenOnMarta(d))d.gardenHome='marta';i.prkna-=catalog.planter.cost.prkna;d.soil=false;d.garden=true;d.planted=true;break;
    case 'shelf1':case 'shelf2':i.prkna-=2;d[k]=true;break;
    case 'martaStool':case 'martaChest':i.prkna-=furniture[k];d[k]=true;break;
    default:if(isRoofDeck(k)){const id=k.slice(9);for(const [key,n] of Object.entries(roofCost(id)))i[key]=(i[key]||0)-n;(d.roofs||={})[id]=true;break;}d[k]=true;
@@ -189,7 +193,7 @@
   d.fuel=Math.max(0,(d.fuel||0)-dt/(fast?18:90));
   d.cauldronFuel=Math.max(0,(Number.isFinite(d.cauldronFuel)?d.cauldronFuel:0)-dt/(fast?18:90));
   if(isRest(s)){
-   d.rest+=dt;if(d.rest>=2.4){const rained=rainyNight(s.day);d.wet=rained&&!(d.cover||roofBuilt(d,d.playerDeck&&d.beds?'player':'workshop'));d.fatigue=(d.beds?0:.3)+(d.wet?.2:0);s.zdravi=Math.max(1,s.zdravi-(d.beds?0:8)-(d.wet?12:0));
+   d.rest+=dt;if(d.rest>=2.4){const rained=rainyNight(s.day);d.wet=rained&&(!!d.ownBed||!(d.cover||roofBuilt(d,d.playerDeck&&d.beds?'player':'workshop')));d.fatigue=(d.beds?0:.3)+(d.wet?.2:0);s.zdravi=Math.max(1,s.zdravi-(d.beds?0:8)-(d.wet?12:0));
     if(rained&&d.collector)d.tank=Math.min(3,(d.tank||0)+(d.cover?3:2));
     // Přes noc vítr shodí další suché větve: hromady klád se znovu naplní, dřevo nikdy úplně nedojde.
     if(Array.isArray(d.piles))d.piles=d.piles.map(()=>6);
@@ -205,9 +209,11 @@
     while(d.sawing>=step&&d.stock>0){d.sawing-=step;d.stock--;d.planks+=2;s.inv.prkna+=2;}
     if(!d.stock)d.sawing=0;
    }
-   if(!d.beds&&!d.job&&s.inv.prkna>=4&&(d.marta.pose==='bedwork'||d.marta.pose===undefined)){d.buildBeds=(d.buildBeds||0)+dt;if(d.buildBeds>=(fast?1:3)){s.inv.prkna-=4;d.beds=true;}}
+   if(canBuildBeds(s)&&(d.marta.pose==='bedwork'||d.marta.pose===undefined)){d.buildBeds=(d.buildBeds||0)+dt;if(d.buildBeds>=(fast?1:3)){s.inv.prkna-=4;d.beds=true;}}
   }
  }
+ // Prkna pro rozpracovanou plošinu Marta neutratí za postele.
+ function canBuildBeds(s){const d=s.d2;return !d.beds&&!d.job&&(d.deck2||!d.treeDeckDraft)&&s.inv.prkna>=4+(d.martaBuild&&!d.deck2?(d.martaBuild.built?2:6):0);}
  // Batoh nese drobné věci (váha v kg); prkna, klády a vědro se nosí v rukou. Nad nosnost je hráč přetížený (pomalejší chůze).
  const pack={cap:3,w:{konzervy:.4,brambory:.25,pecene:.25,korinky:.25,maso:.4,osivo:.05,hrebiky:.05},names:{konzervy:'Konzervy',brambory:'Brambory',pecene:'Pečené brambory',korinky:'Kořínky',maso:'Připravené maso',osivo:'Osivo',hrebiky:'Hřebíky'},
   load:i=>Object.entries(pack.w).reduce((t,[k,w])=>t+(i[k]||0)*w,0),over:i=>pack.load(i)>pack.cap+1e-9};
@@ -293,14 +299,19 @@
   const text=rows.length?`Marta potřebuje: ${rows.map(r=>amount(r.key,r.need)).join(', ')}. K dispozici: ${rows.map(r=>`${amount(r.key,r.have)} (${parts(r).join(' + ')})`).join('; ')}. ${ok?(state==='job'?'Materiál stačí.':'Materiál stačí, jakmile Marta začne.'):'Chybí '+rows.filter(r=>!r.ok).map(r=>amount(r.key,r.short)).join(', ')+'.'}`:`Marta pracuje na zakázce „${name}“, materiál nepotřebuje.`;
   return {key,name,state,rows,ok,text};}
  // Levý zadní roh je stejný pro náhled, uložení i kolize; při liché rotaci se mění jen rozměry.
- const footprint=({type,deck,col,row,rot})=>{const [l,b]=decks[deck].rect,[w,d]=cells(type,rot);
+ function deckFor(s,id){
+  if(Object.hasOwn(decks,id))return decks[id];
+  if(!/^p[1-9]\d*$/.test(id))return null;
+  return (typeof module!=='undefined'?require('./tree-decks.js'):window.TreeDecks)?.housing(s,id);
+ }
+ const footprint=({type,deck,col,row,rot},dk=decks[deck])=>{const [l,b]=dk.rect,[w,d]=cells(type,rot);
   return [l+col*cellSize,b+row*cellSize,l+(col+w)*cellSize,b+(row+d)*cellSize];};
  const cells=(type,rot)=>{const [w,d]=catalog[type].cells;return catalog[type].shape?[w,d]:rot%2?[d,w]:[w,d];};
  // Tvarované kusy (oblouková lavice): buňky tvaru v rámečku w×d, otočené o rot×90° stejně jako model ve scéně (x,z)->(-z,x) kolem středu.
  const shapeCells=(type,rot)=>{const sh=catalog[type].shape;if(!sh)return null;const [w,d]=catalog[type].cells;
   return sh.map(([c,r])=>{let x=c-(w-1)/2,z=r-(d-1)/2;for(let k=0;k<(rot||0)%4;k++)[x,z]=[-z,x];return [Math.round(x+(w-1)/2),Math.round(z+(d-1)/2)];});};
  // Skutečné obdélníky kusu ve světě (kolize, překryvy, náhled); obyčejný kus = jeden obdélník, tvarovaný = po buňkách.
- const rectsOf=i=>{const sc=shapeCells(i.type,i.rot);if(!sc)return [footprint(i)];const [l,b]=decks[i.deck].rect;return sc.map(([c,r])=>[l+(i.col+c)*cellSize,b+(i.row+r)*cellSize,l+(i.col+c+1)*cellSize,b+(i.row+r+1)*cellSize]);};
+ const rectsOf=(i,dk=decks[i.deck])=>{const sc=shapeCells(i.type,i.rot);if(!sc)return [footprint(i,dk)];const [l,b]=decks[i.deck].rect;return sc.map(([c,r])=>[l+(i.col+c)*cellSize,b+(i.row+r)*cellSize,l+(i.col+c+1)*cellSize,b+(i.row+r+1)*cellSize]);};
  const anyOverlap=(A,B)=>A.some(a=>B.some(b=>overlaps(a,b)));
  const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
  const pinnedBox=({at:[x,z],size:[w,d]})=>[x-w/2,z-d/2,x+w/2,z+d/2];
@@ -321,21 +332,26 @@
   }
   const {type,deck}=old||cmd,{col,row,rot}=cmd;
   if(!Object.hasOwn(catalog,type)||type==='planter')return reject('Tento druh nábytku nelze volně umístit.');
-  const target=Object.hasOwn(decks,deck)?decks[deck]:null;
-  if(!target?.editable||!catalog[type].allowed.includes(deck))return reject('Tento nábytek na tuto plošinu nepatří.');
+  const target=deckFor(s,deck);
+  if(!target?.editable||(target.treeHousing?type!=='bed'||cmd.order:!catalog[type].allowed.includes(deck)))return reject('Tento nábytek na tuto plošinu nepatří.');
   if(!s.d2||(target.key&&!s.d2[target.key]))return reject('Plošina ještě nestojí.');
   if(![col,row,rot].every(Number.isInteger)||rot<0||rot>3)return reject('Vyber platnou buňku a otočení od 0 do 3.');
   const [l,b,r,front]=target.rect,[w,d]=cells(type,rot);
-  if(col<0||row<0||col+w>Math.floor((r-l)/cellSize)||row+d>Math.floor((front-b)/cellSize))return reject('Nábytek se nevejde do mřížky plošiny.');
-  const box=footprint({type,deck,col,row,rot}),mine=rectsOf({type,deck,col,row,rot});
+  if(col<0||row<0||col+w>Math.floor((r-l)/cellSize+1e-8)||row+d>Math.floor((front-b)/cellSize+1e-8))return reject('Nábytek se nevejde do mřížky plošiny.');
+  const box=footprint({type,deck,col,row,rot},target),mine=rectsOf({type,deck,col,row,rot},target);
   const longBridge=typeof module!=='undefined'?require('./long-bridge.js'):window.LongBridge;
   if(s.d2.longBridge&&longBridge&&mine.some(r=>longBridge.entrance(deck,r)))return reject('Tady musí zůstat volný vstup na lávku k zahradě.');
   if(catalog[type].hugsTrunk){const tr=deckPinRaw(deck,'trunk');if(!tr||!(tr.at[0]>box[0]&&tr.at[0]<box[2]&&tr.at[1]>box[1]&&tr.at[1]<box[3]))return reject('Lavice se staví kolem kmene: přisuň ji tak, aby kmen stál v jejím oblouku.');}
   const fireAt=type==='cauldron'&&deck==='workshop'&&s.d2.firePit?fixturePos(s,'fire'):null;
   const onHearth=fireAt&&col===Math.floor((fireAt[0]-l)/cellSize)&&row===Math.floor((fireAt[1]-b)/cellSize);
   if(!onHearth&&pinnedView(s,deck).some(p=>!(p.until&&s.d2[p.until])&&anyOverlap(mine,[pinnedBox(p)])))return reject('Tady stojí nebo je vyhrazené pevné vybavení (u kmene nebo na průchodu).');
-  if(f?.items.some(i=>i!==old&&i.deck===deck&&anyOverlap(catalog[type].hugsTrunk?[box]:mine,rectsOf(i))))return reject('Tady už stojí jiný kus nábytku (oblouk kolem kmene musí zůstat celý volný).');
-  if((f?.orders||[]).some(o=>o.id!==cmd.ignoreOrder&&o.deck===deck&&anyOverlap(mine,rectsOf(o))))return reject('Tady je vyhrazené místo pro kus, který Marta právě vyrábí nebo instaluje.');
+  if(f?.items.some(i=>i!==old&&i.deck===deck&&anyOverlap(catalog[type].hugsTrunk?[box]:mine,rectsOf(i,target))))return reject('Tady už stojí jiný kus nábytku (oblouk kolem kmene musí zůstat celý volný).');
+  if((f?.orders||[]).some(o=>o.id!==cmd.ignoreOrder&&o.deck===deck&&anyOverlap(mine,rectsOf(o,target))))return reject('Tady je vyhrazené místo pro kus, který Marta právě vyrábí nebo instaluje.');
+  if(target.treeHousing){
+   const boxes=f.items.filter(i=>i.deck===deck&&i!==old).map(i=>footprint(i,target));
+   boxes.push(box);
+   if(!bunkAccess(target,boxes))return reject('Nech volnou cestu od lávky ke každé palandě.');
+  }
   if(op==='place'&&!cmd.order&&!(f?.stock[type]>0))return reject('Tento nábytek nemáš ve skladu.');
   return old?{ok:true,id:old.id,...(onHearth?{hearth:true}:{})}:{ok:true,...(onHearth?{hearth:true}:{})};
  }
@@ -426,14 +442,17 @@
  const r6=v=>Math.round(v*1e6)/1e6;
  const fixtureRot=(s,key)=>fixDefs[key]?.rotatable&&s?.d2?.fixtures?.[key]?.rot===1?1:0;
  // Poloha kusu: 'fire' | 'saw' | 'sawWork' (pracovní místo Marty u kozlíku) | 'shelf1' | 'shelf2'.
- function fixturePos(s,id){const key=id==='sawWork'?'saw':id,def=Object.hasOwn(fixDefs,key)?fixDefs[key]:null;if(!def)return null;
+ function fixturePos(s,id){if(id==='shelf2'&&s?.d2?.martaHome?.shelf){const [x,,z]=s.d2.martaHome.shelf;return [x,z];}
+  const key=id==='sawWork'?'saw':id,def=Object.hasOwn(fixDefs,key)?fixDefs[key]:null;if(!def)return null;
   const mv=s?.d2?.fixtures?.[key]?.at,base=finite2(mv)?mv:deckPin(def.deck,key).at,off=id==='sawWork'?def.off.sawWork:[0,0];
   return finite2(mv)||id!=='sawWork'?[r6(base[0]+off[0]),r6(base[1]+off[1])]:deckPin(def.deck,'sawWork').at.slice();}
  const ownerKey=(deckId,pid)=>Object.keys(fixDefs).find(k=>fixDefs[k].deck===deckId&&fixDefs[k].pins.includes(pid));
  // Rezervy plošiny s přesunutým vybavením a postavenými sloupky střechy (přistupují k nim kolize, designér i kontrola nábytku).
  const pinExtras=[]; // doplňkové rezervy (floors.js: pata žebříku na podlahu mezi stromy)
- function pinnedView(s,deckId){const deck=Object.hasOwn(decks,deckId)?decks[deckId]:null;if(!deck)return [];
+ function pinnedView(s,deckId){const deck=deckFor(s,deckId);if(!deck)return [];if(deck.treeHousing)return deck.pinned;
   let out=deck.pinned.map(p=>{const k=ownerKey(deckId,p.id);if(!k)return p;const rot=fixtureRot(s,k);return {...p,at:fixturePos(s,p.id),size:rot?[p.size[1],p.size[0]]:p.size};});
+  if(s?.d2?.freePlatforms){const d=s.d2;out=out.filter(p=>!(p.id==='toGarden'&&!d.bridgeEast||p.id==='toWest'&&!d.bridgeWest&&!d.westBuild||p.id==='toPlayer'&&!d.playerDeck));}
+  if(deckId==='marta'&&s?.d2&&gardenOnMarta(s.d2)){const g=gardenPlace(s);out.push({id:'martaPlanter',at:[g.at[0],g.at[2]],size:[1.05,.65]},{id:'martaPlanterAccess',at:[g.site[0],g.site[2]],size:[.65,.65],path:true});}
   if(deckId!=='workshop'&&s?.d2?.roofs?.[deckId])out=out.concat(roofPosts(deckId).map((at,i)=>({id:'roofPost'+i,at,size:[.2,.2],roof:true})));
   for(const f of pinExtras)out=out.concat(f(s,deckId)||[]);
   return out;}
@@ -448,7 +467,7 @@
  // Cíle akcí u kozlíku a regálů (pole sites se mění na místě, platform je drží odkazem).
  function syncFixtures(s){const saw=fixturePos(s,'saw');
   for(const k of Object.keys(makes)){sites[k][0]=saw[0];sites[k][2]=saw[1];}
-  for(const k of ['shelf1','shelf2']){const p=fixturePos(s,k);sites[k][0]=p[0];sites[k][2]=p[1];}return s;}
+  for(const k of ['shelf1','shelf2']){const p=fixturePos(s,k);sites[k][0]=p[0];sites[k][2]=p[1];}sites.shelf2[1]=s.d2?.martaHome?.shelf?.[1]??decks.marta.y;return s;}
  function checkFixture(s,cmd){const key=cmd.id.slice(4),def=Object.hasOwn(fixDefs,key)?fixDefs[key]:null,d=s.d2;
   if(!def)return reject('Tento kus vybavení neznám.');
   if(!d||!d[def.need])return reject('Tohle vybavení ještě nestojí.');
@@ -492,14 +511,38 @@
   if(id!=='workshop'){const posts=roofPosts(id).map(([x,z])=>[x-.1,z-.1,x+.1,z+.1]);
    if((s.d2.furnishing?.items||[]).some(i=>i.deck===id&&posts.some(q=>rectsOf(i).some(r=>overlaps(q,r)))))return reject('Sloupek střechy by stál v nábytku – posuň kus od rohu plošiny.');}
   return {ok:true};}
- function furnitureView(s,deckId){const deck=Object.hasOwn(decks,deckId)?decks[deckId]:null;
+ // Přístupný bok palandy musí být dosažitelný z nástupu. Použij stejný poloměr jako při chůzi NPC.
+ function bunkAccess(dk,boxes){
+  const N=typeof module!=='undefined'?require('./npc-idle.js'):window.NpcIdle;
+  const [x,,z]=dk.ladder[1],bounds=dk.rect.map((v,i)=>v+(i<2?-.14:.14));
+  const personal=dk.pinned.find(p=>p.id==='ownBed');
+  if(personal)boxes=[...boxes,pinnedBox(personal)];
+  const safe=(a,b)=>N.safePath(a,b,bounds,boxes,dk.supports);
+  const path=p=>safe([x,z],p)||N.plan([x,z],p,safe,bounds,{step:.3,budget:2500});
+  if(!dk.pinned.filter(p=>p.path).every(p=>path(p.at)))return null;
+  const sites=[];
+  for(const [l,b,r,f] of boxes){const u=(l+r)/2,v=(b+f)/2;
+   const at=[[l-.28,v],[r+.28,v],[u,b-.28],[u,f+.28]].find(p=>safe(p,p)&&path(p));
+   if(!at)return null;sites.push([at[0],dk.y,at[1]]);
+  }
+  return sites;
+ }
+ const bunkSites=new WeakMap();
+ function accessSites(deck,items){
+  if(!deck.treeHousing||!items.length)return null;
+  const key=JSON.stringify([deck.rect,deck.pinned,items.map(i=>[i.id,i.col,i.row,i.rot])]);
+  const cached=bunkSites.get(items[0]);if(cached?.key===key)return cached.sites;
+  const sites=bunkAccess(deck,items.map(i=>footprint(i,deck)));bunkSites.set(items[0],{key,sites});return sites;
+ }
+ function furnitureView(s,deckId){const deck=deckFor(s,deckId);
   if(!deck||(deck.key&&!s.d2?.[deck.key]))return [];
   const [left,back,right,front]=deck.rect,y=deck.y;
-  return (s.d2?.furnishing?.items||[]).filter(i=>i.deck===deckId).map(i=>{
-   const aabb=footprint(i),[l,b,r,f]=aabb,pos=i.hearth?fixturePos(s,'fire'):null,x=pos?pos[0]:(l+r)/2,z=pos?pos[1]:(b+f)/2;
+  const items=(s.d2?.furnishing?.items||[]).filter(i=>i.deck===deckId);
+  const access=accessSites(deck,items);return items.map((i,index)=>{
+   const aabb=footprint(i,deck),[l,b,r,f]=aabb,pos=i.hearth?fixturePos(s,'fire'):null,x=pos?pos[0]:(l+r)/2,z=pos?pos[1]:(b+f)/2;
    // Před kusem podél +z; u hrany vyber stranu, kde se dá stát na palubě.
    const site=f+.25<front?[x,y,f+.25]:b-.25>back?[x,y,b-.25]:r+.25<right?[r+.25,y,z]:l-.25>left?[l-.25,y,z]:[x,y,(f+front)/2];
-   return {id:i.id,type:i.type,x,y,z,rot:i.rot,hearth:!!i.hearth,aabb,aabbs:rectsOf(i),site};
+   return {id:i.id,type:i.type,x,y,z,rot:i.rot,hearth:!!i.hearth,aabb,aabbs:rectsOf(i,deck),site:access?.[index]||site};
   });
  }
  function ensureCauldron(s){const d=s.d2,f=d.furnishing;if(!d.firePit||d.cauldronIntroduced)return;
@@ -545,15 +588,16 @@
   if(d.seedFind!==undefined&&!(d.seedFind&&typeof d.seedFind==='object'&&Number.isInteger(d.seedFind.day)&&d.seedFind.day>=0&&d.seedFind.day<=(Number.isInteger(state.day)?state.day:0)))delete d.seedFind;else if(d.seedFind)d.seedFind={day:d.seedFind.day,...(d.seedFind.early===true?{early:true}:{})}; // nouzová sadba: poškozený denní záznam se zahodí
   if(!(d.layout>=2)){const o=BaseLayoutRef.martaOldRect,[nl,nb]=decks.marta.rect,dc=Math.round((o[0]-nl)/cellSize),dr=Math.round((o[1]-nb)/cellSize);
    for(const it of f.items)if(it&&it.deck==='marta'&&Number.isInteger(it.col)&&Number.isInteger(it.row)){it.col+=dc;it.row+=dr;}d.layout=2;}
-  d.bridgeEast=d.gardenDeck=!!(d.bridgeEast||d.gardenDeck||d.garden);
+  if(d.gardenHome!=='marta'||!d.garden||!d.deck2)delete d.gardenHome;
+  d.bridgeEast=d.gardenDeck=!!(d.bridgeEast||d.gardenDeck||d.garden&&!d.gardenHome);
   if(d.playerDeck)d.deck2=true; // Starší vlastní plošina potřebuje nové podpěrné patro.
   const rf={};for(const [k,v] of Object.entries(d.roofs&&typeof d.roofs==='object'?d.roofs:{}))if(v===true&&k!=='workshop'&&Object.hasOwn(decks,k)&&decks[k].roofable)rf[k]=true;d.roofs=rf;
   const fx={};
   for(const [k,v] of Object.entries(d.fixtures&&typeof d.fixtures==='object'?d.fixtures:{})){if(!Object.hasOwn(fixDefs,k)||!finite2(v?.at))continue;const [wl,wb,wr,wf]=decks[fixDefs[k].deck].rect;
    if(v.at[0]>wl&&v.at[0]<wr&&v.at[1]>wb&&v.at[1]<wf)fx[k]=fixDefs[k].rotatable&&v.rot===1?{at:[v.at[0],v.at[1]],rot:1}:{at:[v.at[0],v.at[1]]};}
   d.fixtures=fx;syncFixtures(state);
-  d.queue=[...new Set((d.queue||[]).map(orderKey))].filter(k=>k!=='bridgeEast'||!d.bridgeEast);
-  if(d.job?.key==='gardenDeck')d.job=null; // Rozdělané staré křídlo nemá stejnou cenu ani trvání.
+  d.queue=[...new Set((d.queue||[]).map(orderKey))].filter(k=>(k!=='bridgeEast'||!d.bridgeEast)&&!(d.freePlatforms&&fixedPlatformJobs.has(k)));
+  if(d.job?.key==='gardenDeck'||d.freePlatforms&&fixedPlatformJobs.has(d.job?.key))d.job=null; // Rozdělané staré křídlo nemá stejnou cenu ani trvání.
   // Objednávky nábytku: jen tvarově i prostorově platné zůstanou (nic se při jejich vzniku nespotřebovalo, takže se nic nevrací); sériové číslo se nikdy nesníží.
   {const raw=Array.isArray(f.orders)?f.orders:[],keep=[];f.orders=keep;
    for(const o of raw){if(!o||typeof o!=='object'||Array.isArray(o)||typeof o.id!=='string'||!/^o\d{1,6}$/.test(o.id)||keep.some(x=>x.id===o.id)||keep.length>=ORDER_MAX)continue;
@@ -596,6 +640,12 @@
   if(pack.over(i)&&(d.shelf1||d.shelf2))return {key:d.shelf1?'shelf1':'shelf2',text:'Batoh je přetížený a zpomaluje tě. Ulož část zásob do regálu.'};
   if(!d.stones)return {key:'stones',text:'Chceš rozdělat oheň? Dole u balvanů seber kameny, pak kládu, a vrať se na plošinu. Úkoly jsou nepovinné.'};
   if(!d.firePit)return i.klady<1?wood(1,'Na oheň ještě potřebuješ kládu.'):{key:'fire',text:'Vynes kámen a kládu nahoru a zapal ohniště. Kouř možná někoho přivede.'};
+  if(d.marta.here&&!d.deck2){const draft=d.treeDeckDraft,b=d.martaBuild||draft,n=draft?.pending?draft.linkCost:draft?.cost?.prkna??(b?.built?2:4);
+   if(draft?.plan&&!draft.pending&&i.prkna>=n&&i.klady<draft.cost?.klady)return wood(draft.cost.klady,'Přines klády na Martinu plošinu.');
+   if(!b?.plan)return {key:'deck',text:b?'V editoru navrhni Martinu plošinu a potvrď návrh.':'Marta je tady. V dílně otevři návrh její plošiny, vyber strom a přivaž lano.'};
+   if(i.prkna>=n)return {key:'deck',text:b.built||b.pending?'V dílně postav lávku k Martině plošině.':'V editoru postav navrženou Martinu plošinu.'};
+   return planks(n,b.built||b.pending?'přístupovou lávku k Martě':'Martinu plošinu')||{key:'deck',text:'Marta chystá kozlík. Pak jí přines klády na prkna.'};
+  }
   if(s.day>=5&&!d.shed)return {key:'shed',text:'Daleko na jihozápadě, hluboko v lese, stojí kůlna s rudým hadrem na tyči. Cesta tam trvá dlouho: vyraz brzy a vrať se před setměním.'};
   if(s.day>=4&&d.barrel&&!d.dynamo&&d.cover)return {key:'dynamo',text:'U potoka leží naplavené dřevo a v něm se cosi leskne. Prohledej ho: mohlo by se hodit na světlo.'};
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
@@ -615,8 +665,9 @@
   if(s.day>=3){
    if(!d.marta.here)return {key:null,text:'Bez Marty nebudou prkna. Zapal oheň, kouř ji přivede.'};
    for(const k of plan){
+    if(d.freePlatforms&&fixedPlatformJobs.has(k))continue;
     if(d[k==='soil'?'garden':k==='deck'?'deck2':k]||(k==='soil'&&d.soil)||d.queue.includes(k)||d.job?.key===k)continue;
-    if(k==='garden'&&!(d.bridgeEast&&d.soil))continue;
+    if(k==='garden'&&!((d.bridgeEast||gardenOnMarta(d))&&d.soil))continue;
     if(k==='playerDeck'&&!d.deck2)continue;
     if(k==='bridgeWest'){if(!d.westBuild)return {key:'bridgeWest',text:'Na západním okraji dílny navrhni lano na západní smrk; vezmi 4 prkna na plošinu.'};if(!d.westBuild.deck)return {key:null,text:'Přejdi po laně s 4 prkny a u stromu postav plošinu.'};return {key:null,text:'U západního konce lana postav lávku ze 4 prken.'};}
     if(k==='bridgeFar'&&(!d.bridgeWest||(i.hrebiky||0)<4))continue;
@@ -624,6 +675,7 @@
     const n=planCost[k],p=i.prkna<n&&planks(n,{deck:'Martinu plošinu',bridgeEast:'lávku k pěstební plošině',garden:'záhonek',shelf1:'regál',playerDeck:'vlastní plošinu'}[k]||'lávku');if(p)return p;
    }
   }
+  if(d.freePlatforms&&d.deck2&&s.day>=3&&!(d.firePit&&d.fuel<.25&&i.klady>0))return {key:null,text:'Další plošinu založ v návrháři: lano, návrh, stavba a lávka.'};
   if(d.firePit&&d.fuel<.25&&i.klady>0)return {key:'fuel',text:'Oheň dohasíná. Přilož kládu.'};
   return {key:null,text:s.day===2?'Na noc je hotovo. Až se setmí, dojdi na místo ke spánku.':'Základna stojí. Nos klády na prkna a šetři jídlo na další dny.'};
  }
@@ -635,7 +687,7 @@
  function roofPlan(s){const d=s.d2;if(!d||!Com)return [];const cnt={};
   for(const m of (d.community?.members||[])){const sl=m.bed&&Com.bedSlots(s).find(b=>b.id===m.bed);if(sl)cnt[sl.deck]=(cnt[sl.deck]||0)+1;}
   const order=Object.keys(decks);
-  return Object.entries(cnt).filter(([id])=>id!=='workshop'&&decks[id].roofable&&(!decks[id].key||d[decks[id].key])).sort((a,b)=>b[1]-a[1]||order.indexOf(a[0])-order.indexOf(b[0])).map(([id,people])=>{
+  return Object.entries(cnt).filter(([id])=>id!=='workshop'&&decks[id]?.roofable&&(!decks[id].key||d[decks[id].key])).sort((a,b)=>b[1]-a[1]||order.indexOf(a[0])-order.indexOf(b[0])).map(([id,people])=>{
    const cost=roofCost(id),built=roofBuilt(d,id),need=Object.fromEntries(Object.entries(cost).map(([k,n])=>[k,n+(ROOF_RESERVE[k]||0)])),miss=built?[]:missing(s.inv,need),posts=built?{ok:true}:checkRoofPosts(s,id);
    return {deck:id,name:decks[id].name,people,built,cost,missing:miss,blocked:posts.ok?null:posts.reason,ready:!built&&!miss.length&&posts.ok};});}
  function checkRoofPosts(s,id){if(id==='player'&&s.d2.upperBuild?.ladder)return reject('Střeše překáží horní žebřík.');const posts=roofPosts(id).map(([x,z])=>[x-.1,z-.1,x+.1,z+.1]);
@@ -658,5 +710,5 @@
    const g=SC.glow(s);out.push({id:'glow',title:'Večerní světlušky',optional:true,done:false,detail:g.available?'Dnes v noci se na západním okraji dílny rojí světlušky. Posaď se a dívej se, uleví se ti.':`Každou třetí noc od 5. dne se na západním okraji dílny rojí světlušky (viděno: ${g.seen}×).`});}}
   return out;
  }
- const api={martaPool,martaStock,martaNeeds,projectCost,canMarta,hasMaterials,blockInfo,queueStatus,sourceHint,haul,haulReconcile,setHauler,makeRequires:t=>makes['make:'+t]?.requires||null,ORDER_MAX,orderable,orderStatus,readyOrder,syncOrders,reachable,ROAST_TIME,validRoast,roastStart,roastTake,eatRoasted,FOOD_ENERGY,eatFood,HUNGER_RATE,HUNGER_RATE_FAST,GROW_TIME,GROW_TIME_FAST,FORAGE_FOOD,FORAGE_BELOW,brookMoment,watchBrook,setPinExtra:f=>{if(typeof f==='function')pinExtras.push(f);},extraItems,roofPlan,isRoofDeck,shapeCells,rectsOf,WORLD,routes,fresh,sites,labels,can,use,tick,builds,begin,assignable,assign,cancel,martaProject,beginMarta,projects,martaNames,reserve,phase,isDay,isNight,isRest,dayLength,rainyNight,pack,shelfItems,shelfNames,stash,unstash,next,opportunities,catalog,checkFurniture,applyFurniture,furnitureView,useFurniture,migrate,fixturePos,fixtureView,pinnedView,syncFixtures,roofStatus,fixtureBox,fixtureRot,shelfContents,shelfVisual,shelves};if(typeof module!=='undefined')module.exports=api;else window.Campaign=api;
+ const api={bunkAccess,deckFor,canBuildBeds,martaPool,martaStock,martaNeeds,projectCost,canMarta,hasMaterials,blockInfo,queueStatus,sourceHint,haul,haulReconcile,setHauler,makeRequires:t=>makes['make:'+t]?.requires||null,ORDER_MAX,orderable,orderStatus,readyOrder,syncOrders,reachable,ROAST_TIME,validRoast,roastStart,roastTake,eatRoasted,FOOD_ENERGY,eatFood,HUNGER_RATE,HUNGER_RATE_FAST,GROW_TIME,GROW_TIME_FAST,FORAGE_FOOD,FORAGE_BELOW,brookMoment,watchBrook,setPinExtra:f=>{if(typeof f==='function')pinExtras.push(f);},extraItems,roofPlan,isRoofDeck,shapeCells,rectsOf,WORLD,routes,fresh,sites,labels,can,use,tick,builds,begin,assignable,assign,cancel,martaProject,beginMarta,projects,martaNames,reserve,phase,isDay,isNight,isRest,dayLength,rainyNight,pack,shelfItems,shelfNames,stash,unstash,next,opportunities,catalog,checkFurniture,applyFurniture,furnitureView,useFurniture,migrate,fixturePos,fixtureView,pinnedView,gardenPlace,syncFixtures,roofStatus,fixtureBox,fixtureRot,shelfContents,shelfVisual,shelves};if(typeof module!=='undefined')module.exports=api;else window.Campaign=api;
 })();

@@ -10,16 +10,16 @@
  // ---------- zásoby základny: stálý souhrn v kartě + rozkliknutelný detail (#stocks); data dodává stocks.js, tady jen vykreslení ----------
  let panel = null, toggle = null;
  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
- function setOpen(v) { if (!panel) return; panel.hidden = !v; if (toggle) toggle.setAttribute('aria-expanded', v ? 'true' : 'false'); document.body.classList.toggle('stocks-open', !!v); }
+ function setOpen(v, focus = false) { if (!panel) return; panel.hidden = !v; if (toggle) toggle.setAttribute('aria-expanded', v ? 'true' : 'false'); document.body.classList.toggle('stocks-open', !!v); if (focus) (v ? panel.querySelector('.d2stocks-x') : toggle)?.focus(); }
  function buildStocks(root) {
   if (panel) panel.remove();
   panel = el('section', 'd2stocks', '<div class="d2stocks-head"><h2>Zásoby základny</h2><button type="button" class="d2stocks-x" aria-label="Zavřít detail zásob">×</button></div><div class="d2stocks-body"></div>');
   panel.id = 'stocks'; panel.hidden = true; panel.setAttribute('aria-label', 'Zásoby základny'); root.append(panel);
   toggle = card.querySelector('.d2stock');
   for (const t of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'wheel']) { panel.addEventListener(t, e => e.stopPropagation()); toggle.addEventListener(t, e => e.stopPropagation()); }
-  toggle.addEventListener('click', () => setOpen(panel.hidden));
-  panel.querySelector('.d2stocks-x').addEventListener('click', () => setOpen(false));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel && !panel.hidden) { setOpen(false); e.stopPropagation(); } }, true);
+  toggle.addEventListener('click', () => setOpen(panel.hidden, true));
+  panel.querySelector('.d2stocks-x').addEventListener('click', () => setOpen(false, true));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel?.getClientRects().length) { setOpen(false, true); e.preventDefault(); e.stopPropagation(); } }, true);
  }
  function renderStocks(st) {
   if (!panel || !toggle || !st) return; toggle.hidden = false;
@@ -58,6 +58,7 @@
    renderStocks(stocks);
    for (const [k, , optional] of items) { const dd = card.querySelector(`[data-k=${k}]`); dd.textContent = inv[k] | 0; if (optional) dd.parentElement.hidden = !(inv[k] | 0); }
   },
+  closeStocks() { setOpen(false); },
   say(kdo, text, ms = 4200) {
    if (!bubble) D2UI.init();
    clearTimeout(timer);
@@ -69,6 +70,7 @@
   },
   hide() {
    clearTimeout(timer); last = '';
+   setOpen(false);
    if (card) card.hidden = true; if (bubble) bubble.hidden = true;
    delete document.body.dataset.day;
   }

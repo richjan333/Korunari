@@ -25,11 +25,14 @@ const {chromium}=require(process.env.PW||'playwright');
    try{await wait(([x,z,r])=>Math.hypot(x-secondDay().x,z-secondDay().z)<r,[gx,gz,r],4000);return;}catch{}finally{if(mobile)await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.mouse.up();}}
    throw new Error(`Nedošel jsem na ${gx},${gz}: ${JSON.stringify(await read().then(s=>[s.x,s.z,s.level]))}`);}
   // ---- FIXTURE ----
-  await p.evaluate(()=>{const s=__t.s(),d=s.d2;Object.assign(d,{deck2:true,playerDeck:true,beds:true});d.clock=0;s.sytost=100;d.job=null;d.talking=false;
+  await p.evaluate(()=>{const s=__t.s(),d=s.d2;Object.assign(d,{deck2:true,playerDeck:true,beds:true});d.clock=0;s.sytost=100;d.job=null;d.talking=false;d.marta.here=false;
    Object.assign(s.inv,{prkna:30,klady:10,hrebiky:10});Object.assign(s,{level:4,x:-1.8,y:6.35,z:-3.3,climbing:0,down:0,upperClimb:null});});
   await action('Založit plošinu na stromě');
   await wait(()=>korunariTreeDeck().open&&!document.getElementById('treedeck').hidden);
   let t=await td();assert.equal(t.q.tree,'main','nejbližší strom je hlavní smrk');assert.equal(t.q.y,8.6,'patro nad mou plošinou');
+  assert.equal(await p.locator('#treedeck [data-ta="build"]').count(),0);
+  await tap(p.locator('#treedeck [data-ta="rope"]'));
+  await wait(()=>__t.art().treeDeckDebug().parts===3);
   // režimy: roh → náhled se změní; zpět uprostřed; rozměr 3 × 3
   await tap(p.locator('#treedeck button[data-mode="corner"]'));await wait(()=>korunariTreeDeck().q.mode==='corner');
   assert.equal(await p.locator('#treedeck button[data-mode="corner"]').getAttribute('aria-pressed'),'true');
@@ -40,6 +43,9 @@ const {chromium}=require(process.env.PW||'playwright');
   const pvParts=await p.evaluate(()=>__t.art().treeDeckDebug().preview);assert.ok(pvParts>10,'náhled ve scéně: '+pvParts);
   await shot('panel');
   const inv0=(await read()).inv;
+  await tap(p.locator('#treedeck [data-ta="plan"]'));assert.equal((await read()).d2.treeDecks,undefined);assert.deepEqual((await read()).inv,inv0);
+  await p.keyboard.press('Escape');await action('Založit plošinu na stromě');
+  assert.match(await p.locator('#treedeck').innerText(),/3 \/ 3/);
   await tap(p.locator('#treedeck button[data-ta="build"]'));await wait(()=>korunariTreeDeck().decks.length===1);
   t=await td();const deck=t.decks[0];assert.equal(deck.level,13);assert.match(await p.locator('#treedeck .floors-msg').textContent(),/Plošina stojí/);
   const inv1=(await read()).inv;assert.equal(inv0.prkna-inv1.prkna,deck.cost.prkna);assert.equal(inv0.klady-inv1.klady,deck.cost.klady);

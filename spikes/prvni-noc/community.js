@@ -171,6 +171,10 @@
   for (const m of Array.isArray(raw?.members) ? raw.members : []) { if (!m || !byId(m.id) || c.members.some(x => x.id === m.id) || c.members.length >= MAX_MEMBERS) continue;
    const bed = typeof m.bed === 'string' && beds.has(m.bed) && !used.has(m.bed) ? m.bed : null; if (bed) used.add(bed);
    const member={id: m.id, bed, joined: countOf(m.joined, 0), x: countOf(m.x), y: countOf(m.y), z: countOf(m.z), level: Number.isInteger(m.level) ? m.level : 0, heading: countOf(m.heading), moving: false, pose: 'idle', link: null};
+  // Souřadnice konců a průvěs obnoví TreeDecks až po kontrole uložených palub.
+  const link=m.link;
+  if(/^tree:p[1-9]\d*$/.test(link?.bridge)&&Number.isFinite(link.t)&&link.t>=0&&link.t<=1&&Number.isInteger(link.level))
+   member.link={bridge:link.bridge,level:link.level,t:link.t,duration:link.duration};
   const R=typeof module!=='undefined'?require('./npc-bridge-routes.js'):window.NpcBridgeRoutes;
   if(m.bridge!=null){if(R?.validState(m.bridge)){const b=m.bridge;member.bridge={v:b.v,id:b.id,dir:b.dir,d:b.d,len:b.len,a:{level:b.a.level,pos:b.a.pos.slice()},b:{level:b.b.level,pos:b.b.pos.slice()}};}else member.bridgeDamaged=true;}
   if(Number.isInteger(m.bridgeDay)&&m.bridgeDay>=0&&m.bridgeDay<=s.day)member.bridgeDay=m.bridgeDay;

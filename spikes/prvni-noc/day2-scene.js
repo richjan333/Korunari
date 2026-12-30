@@ -62,7 +62,7 @@ window.makeDay2Scene = function (ctx) {
   p.scale.setScalar(.001); bed.add(p); plants.push(p); }
  const potatoMat = new T.MeshStandardMaterial({color: col(0xb48a56), roughness: .85});
  const potatoes = plants.map(p => { const m = new T.Mesh(new T.SphereGeometry(.05, 8, 6), potatoMat); m.scale.set(1.2, .9, 1); m.position.copy(p.position).setY(.24); m.visible = false; m.castShadow = true; bed.add(m); return m; });
- obstacles.push(...[-.25,.25].map(dx=>({x:gardenPos[0]+dx,z:gardenPos[2],r:.24,lv:BL.decks.garden.level,d2:true,need:'garden'})));
+ const planterObstacles=[-.25,.25].map(dx=>({dx,x:gardenPos[0]+dx,z:gardenPos[2],r:.24,lv:BL.decks.garden.level,d2:true,need:'garden'})); obstacles.push(...planterObstacles);
  // ---------- Marta's small platform higher on the trunk, ladder from the first deck ----------
  const hut = new T.Group(); root.add(hut);
  const H = P.deck2.y, [x0, z0, x1, z1] = P.deck2.rect;
@@ -83,6 +83,14 @@ window.makeDay2Scene = function (ctx) {
  const ladder2 = new T.Group(); hut.add(ladder2);
  for (const s of [-1, 1]) beamBetween(ladder2, [la[0], la[1], la[2] + s * .22], [lb[0], lb[1] + .45, lb[2] + s * .2], .06, .045, beam);
  for (let i = 1; i < 8; i++) { const f = i / 8, r = new T.Mesh(new T.CylinderGeometry(.024, .024, .46, 7), rung); r.rotation.x = Math.PI / 2; r.position.set(la[0] + (lb[0] - la[0]) * f, la[1] + (lb[1] + .45 - la[1]) * f, la[2] + (lb[2] - la[2]) * f); r.castShadow = true; ladder2.add(r); }
+const martaStairs = new T.Group(); hut.add(martaStairs);
+{ const dx=lb[0]-la[0],dz=lb[2]-la[2],len=Math.hypot(dx,dz),sx=-dz/len,sz=dx/len;
+ for(let i=1;i<=8;i++){const f=i/9;
+  box(martaStairs,la[0]+dx*f,la[1]+(lb[1]-la[1])*f-.035,la[2]+dz*f,.72,.07,.17,boards[i%boards.length]).rotation.y=Math.atan2(dx,dz);}
+ for(const side of [-.35,.35]){const pt=(p,y)=>[p[0]+sx*side,p[1]+y,p[2]+sz*side];
+  beamBetween(martaStairs,pt(la,-.12),pt(lb,-.12),.065,.09,beam);
+  beamBetween(martaStairs,pt(la,.65),pt(lb,.65),.055,.06,beam);
+  for(const p of [la,lb])beamBetween(martaStairs,pt(p,-.12),pt(p,.65),.055,.055,beam);}}
  // bed: plank frame + mattress of moss + blanket
  const bedG = new T.Group(); bedG.position.set(x0 + .48, H, (z0 + z1) / 2 - .05); hut.add(bedG);
  box(bedG, 0, .1, 0, .8, .08, 1.75, boards[1]); for (const [x, z] of [[-.36, -.8], [.36, -.8], [-.36, .8], [.36, .8]]) box(bedG, x, .05, z, .07, .1, .07, beam);
@@ -159,12 +167,16 @@ window.makeDay2Scene = function (ctx) {
   stockLogs.forEach((m, i) => { m.visible = i < d.stock; }); stackPlanks.forEach((m, i) => { m.visible = i < d.planks; });
   const sawing = d.sawing > 0; sawLog.visible = sawing; sawBlade.visible = d.saw; sawBlade.position.x = sawing ? .1 + Math.sin(t * 11) * .16 : .1;
   // garden
+  const gp=window.Campaign.gardenPlace(s); bed.position.set(...gp.at);
+  for(const ob of planterObstacles){ob.x=gp.at[0]+ob.dx;ob.z=gp.at[2];ob.lv=gp.level;}
   bed.visible = d.garden; const gr = d.planted ? Math.min(1, d.grow) : 0;
   plants.forEach((p, i) => { const g = Math.max(.001, Math.min(1, gr * 1.15 - i * .012)); p.scale.setScalar(d.harvested ? .001 : g); p.rotation.y = Math.sin(t * 1.3 + i) * .08 * g; });
   potatoes.forEach((m, i) => { m.visible = d.planted && d.grow >= 1 && !d.harvested; });
   furrows.forEach(f => { f.visible = d.planted; });
   // Marta's platform pieces appear as they are built
-  deck2.visible = d.deck2; ladder2.visible = d.deck2; bedG.visible = false; roof.visible = false;
+  const designed=!!window.TreeDecks?.martaView(s)?.ok;
+ deck2.visible = ladder2.visible = !!d.deck2 && !designed && !d.martaHome;
+ martaStairs.visible = !!d.deck2 && designed; bedG.visible = false; roof.visible = false;
   extras.update(s, dt);
   // Marta
   const m = d.marta; marta.visible = !!m.here;
@@ -189,12 +201,10 @@ window.makeDay2Scene = function (ctx) {
  const brook=group([sites.brook[0]+.55,0,sites.brook[2]]);
  // potok teče přes celou rozšířenou mapu (z −6 až 24), střed skupiny je na z = 9
  brook.position.z=9;
- { const shape=new T.Mesh(new T.PlaneGeometry(1.1,31,1,40),waterMat);shape.rotation.x=-Math.PI/2;shape.position.y=.055;shape.renderOrder=2;brook.add(shape);
-   const bank=new T.Mesh(new T.PlaneGeometry(1.7,31.4,1,40),new T.MeshStandardMaterial({color:col(0x3a2c20),roughness:1}));bank.rotation.x=-Math.PI/2;bank.position.y=.035;bank.receiveShadow=true;brook.add(bank);
-   const bp=bank.geometry.attributes.position;for(let i=0;i<bp.count;i++){const y=bp.getY(i);bp.setX(i,bp.getX(i)+Math.sin(y*.55)*.45);}bp.needsUpdate=true;
-   const pos=shape.geometry.attributes.position;for(let i=0;i<pos.count;i++){const y=pos.getY(i);pos.setX(i,pos.getX(i)+Math.sin(y*.55)*.45);}pos.needsUpdate=true;
-   for(let i=0;i<28;i++){const m=new T.Mesh(new T.DodecahedronGeometry(.12+.05*Math.sin(i*3)),rock);const z=-15+i*1.1;m.position.set((i%2?.62:-.6)+Math.sin(z*.55)*.45,.06,z);m.scale.y=.6;m.castShadow=true;brook.add(m);}
-   decal(sites.brook[0]+.55,9,2.2,31,.5); }
+ // vzhled potoka (voda, dno, břehy, kapradí, zurčení) staví brook.js; bez něj zůstane jednoduchý pruh vody
+ const brookFx=window.makeBrook?window.makeBrook({T,col,group:brook,assets}):null;
+ if(!brookFx){const shape=new T.Mesh(new T.PlaneGeometry(1.1,31,1,40),waterMat);shape.rotation.x=-Math.PI/2;shape.position.y=.055;brook.add(shape);}
+ decal(sites.brook[0]+.55,9,2.2,31,.5);
  const barrelMat=new T.MeshStandardMaterial({color:col(0x6a4a2c),roughness:.85}),hoop=new T.MeshStandardMaterial({color:col(0x3b3835),roughness:.5,metalness:.7});
  function barrel(g,y=0){const b=new T.Group();b.position.y=y;g.add(b);const body=new T.Mesh(new T.CylinderGeometry(.24,.22,.62,16),barrelMat);body.position.y=.31;body.castShadow=body.receiveShadow=true;b.add(body);
   for(const h of [.1,.52]){const r=new T.Mesh(new T.TorusGeometry(.235,.014,6,20),hoop);r.rotation.x=Math.PI/2;r.position.y=h;b.add(r);}return b;}
@@ -332,6 +342,8 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   const g=group([0,0,0]),[a,b]=w.ladder,dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz),n=Math.max(5,Math.ceil(len/.26));
   const ax=[Math.cos(yaw),-Math.sin(yaw)],at=(t,side=0,lift=0)=>[a[0]+dx*t+ax[0]*side,a[1]+(b[1]-a[1])*t-w.sag*Math.sin(Math.PI*t)*(lift?.45:1)+lift,a[2]+dz*t+ax[1]*side];
   for(let i=0;i<n;i++){const t=(i+.5)/n,p=at(t),pl=box(g,p[0],p[1]-.03,p[2],.68,.045,len/n-.05,boards[i%boards.length]);pl.rotation.y=yaw;pl.rotation.z=(i%3-1)*.02;}
+  // Příčník nese i vnější sloupek při šikmém napojení do rohu.
+  if(w.cornerSupport)for(const t of [0,1])beamBetween(g,at(t,-.43,-.055),at(t,.43,-.055),.1,.12,beam);
   for(const side of [-.37,.37]){const m=10;
    for(let k=0;k<m;k++)beamBetween(g,at(k/m,side,0),at((k+1)/m,side,0),.03,.03,ropeMat);          // nosné lano pod prkny
    for(let k=0;k<m;k++)beamBetween(g,at(k/m,side,.92),at((k+1)/m,side,.92),.028,.028,ropeMat);    // madlo
@@ -406,6 +418,8 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  function updateFurniture(s){
   const C=window.Campaign,items=[];
   if(C&&C.furnitureView)for(const w of BL.list)if(w.editable)for(const v of C.furnitureView(s,w.id)||[])items.push({...v,deck:w.id});
+  for(const id of new Set((s.d2.furnishing?.items||[]).map(i=>i.deck).filter(id=>/^p\d+$/.test(id))))
+   for(const v of C.furnitureView(s,id))items.push({...v,deck:id});
   const floor=window.Floors?.active(s);if(floor?.shelf)items.push({id:'annexShelf',type:'shelf',x:floor.shelf.pos[0],z:floor.shelf.pos[1],y:floor.y,yaw:Math.PI-Math.atan2(floor.e[1],floor.e[0])});
   const sig=items.map(v=>[v.id,v.type,v.x,v.z,v.y,v.rot,v.yaw,v.hearth].join(',')).join(';');
   if(sig!==furnSig){furnSig=sig;while(furnGroup.children.length)furnGroup.remove(furnGroup.children[0]);furnItems=[];
@@ -440,8 +454,8 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
    for(const p of [a,c]){const br=new T.Mesh(new T.SphereGeometry(.09,8,6),brass);br.position.copy(p);beamGroup.add(br);}}}
  // Lávky z editoru (spans.js): stejná visutá lávka jako ostatní, vidět vždy; sestavuje se jen při změně seznamu
  const spanGroup=new T.Group();root.add(spanGroup);let spanSig='';
- function updateSpans(s){const SP=window.Spans;if(!SP||!s.d2)return;const v=SP.view(s),sig=JSON.stringify(v.map(x=>[x.id,x.from,x.to,x.sag]));if(sig===spanSig)return;spanSig=sig;clearG(spanGroup);
-  for(const x of v){const g=hangingBridge({ladder:[x.from,x.to],sag:x.sag});g.userData.span=x.id;spanGroup.add(g);}}
+ function updateSpans(s){const SP=window.Spans;if(!SP||!s.d2)return;const v=[...SP.view(s),...(window.TreeDecks?.routes(s)||[])],sig=JSON.stringify(v.map(x=>[x.id,x.from,x.to,x.sag]));if(sig===spanSig)return;spanSig=sig;clearG(spanGroup);
+  for(const x of v){const g=hangingBridge({ladder:[x.from,x.to],sag:x.sag,cornerSupport:String(x.id).startsWith('tree:')});g.userData.span=x.id;spanGroup.add(g);}}
  // Výprava: skutečné lano a po dokončení pochozí paluba kolem stejného kmene.
  const expeditionGroup=new T.Group();root.add(expeditionGroup);let expeditionSig='';
  function updateExpedition(s){const all=window.TreeExpedition?.viewAll(s)||[],sig=JSON.stringify(all.map(v=>[v.id,v.source.id,v.tree.id,v.built,v.bridge]));if(sig===expeditionSig)return;expeditionSig=sig;clearG(expeditionGroup);for(const v of all){
@@ -466,11 +480,25 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
     side=hl>.05?new T.Vector3(-hz/hl,0,hx/hl).multiplyScalar(.2):new T.Vector3(.2,0,0),th=Math.atan2(side.z,side.x);
    for(const sg of [-1,1]){const m=new T.Mesh(new T.CylinderGeometry(.035,.035,len,6),rail);m.position.copy(A).add(B).multiplyScalar(.5).addScaledVector(side,sg);m.quaternion.setFromUnitVectors(beamUp,dir.clone().normalize());m.castShadow=true;g.add(m);}
    const k=Math.max(3,Math.round(len/.35));for(let i=1;i<k;i++){const q=A.clone().lerp(B,i/k),m=new T.Mesh(new T.CylinderGeometry(.025,.025,.4,5),rail);m.position.copy(q);m.rotation.z=Math.PI/2;m.rotation.y=-th;g.add(m);}}}
- function updateTreeDecks(s){const TDk=window.TreeDecks;if(!TDk||!s.d2)return;const all=TDk.view(s),sig=JSON.stringify(all.map(v=>[v.id,v.rect,v.y,v.ladder,v.braces.length]));
-  if(sig===treeDeckSig)return;treeDeckSig=sig;clearG(treeDeckGroup);for(const v of all)treeDeckGeometry(treeDeckGroup,v,woodM,woodM[2]);}
+ function drawTreeDeck(g,v,mats,rail){if(!v.sections){treeDeckGeometry(g,v,mats,rail);return;}
+  const [shaped,core]=v.sections,[l,b,r,f]=core,[a,c,d,e]=shaped;
+  treeDeckGeometry(g,{...v,rect:shaped},mats,rail);
+  for(const rect of [[l,b,Math.min(r,a),f],[Math.max(l,d),b,r,f],[Math.max(l,a),b,Math.min(r,d),Math.min(f,c)],[Math.max(l,a),Math.max(b,e),Math.min(r,d),f]]){
+   if(rect[2]-rect[0]>.04&&rect[3]-rect[1]>.08)treeDeckGeometry(g,{rect,y:v.y,supports:v.supports},mats,rail);}}
+ function treeDeckRope(draft){const tree=draft&&window.Trees?.tree(draft.tree);if(tree){const {x,z,r}=tree,y=draft.y,R=r+.09;
+   for(const dy of [.14,.24])treeDeckGroup.add(tubeOf(Array.from({length:25},(_,i)=>{const a=i/24*Math.PI*2;return [x+R*Math.cos(a),y+dy,z+R*Math.sin(a)];}),.035,ropeMat));
+   treeDeckGroup.add(tubeOf([[x+R,y+.24,z],[x+R+.16,y-.2,z],[x+R+.06,Math.max(.4,y-2.2),z+.06]],.035,ropeMat));}}
+ function treeSpanLine(g,[a,b],mat){const len=Math.hypot(a[0]-b[0],a[2]-b[2]),curve=BridgeGeometry.create(a,b,Math.min(.38,.09+.025*len),.7);
+  g.add(tubeOf(Array.from({length:25},(_,i)=>curve.point(i/24)),.04,mat));}
+ function updateTreeDecks(s){const TDk=window.TreeDecks;if(!TDk||!s.d2)return;
+  const all=TDk.view(s),draft=TDk.draftOf(s),m=TDk.martaView(s),mRope=!!s.d2.martaBuild&&!s.d2.deck2;
+  const sig=JSON.stringify([all.map(v=>[v.id,v.rect,v.y,v.ladder,v.span,v.braces.length]),draft?.tree,draft?.y,m?.sections,mRope]);
+  if(sig===treeDeckSig)return;treeDeckSig=sig;clearG(treeDeckGroup);for(const v of all){treeDeckGeometry(treeDeckGroup,v.span?{...v,ladder:null}:v,woodM,woodM[2]);if(v.span==='pending')treeSpanLine(treeDeckGroup,v.ladder,ropeMat);}
+  if(m?.ok)drawTreeDeck(treeDeckGroup,m,woodM,woodM[2]);
+  if(mRope)treeDeckRope({...TDk.martaTarget,y:H});treeDeckRope(draft);}
  const tdPrevOk=new T.MeshBasicMaterial({color:col(0x8fe0a0),transparent:true,opacity:.55,depthWrite:false,depthTest:false}),tdPrevBad=new T.MeshBasicMaterial({color:col(0xe07a6a),transparent:true,opacity:.55,depthWrite:false,depthTest:false});
- function setTreeDeckPreview(p){const sig=p?JSON.stringify([p.ok,p.rect,p.y,p.ladder,(p.braces||[]).length]):'';if(sig===treeDeckPrevSig)return;treeDeckPrevSig=sig;clearG(treeDeckPrev);if(!p||!p.rect)return;
-  const m=p.ok?tdPrevOk:tdPrevBad;treeDeckGeometry(treeDeckPrev,{...p,supports:p.supports||[]},[m],m);treeDeckPrev.traverse(o=>{o.renderOrder=999;});}
+ function setTreeDeckPreview(p){const sig=p?JSON.stringify([p.ok,p.rect,p.sections,p.y,p.ladder,p.span,p.spans,(p.braces||[]).length]):'';if(sig===treeDeckPrevSig)return;treeDeckPrevSig=sig;clearG(treeDeckPrev);if(!p||!p.rect)return;
+  const m=p.ok?tdPrevOk:tdPrevBad;drawTreeDeck(treeDeckPrev,{...p,supports:p.supports||[]},[m],m);if(p.span)treeSpanLine(treeDeckPrev,p.span,m);for(const line of p.spans||[])treeSpanLine(treeDeckPrev,line,m);treeDeckPrev.traverse(o=>{o.renderOrder=999;});}
  const floorGroup=new T.Group();root.add(floorGroup);const floorPrev=new T.Group();root.add(floorPrev);let floorSig='',floorPrevSig='';
  function floorGeometry(g,v,mat,rail){const a=v.a,L=v.L,w=v.w,th=Math.atan2(v.e[1],v.e[0]),pl=new T.Group();pl.position.set(a[0],v.y,a[1]);pl.rotation.y=-th;g.add(pl);
   const n=5,pw=w/n;for(let i=0;i<n;i++){const m=new T.Mesh(new T.BoxGeometry(L,.08,pw-.03),mat[i%mat.length]);m.position.set(L/2,-.04,-w/2+pw*(i+.5));m.castShadow=m.receiveShadow=true;pl.add(m);}
@@ -573,11 +601,13 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   });
  }
  const extras={update(s,dt=0){const d=s.d2,m=d.marta;moveFixtures(s);updateRoofs(s,dt);fadePlayerDeck(s,dt);debris.stones.visible=!d.stones;debris.tarp.visible=!d.tarp;debris.soil.visible=s.day>=3&&!d.soil&&!d.garden;debris.cans.visible=s.day>=3&&!d.cans;cover.visible=d.cover&&!designerOn;playerParts.visible=!!d.playerDeck;beds.forEach(g=>g.visible=d.beds);shelves.forEach((g,i)=>g.visible=d['shelf'+(i+1)]);
-  beds[0].position.set(...(d.playerDeck?BL.decks.player.bed:plan.points.sleep));
-  beds[1].position.set(...(d.martaBedMoved?P.martaBed:P.martaPickup));beds[1].rotation.set(0,0,0);
+  beds[0].position.set(...(d.ownBed?.pos||(d.playerDeck?BL.decks.player.bed:plan.points.sleep)));
+  beds[0].rotation.set(0,d.ownBed?.rot?Math.PI/2:0,0);
+  if(d.carryOwnBed){beds[0].position.set(s.x+Math.sin(s.heading)*.4,s.y+.85,s.z+Math.cos(s.heading)*.4);beds[0].rotation.y=s.heading+Math.PI/2;}
+  beds[1].position.set(...(d.martaBedMoved?(d.martaHome?.bed||P.martaBed):P.martaPickup));beds[1].rotation.set(0,0,0);
   if(m.carryBed){beds[1].position.set(m.x+Math.sin(m.heading)*.38,m.y+.8,m.z+Math.cos(m.heading)*.38);beds[1].rotation.set(0,m.heading+Math.PI/2,0);}
   stool.visible=d.martaStool===true;chest.visible=d.martaChest===true;
-  brook.visible=true;brookFind.visible=s.day>=4&&!d.barrel;collector.visible=!!d.collector;
+  brook.visible=true;if(brookFx)brookFx.update(s,dt);brookFind.visible=s.day>=4&&!d.barrel;collector.visible=!!d.collector;
   for(const p of bridgeParts){const complete=!!d[p.w.key]||(p.w.key==='bridgeEast'&&!!d.gardenDeck);p.bridge.visible=complete;p.deck.visible=complete||(p.w.id==='west'&&!!d.westBuild?.deck);}westRope.visible=westTie.visible=!!d.westBuild?.rope&&!d.bridgeWest;upperLadder.visible=!!d.upperBuild?.ladder;upperDeck.visible=!!d.upperBuild?.deck;
   updateFurniture(s);updateWires(s,dt);
   if(collectorWater){collectorWater.visible=(d.tank||0)>0;collectorWater.position.y=.2+.13*Math.min(3,d.tank||0);}
@@ -588,7 +618,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  const zones = [[sites.brook[0]-.5,-6.6,sites.brook[0]+1.6,24.6]];
  const threats = window.makeThreats ? window.makeThreats({T, scene, col, shadeTex, rand}) : null;
  let designerOn=false;
- return {animDebug, update, zones, setFloorPreview, setTreeDeckPreview, treeDeckDebug(){return {parts:treeDeckGroup.children.length,preview:treeDeckPrev.children.length};}, setFloorRoofPreview, setWires(e){edit=e&&e.markers?e:null;}, wiresDebug(){return {floorParts:floorGroup.children.length,floorRoofPrev:floorRoofPrev.children.length,floorRoofOpacity:+floorRoofMat.opacity.toFixed(2),wires:wireGroup.children.length,markers:markGroup.children.length,preview:prevGroup.children.length,anchors:anchorGroup.children.length,beams:beamGroup.children.length,floors:floorGroup.children.length,spans:spanGroup.children.length,floorPreview:floorPrev.children.length,wheel:wheelG.visible,find:dynamoFind.visible,lampLight:lampLight.intensity,lamps:furnItems.filter(i=>i.v.type==='lamp').map(i=>({id:i.v.id,level:i.level||0,color:i.m.getObjectByName('bulb')?.material.color.getHex()})),state:wireState?JSON.parse(JSON.stringify({lamps:wireState.lamps})):null};}, setDesigner(deck){designerOn=!!deck;designerDeckId=deck?deck.id:null;},
+ return {animDebug, update, zones, brookDebug(){return brookFx?brookFx.info():null;}, setFloorPreview, setTreeDeckPreview, treeDeckDebug(){return {parts:treeDeckGroup.children.length,preview:treeDeckPrev.children.length};}, setFloorRoofPreview, setWires(e){edit=e&&e.markers?e:null;}, wiresDebug(){return {floorParts:floorGroup.children.length,floorRoofPrev:floorRoofPrev.children.length,floorRoofOpacity:+floorRoofMat.opacity.toFixed(2),wires:wireGroup.children.length,markers:markGroup.children.length,preview:prevGroup.children.length,anchors:anchorGroup.children.length,beams:beamGroup.children.length,floors:floorGroup.children.length,spans:spanGroup.children.length,floorPreview:floorPrev.children.length,wheel:wheelG.visible,find:dynamoFind.visible,lampLight:lampLight.intensity,lamps:furnItems.filter(i=>i.v.type==='lamp').map(i=>({id:i.v.id,level:i.level||0,color:i.m.getObjectByName('bulb')?.material.color.getHex()})),state:wireState?JSON.parse(JSON.stringify({lamps:wireState.lamps})):null};}, setDesigner(deck){designerOn=!!deck;designerDeckId=deck?deck.id:null;},
   // jen pro testy: kde regály stojí a kolik kusů obsahu je na polici vidět
   setPeople(list){peopleList=Array.isArray(list)?list:[];},
   peopleDebug(){return [...people].map(([k,p])=>({key:k,id:p.entry?.id,visible:!!p.visible,pos:[+p.g.position.x.toFixed(2),+p.g.position.y.toFixed(2),+p.g.position.z.toFixed(2)],pose:p.entry?.pose,skinned:!!p.anim,body:[+p.body.position.y.toFixed(2),+p.body.position.z.toFixed(2),+p.body.rotation.x.toFixed(2)],shadow:p.sh.visible}));},

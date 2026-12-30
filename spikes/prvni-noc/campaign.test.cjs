@@ -1,9 +1,10 @@
 const {test}=require('node:test');const a=require('node:assert/strict');const C=require('./campaign.js');
+const TD=require('./tree-decks.js');
 const setup=()=>({day:2,stage2:'d2day',zdravi:100,sytost:75,inv:{klady:0,prkna:0,konzervy:0,brambory:0},d2:{...C.fresh(),marta:{here:false,level:0},stock:0,planks:0,sawing:0}});
 test('Stavba přijme jen jednu zakázku a dokončí ji až po animaci i při soumraku',()=>{const s=setup();s.d2.tarp=true;s.inv.klady=2;s.d2.clock=44.9;a.ok(C.begin(s,'roof'));a.equal(C.begin(s,'roof'),false);C.tick(s,.3,true);a.equal(s.d2.cover,false);C.tick(s,2,true);a.equal(s.stage2,'d2night');a.equal(s.d2.cover,true);a.equal(s.inv.klady,0);});
 test('Oheň je volitelný, bez něj Marta nepřijde; noc a třetí den přesto nastanou',()=>{const s=setup();C.tick(s,120,true);a.equal(s.stage2,'d2night');a.equal(s.d2.marta.here,false);C.use(s,'sleep');C.tick(s,3,true);a.equal(s.day,3);a.ok(s.zdravi<100);a.ok(s.d2.fatigue>0);a.equal(s.d2.wet,true);});
 test('Marta staví a řeže; střecha a postele ochrání druhou noc',()=>{const s=setup();a.equal(C.use(s,'fire'),false);C.use(s,'stones');C.use(s,'tarp');s.inv.klady=8;a.equal(C.use(s,'fire'),true);a.equal(s.d2.marta.here,true);a.equal(C.use(s,'roof'),true);s.d2.marta.level=1;C.tick(s,2,true);a.equal(s.d2.saw,true);C.use(s,'logs');C.tick(s,3,true);a.equal(s.d2.beds,true);C.tick(s,100,true);C.use(s,'sleep');C.tick(s,3,true);a.equal(s.zdravi,100);a.equal(s.d2.fatigue,0);a.equal(s.d2.wet,false);});
-test('Třetí den: konzervy, dvě samostatné police, záhon pouze s plošinou a hlínou',()=>{const s=setup();s.day=3;s.stage2='d3day';s.inv.prkna=16;a.equal(C.use(s,'garden'),false);a.equal(C.use(s,'shelf2'),false);C.use(s,'cans');a.equal(s.inv.konzervy,3);a.equal(C.use(s,'cans'),false);C.use(s,'deck');C.use(s,'shelf2');C.use(s,'shelf1');a.equal(C.use(s,'shelf1'),false);a.ok(C.use(s,'bridgeEast'));a.equal(C.use(s,'garden'),false);C.use(s,'soil');a.equal(C.use(s,'garden'),true);});
+test('Třetí den: konzervy, dvě samostatné police, záhon pouze s plošinou a hlínou',()=>{const s=setup();s.day=3;s.stage2='d3day';s.inv.prkna=16;a.equal(C.use(s,'garden'),false);a.equal(C.use(s,'shelf2'),false);a.equal(C.use(s,'bridgeEast'),false);C.use(s,'cans');a.equal(s.inv.konzervy,3);a.equal(C.use(s,'cans'),false);s.d2.deck2=true;C.use(s,'shelf2');C.use(s,'shelf1');a.equal(C.use(s,'shelf1'),false);a.ok(C.use(s,'bridgeEast'));a.equal(C.use(s,'garden'),false);C.use(s,'soil');a.equal(C.use(s,'garden'),true);});
 const withDeck=()=>{const s=setup();Object.assign(s,{day:3,stage2:'d3day'});Object.assign(s.d2,{deck2:true,beds:true,saw:true});Object.assign(s.d2.marta,{here:true,level:2});return s;};
 test('Vlastní plošina stojí čtyři prkna, stávající postel není třeba vyrábět znovu',()=>{const s=withDeck();s.inv.prkna=4;a.ok(C.begin(s,'playerDeck'));C.tick(s,3,true);a.equal(s.d2.playerDeck,true);a.equal(s.d2.beds,true);a.equal(s.inv.prkna,0);a.equal(C.begin(s,'playerDeck'),false);});
 test('Pěstební plošina má nástup z dílny a záhon nad zemí',()=>{a.equal(C.sites.bridgeEast[1],2.96);a.ok(C.sites.garden[1]>2.96);});
@@ -39,7 +40,9 @@ test('Jídlo dokola: po sklizni jde záhonek znovu osázet (osivo, jinak brambor
 test('Přes noc se hromady klád znovu naplní; když dojdou, průvodce neposílá k prázdné hromadě',()=>{const s=toDay(setup(),3);s.d2.piles=[0,0,0];s.d2.stones=true;a.equal(C.next(s).key,null);a.match(C.next(s).text,/došly/);sleepThrough(s);a.deepEqual(s.d2.piles,[6,6,6]);});
 test('Průvodce: každý den dává další krok, nikdy nezůstane bez rady',()=>{
  const s=setup();a.equal(C.next(s).key,'stones');a.match(C.next(s).text,/nepovinné/);s.d2.stones=true;a.equal(C.next(s).key,'wood');s.inv.klady=1;a.equal(C.next(s).key,'fire');
- C.use(s,'fire');a.equal(C.next(s).key,'tarp');C.use(s,'tarp');a.equal(C.next(s).key,'wood');s.inv.klady=2;a.equal(C.next(s).key,'roof');C.use(s,'roof');
+ C.use(s,'fire');a.equal(C.next(s).key,'deck');C.use(s,'tarp');s.inv.klady=2;a.ok(C.use(s,'roof'));
+ const [x,y,z]=C.sites.deck;Object.assign(s,{x,y,z,level:1});
+ a.ok(TD.applyMarta(s,{op:'rope'}).ok);a.ok(TD.applyMarta(s,{op:'plan',mode:'center',side:0,w:2.5,d:3}).ok);
  a.match(C.next(s).text,/kozlík/);s.d2.saw=true;s.d2.marta.level=1;a.equal(C.next(s).key,'wood');s.inv.klady=2;a.equal(C.next(s).key,'logs');
  s.sytost=20;s.inv.konzervy=1;a.match(C.next(s).text,/konzerv/);s.sytost=80;
  C.tick(s,200,true);a.equal(C.next(s).key,'sleep');
@@ -159,7 +162,13 @@ test('Migrace doplní nábytek, přemapuje staré křídlo i frontu a zachová r
 test('Průvodce nabízí nové pořadí rozvoje bez návrhu a výroby nábytku',()=>{const s=withDeck();
  Object.assign(s.d2,{deck2:false,firePit:true,stones:true,tarp:true,cover:true,cans:true});Object.assign(s.inv,{prkna:40,hrebiky:4});
  for(const key of ['deck','bridgeEast','soil','garden','shelf1','playerDeck']){
-  a.equal(C.next(s).key,key);a.ok(C.use(s,key));if(key==='deck')a.ok(C.assign(s,'make:table'));
+  a.equal(C.next(s).key,key);
+  if(key==='deck'){
+   const [x,y,z]=C.sites.deck;Object.assign(s,{x,y,z,level:1});
+   a.equal(C.use(s,key),false);a.equal(C.begin(s,key),false);a.equal(C.assign(s,key),false);
+   for(const op of ['rope','plan','construct','link'])a.ok(TD.applyMarta(s,{op,mode:'corner',side:1,w:2.5,d:3}).ok);
+   a.ok(C.assign(s,'make:table'));
+  }else a.ok(C.use(s,key));
  }
  a.equal(C.next(s).key,'bridgeWest');a.match(C.next(s).text,/navrhni lano/);s.d2.westBuild={rope:true,deck:false};a.match(C.next(s).text,/Přejdi po laně/);s.d2.westBuild.deck=true;a.match(C.next(s).text,/postav lávku/);s.d2.bridgeWest=true;a.equal(C.next(s).key,'bridgeFar');a.ok(C.use(s,'bridgeFar'));
  a.equal(C.next(s).key,null);a.match(C.next(s).text,/Základna stojí/);a.deepEqual(s.d2.queue,['make:table']);a.deepEqual(s.d2.furnishing.items,[]);

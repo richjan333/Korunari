@@ -12,6 +12,8 @@
   const built=lv=>{if(lv===8)return !!FL?.active(s);const v=BL.byLevel[lv];return !!v&&(!v.key||!!d[v.key]);};
   for(const w of BL.list)if(w.kind==='bridge'&&built(w.level)&&built(w.parent))out.push({id:'deck:'+w.id,a:{level:w.parent,pos:w.ladder[0]},b:{level:w.level,pos:w.ladder[1]},sag:w.sag});
   if(WB?.active(s))out.push({id:'deck:west',a:{level:1,pos:WB.A},b:{level:5,pos:WB.B},sag:BL.decks.west.sag,unbuilt:!d.westBuild.deck,deckCost:WB.DECK_COST});
+  const TD=node?require('./tree-decks.js'):window.TreeDecks;
+  for(const v of TD?.routes(s)||[])out.push({id:v.id,a:{level:v.parent,pos:v.from},b:{level:v.level,pos:v.to},sag:v.sag});
   if(d.longBridge?.version===1&&d.longBridge.prkna===LB.COST.prkna&&built(2)&&built(6))out.push({id:'long',a:{level:2,pos:LB.A},b:{level:6,pos:LB.B},sag:LB.SAG});
   for(const v of SP?.view(s)||[])if(built(v.parent)&&built(v.level)&&v.parent!==v.level&&v.from.every(Number.isFinite)&&v.to.every(Number.isFinite)&&Number.isFinite(v.sag)&&v.sag>=0&&Math.hypot(v.to[0]-v.from[0],v.to[2]-v.from[2])>.5)out.push({id:v.id,a:{level:v.parent,pos:v.from},b:{level:v.level,pos:v.to},sag:v.sag});
   const ex=EX?.view(s);if(ex)out.push({id:ex.id,a:{level:ex.parent,pos:ex.from},b:{level:ex.level,pos:ex.to},sag:ex.sag,unbuilt:!ex.built});
@@ -35,7 +37,7 @@
   w.t=clamp(next,0,1);place(s,b,w);return true;}
  // Obnova po migracích konstrukcí: neplatný nebo osiřelý záznam nenechá hráče ve vzduchu.
  function restore(s){const w=s?.bridgeWalk;if(w==null)return;const b=valid(w)&&bridges(s).find(x=>x.id===w.id);if(b&&(s.level===b.a.level||s.level===b.b.level)){place(s,b,w);return;}
-  const dk=BL.byLevel[s.level],built=dk&&(!dk.key||s.d2?.[dk.key]);if(built){s.level=dk.level;[s.x,s.y,s.z]=dk.ladder[1].slice();}
+  const TD=node?require('./tree-decks.js'):window.TreeDecks,dk=BL.byLevel[s.level]||TD?.byLevel(s,s.level),built=dk&&(!dk.key||s.d2?.[dk.key]);if(built){s.level=dk.level;[s.x,s.y,s.z]=dk.ladder[1].slice();}
   else{const fl=s.level===8&&FL?.active(s);if(fl){[s.x,s.y,s.z]=fl.ladder[1].slice();}else{s.level=1;[s.x,s.y,s.z]=BL.decks.workshop.ladder[1].slice();}}s.bridgeWalk=null;}
  const api={SIDE_LIMIT,ENTRY_RADIUS,ENTRY_CONE,valid,bridges,enter,move,restore};if(node)module.exports=api;else window.BridgeWalk=api;
 })();

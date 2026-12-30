@@ -5,17 +5,17 @@ const {chromium}=require(process.env.PW||'playwright');
   const tag=mobile?'mobil':'desktop', p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},isMobile:mobile,hasTouch:mobile}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   // Start at a deterministic third-day checkpoint; only setup/resources use hooks.
-  await p.route(/\/platform\.js\?/,async route=>{const res=await route.fetch(),src=await res.text();assert.ok(src.includes('window.secondDay='));await route.fulfill({response:res,body:src.replace('window.secondDay=',`window.fixture=()=>{Object.assign(s,{day:3,stage2:'d3day',x:-3.24,z:-1.3,heading:1});s.inv.prkna=4;Object.assign(s.d2,{beds:true,saw:true,firePit:true});Object.assign(s.d2.marta,{here:true,level:1,y:2.96,x:-1.32,z:-1.95,greeted:true});};window.addBoards=n=>s.inv.prkna+=n;window.supplySoil=()=>s.d2.soil=true;window.secondDay=`)});});
+  await p.route(/\/platform\.js\?/,async route=>{const res=await route.fetch(),src=await res.text();assert.ok(src.includes('window.secondDay='));await route.fulfill({response:res,body:src.replace('window.secondDay=',`window.fixture=()=>{Object.assign(s,{day:3,stage2:'d3day',x:-3.24,z:-1.3,heading:1});s.inv.prkna=6;Object.assign(s.d2,{beds:true,saw:true,firePit:true});Object.assign(s.d2.marta,{here:true,level:1,y:2.96,x:-1.32,z:-1.95,greeted:true});};window.addBoards=n=>s.inv.prkna+=n;window.supplySoil=()=>s.d2.soil=true;window.secondDay=`)});});
   const url=new URL(process.argv[2]||'http://192.168.1.46:18124/spikes/prvni-noc/?v=martadoma');url.searchParams.set('den','2');url.searchParams.set('rychle','1');
   await p.goto(url.href);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:40000});await p.evaluate(()=>fixture());
   const btn=name=>p.getByRole('button',{name,exact:typeof name==='string'}),action=name=>mobile?btn(name).tap({timeout:8000}):btn(name).click({timeout:8000});
   const wait=(fn,arg,timeout=14000)=>p.waitForFunction(fn,arg,{timeout});
   const say=()=>p.locator('#d2say').innerText();
   const shot=key=>process.env.SHOTS?p.screenshot({path:`${process.env.SHOTS}/${key}-${tag}.png`}):Promise.resolve();
-  await action(/Postavit Martinu plošinu/);await wait(()=>secondDay().d2.deck2);
-  assert.match(await say(),/tohle je pro mě/);
+  await action('Navrhnout Martinu plošinu');for(const n of ['Přivázat lano','Potvrdit návrh','Postavit plošinu','Postavit přístupovou lávku'])await action(n);await wait(()=>secondDay().d2.deck2);
+  assert.match(await say(),/tohle je pro mě/i);
   await wait(()=>secondDay().d2.marta.tour===2);assert.match(await say(),/Mám vlastní místo/);await shot('prichod');
-  await action('Vylézt na Martinu plošinu');await wait(()=>secondDay().level===2&&secondDay().d2.martaBedMoved);
+  await action('Přejít lávkou k Martě');await wait(()=>secondDay().level===2&&secondDay().d2.martaBedMoved);
  if(process.env.GARDEN_ONLY){
   await action('Promluvit s Martou');await action('Zadat Martě stavbu');await action('Zadat: visutou lávku k pěstební plošině');
   assert.deepEqual(await p.evaluate(()=>secondDay().d2.queue),['bridgeEast']);
@@ -33,9 +33,9 @@ const {chromium}=require(process.env.PW||'playwright');
    if(mobile){await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:ox,y:oy}]});await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:mx,y:my}]});}else{await p.mouse.move(ox,oy);await p.mouse.down();await p.mouse.move(mx,my);}
    try{await wait(([x,z,r])=>Math.hypot(x-secondDay().x,z-secondDay().z)<r,[gx,gz,r],5000);}finally{if(mobile)await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.mouse.up();}
   }
-  await action('Slézt na hlavní plošinu');await wait(()=>secondDay().level===1);
+  await action('Přejít lávkou do dílny');await wait(()=>secondDay().level===1);
   // vlastní plošina: o patro nad Martou, žebřík z její plošiny
-  await p.evaluate(()=>addBoards(4));await walk(-3.3,-1.3,.3);await action('Vylézt na Martinu plošinu');await wait(()=>secondDay().level===2);
+  await p.evaluate(()=>addBoards(4));await walk(-3.3,-1.3,.3);await action('Přejít lávkou k Martě');await wait(()=>secondDay().level===2);
   await walk(-3.75,-3.4,.22);await action(/Postavit vlastní spací plošinu/);await wait(()=>secondDay().d2.playerDeck);
   assert.equal(await p.evaluate(()=>secondDay().inv.prkna),0);
   await walk(-3.58,-3.56,.25);await action('Vylézt na svou plošinu');await wait(()=>secondDay().level===4,null,8000);
@@ -43,16 +43,17 @@ const {chromium}=require(process.env.PW||'playwright');
   await walk(-2.4,-3.9,.25);await walk(-1.12,-3.98,.2);await action('Odpočinout si v posteli');await shot('vlastni-postel');
   await btn('Odpočinout si v posteli').waitFor({state:'visible',timeout:8000});
   await walk(-2.4,-3.9,.25);await walk(-3.14,-3.56,.22);await action('Slézt na Martinu plošinu');await wait(()=>secondDay().level===2,null,8000);
-  await walk(-3.6,-1.75,.25);await action('Slézt na hlavní plošinu');await wait(()=>secondDay().level===1);
-  await walk(-.5,-2.9,.25);
-  await action('Přejít lávkou na pěstební plošinu');await wait(()=>secondDay().level===6,null,8000);await shot('pestebni');
+  await walk(-3.6,-1.75,.25);await action('Přejít lávkou do dílny');await wait(()=>secondDay().level===1);
+  const GD=await p.evaluate(()=>BaseLayout.decks.garden),[gStart,gEnd]=GD.ladder;
+  await walk(gStart[0],gStart[2]+.12,.13);
+  await walk(gEnd[0],gEnd[2]-.24,.2);await wait(()=>secondDay().level===6,null,8000);await shot('pestebni');
   // Kompaktní plošina musí pojmout i skutečný záhon a ponechat přístup.
   await p.evaluate(()=>addBoards(2));
-  const GD=await p.evaluate(()=>BaseLayout.decks.garden),gEnd=GD.ladder[1],gSite=GD.planterSite,gFront=[GD.tree[0]+.36,GD.rect[3]-.4]; // body na pěstební plošině z BaseLayout (relativně k plošině)
+  const gSite=GD.planterSite,gFront=[GD.tree[0]+.36,GD.rect[3]-.4];
   await p.evaluate(()=>supplySoil());await walk(...gFront,.25);await walk(gSite[0],gSite[2],.2);
   await action(/Postavit vyvýšený záhonek/);await wait(()=>secondDay().d2.garden);await shot('zahon');
-  await walk(...gFront,.25);await walk(gEnd[0],gEnd[2]-.05,.23);
-  await action('Přejít lávkou zpět');await wait(()=>secondDay().level===1,null,8000);
+  await walk(...gFront,.25);await walk(gEnd[0],gEnd[2]-.09,.14);
+  await walk(gStart[0],gStart[2]+.24,.2);await wait(()=>secondDay().level===1,null,8000);
   assert.deepEqual(errors,[]);console.log(`PASS ${tag}: fronta, pěstební plošina a záhon, Martino stěhování, vlastní plošina a odpočinek`);await p.close();continue;
  }
   await action('Promluvit s Martou');await action('Zadat Martě stavbu');await action('Zadat: regál na hlavní plošině');

@@ -7,6 +7,35 @@ const mk = (inv = {}, d2 = {}) => ({day: 5, level: 4, x: -1, y: 6.35, z: -3, inv
 const TOP = {tree: 'main', y: 8.6, mode: 'center', w: 3, d: 3};
 const MARTA = {tree: 'mid:2', y: 6.8, mode: 'center', w: 2.5, d: 2.5};
 
+test('Lano, návrh a stavba mají pevné pořadí a materiál se zaplatí až po potvrzení stavby', () => {
+ const s = mk({prkna: 0}), inv = {...s.inv};
+ a.match(TD.applyDraft(s, {op:'plan', ...TOP}).reason, /přivaž lano/);
+ a.equal(TD.applyDraft(s, {op:'rope', ...TOP}).ok, true);
+ a.match(TD.applyDraft(s, {op:'construct'}).reason, /potvrď návrh/);
+ a.match(TD.applyDraft(s, {op:'plan', ...MARTA}).reason, /stromě a patře/);
+ a.ok(TD.applyDraft(s, {op:'plan', ...TOP}).ok);
+ a.deepEqual(s.inv, inv);
+ a.equal(TD.view(s).length, 0);
+ a.match(TD.applyDraft(s, {op:'construct'}).reason, /Chybí/);
+ s.inv.prkna = 40;
+ const restored = JSON.parse(JSON.stringify(s)); TD.migrate(restored);
+ a.equal(restored.d2.treeDeckDraft.plan.mode, 'center');
+ const r = TD.applyDraft(restored, {op:'construct'}); a.ok(r.ok, r.reason);
+ a.equal(restored.inv.prkna, 40 - r.cost.prkna);
+ a.equal(TD.view(restored).length, 1);
+ a.equal(TD.applyDraft(restored, {op:'construct'}).ok, false);
+});
+
+test('Lano má dosah, zamkne jediný strom a lze je zrušit beze ztráty zásob', () => {
+ const s = mk(), inv = {...s.inv};
+ a.match(TD.applyDraft(s, {op:'rope', tree:'mid:0', y:99}).reason, /skutečný strom/);
+ a.match(TD.applyDraft({...s,x:40}, {op:'rope', ...TOP}).reason, /blíž/);
+ a.ok(TD.applyDraft(s, {op:'rope', ...TOP}).ok);
+ a.match(TD.applyDraft(s, {op:'rope', ...TOP}).reason, /dokonči nebo zruš/);
+ a.ok(TD.applyDraft(s, {op:'cancel'}).ok);
+ a.deepEqual(s.inv, inv); a.equal(TD.draftOf(s), undefined);
+});
+
 test('Stavba nad mou plošinou: průlez (svislý žebřík) z Mé plošiny, utratí přesně cenu, záznam v d2.treeDecks, nové patro 13', () => {
  const s = mk(), pv = TD.check(s, {op: 'build', ...TOP}); a.ok(pv.ok, pv.reason);
  a.equal(pv.parent, 4); a.equal(pv.hatch, true); a.equal(pv.parentName, 'Moje plošina');
