@@ -187,6 +187,7 @@
   if(window.MemberWork)MemberWork.migrate(st,C); // práce členů: neplatný náklad/stav pryč, nic se nepřipisuje
   if(window.Scrap)Scrap.migrate(st); // šrot a světlušky: denní stavy se zkontrolují, poškozené se zahodí, zásoby se nikdy nepřipisují
   if(window.Story)Story.migrate(st);
+  if(window.Voice)Voice.migrate(st);
   if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
   if(window.Trader)Trader.migrate(st); // obchodník: jen denní limity výměn
   if(window.Defense)Defense.migrate(st); // obrana: starý save dostane rozvrh s předstihem, poškozený stav se vyčistí
@@ -205,6 +206,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
  const sites={...C.sites,fire:P.fire,fuel:P.fire,logs:P.saw,deck:P.deck2.ladder[0],playerDeck:BL.decks.player.ladder[0],...Object.fromEntries(P.bridges.map(w=>[w.key,w.ladder[0]]))};
   sites.beaconPlan=C.sites.shed;
  if(window.Defense)for(const [id,q] of Object.entries(Defense.PARTS))sites['defense:'+id]=q.pos;
+ if(window.Voice)Object.defineProperty(sites,'voiceMount',{enumerable:true,get:()=>s.d2&&Voice.nextMount(s)?.at||null});
  for(const k of ['garden','plant','waterGarden'])Object.defineProperty(sites,k,{enumerable:true,get:()=>C.gardenPlace(s).site});
  // Po stavbě vlastní plošiny se spí ve vlastní posteli, dílna zůstane volná.
  Object.defineProperty(sites,'sleep',{enumerable:true,get:()=>s.d2?.ownBed?.pos||(s.d2?.playerDeck&&s.d2.beds?BL.decks.player.bedSite:points.sleep)});
@@ -345,6 +347,12 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
     const ep=s.d2.story.stage===4?Story.epilogue(s):null;if(ep)s.d2.story.seen=true;openDialog({mode:'result',title:ep?ep.title:op==='call'?'Hlas ve vysílačce':Story.TITLE,text:r.text+(ep?'\n\n'+ep.text:'')});});};
    if(near(sites.storyRadio,1))for(const op of ['radio','call','tools','food'])act(op);
    if(!s.level&&near(sites.storyDrop,1.6)){act('parcel');if(d.story?.pending)add('Vzít balík od sousedů',()=>{const r=Story.collect(s);say2('Ty',r.ok?r.text:r.reason,6000);});}}
+  // Kapitola „Třetí hlas“ (voice.js): čísla a zaměření u vysílačky, antény u kmenů.
+  if(window.Voice&&d.voice?.stage&&!d.job&&!d.talking&&C.isDay(s)){const say=r=>say2('Ty',r.ok?r.text:r.reason,6000);
+   if(near(sites.storyRadio,1)){if(d.voice.stage===3)add(Voice.labels.forecast,()=>openDialog({mode:'result',title:'Předpověď z vysílačky',text:Voice.forecastText(s)}));
+    if(Voice.check(s,'listen').ok)add(Voice.labels.listen,()=>{const r=Voice.apply(s,'listen');openDialog({mode:'result',title:'Čísla',text:r.ok?r.text:r.reason});});
+    if(Voice.check(s,'focus').ok)add(Voice.labels.focus,()=>openDialog({mode:'voice',pos:{x:s.x,z:s.z,level:s.level}}));}
+   if(d.voice.stage===2)for(const op of [d.voice.antennas?.length<Voice.NEED?'antenna':'take','raise'])if(Voice.check(s,op).ok)add(Voice.label(s,op),()=>{clear();say(Voice.apply(s,op));});}
   if(window.Defense&&!s.level&&!d.job&&!d.talking)for(const [id,q] of Object.entries(Defense.PARTS))if(near(q.pos,1)&&Defense.check(s,id).ok)add(Defense.label(s,id),()=>{clear();const r=Defense.apply(s,id);say2('Ty',r.ok?r.text:r.reason,5000);});
   if(wiresUI&&d.wheel&&!d.job&&!d.talking&&!C.isRest(s)&&(near(sites.wheel,2.2)||Wires.terminals(s).some(t=>t.id!=='wheel'&&near(t.pos,1.6))))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
@@ -961,6 +969,12 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
     if(h&&TreeDecks.isLevel(s.level))acts.append(btn(`Uvolnit ${sl.slot?'horní':'dolní'} lůžko`,()=>{Com.assignBed(s,sl.id,null);dlgState={...st,note:'Lůžko je volné.'};renderDialog();}));
     if(!h)for(const m of c.members.filter(m=>m.bed!==sl.id))acts.append(btn(`Přiřadit sem: ${Com.byId(m.id).name} (${sl.slot?'horní':'dolní'})`,()=>{const r=Com.assignBed(s,sl.id,m.id);dlgState={...st,note:r.ok?`${Com.byId(m.id).name} spí tady.`:r.reason};renderDialog();}));}
    if(st.note)kids.push(el('p',st.note,'cd-why'));kids.push(el('p',comLine(Com.status(s)),'cd-status'),el('p',Com.status(s).hint,'cd-trait'));acts.append(btn('Zavřít',closeDialog));}
+  else if(st.mode==='voice'){const f=window.Voice?.focus(s);if(!f){closeDialog();return;}
+   kids.push(el('h2','Odkud mluví třetí hlas?'),el('p','Tři antény, tři stopy. Vyber místo, na které sedí všechny.','cd-trait'));if(f.help)kids.push(el('p',f.help,'cd-say'));
+   f.clues.forEach((c,i)=>kids.push(el('p',`${i+1}. ${c.text}`,c.ok?'cd-say':'cd-trait')));
+   for(const p of f.places)acts.append(btn(`${p.name}: ${p.text}${p.wrong?' (tam ne)':''}`,()=>{const r=Voice.apply(s,'focus',p.id),ep=r.hit?Voice.epilogue(s):null;if(ep)s.d2.voice.seen=true;
+    dlgState={mode:'result',title:ep?ep.title:'Šum',text:(r.ok?r.text:r.reason)+(ep?'\n\n'+ep.text:'')};renderDialog();},p.wrong));
+   acts.append(btn('Ještě poslouchat',closeDialog));}
   else if(st.mode==='trade'){kids.push(...tradeView(st));acts.append(btn('Zavřít',closeDialog));}
   else{kids.push(el('h2',st.title||''));for(const para of String(st.text||'').split('\n\n'))kids.push(el('p',para,'cd-say'));kids.push(el('p',comLine(Com.status(s)),'cd-status'));acts.append(btn('Zavřít',closeDialog));}
   dlg.setAttribute('aria-label',st.mode==='trade'?'Obchod s pocestným':'Rozhovor s přeživším');dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
@@ -1137,6 +1151,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   const len=C.dayLength(s.day,fast);
   if(s.day>=2&&C.isDay(s)&&!d.duskWarned&&d.clock>len*.72){d.duskWarned=true;say2(d.marta.here?'Marta':'Ty',s.level?'Stmívá se. Dodělej, co musíš, a pak spát.':'Stmívá se! Vrať se nahoru, než z lesa vylezou.',7000);
    const raid=window.Defense?.dusk(s);if(raid)setTimeout(()=>{if(s.d2===d&&!s.d2dead)say2('Osada',raid,7000);},7000);}
+  {const hum=!wasNight&&atNight()&&window.Voice?.night(s);if(hum)setTimeout(()=>{if(s.d2===d&&!s.d2dead&&C.isNight(s))say2('Vysílačka',hum,8000);},8000);}
   if(vBefore&&!d.community.visitor&&atNight()&&!leavers.some(L=>L.id===vBefore.id)){leavers.push({...vBefore,key:'l',moving:true,t:0});if(dlgState&&dlgState.mode==='visitor')closeDialog();}
   if(previous!==s.day){focus=null;morning3=JSON.stringify(s);const cm=d.community?.morningMsg||[];if(window.Beacon&&d.beacon?.doneDay!=null){const h=d.beacon.haven,ep=!d.beacon.seen?Beacon.epilogue:h?.doneDay!=null&&!h.seen?Beacon.havenEpilogue:null;
     if(ep){if(ep===Beacon.epilogue)d.beacon.seen=true;else h.seen=true;morning3=JSON.stringify(s);

@@ -201,7 +201,7 @@
     if(rained&&d.collector)d.tank=Math.min(3,(d.tank||0)+(d.cover?3:2));
     // Přes noc vítr shodí další suché větve: hromady klád se znovu naplní, dřevo nikdy úplně nedojde.
     if(Array.isArray(d.piles))d.piles=d.piles.map(()=>6);
-    d.watered=false;d.rain=0;d.zombies=[];d.clock=0;d.duskWarned=false;s.day++;s.stage2=`d${s.day}day`;if(Com)Com.ensure(s).morningMsg=Com.morning(s);{const t=traderRef()?.morning(s);if(t&&Com)Com.ensure(s).morningMsg=[t,...(Com.ensure(s).morningMsg||[])];}{const b=beaconRef()?.morning(s);if(b?.text&&Com)Com.ensure(s).morningMsg=[b.text,...(Com.ensure(s).morningMsg||[])];const t=storyRef()?.morning(s);if(t?.text&&Com)Com.ensure(s).morningMsg=[...(Com.ensure(s).morningMsg||[]),t.text];}
+    d.watered=false;d.rain=0;d.zombies=[];d.clock=0;d.duskWarned=false;s.day++;s.stage2=`d${s.day}day`;if(Com)Com.ensure(s).morningMsg=Com.morning(s);{const t=traderRef()?.morning(s);if(t&&Com)Com.ensure(s).morningMsg=[t,...(Com.ensure(s).morningMsg||[])];}{const b=beaconRef()?.morning(s);if(b?.text&&Com)Com.ensure(s).morningMsg=[b.text,...(Com.ensure(s).morningMsg||[])];const t=storyRef()?.morning(s);if(t?.text&&Com)Com.ensure(s).morningMsg=[...(Com.ensure(s).morningMsg||[]),t.text];const v=voiceRef()?.morning(s);if(v?.text&&Com)Com.ensure(s).morningMsg=[...(Com.ensure(s).morningMsg||[]),v.text];}
     {const r=defenseRef()?.morning(s);if(r?.text&&Com)Com.ensure(s).morningMsg=[r.text,...(Com.ensure(s).morningMsg||[])];}}return; // noční nájezd (defense.js)
   }
   if(isDay(s)){
@@ -682,7 +682,7 @@
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
   // Finále má přednost před záhonkem, dokud je v zásobě aspoň pár porcí; jinak by rada hráče vracela z půli cesty.
   const larder=['brambory',...MEALS].reduce((n,k)=>n+countOf(i[k])+Object.values(d.store||{}).reduce((t,st)=>t+countOf(st?.[k]),0),0);
-  const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const b=beaconRef()?.next(s);if(!b||b.op!=='mast')return b;
+  const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const v=voiceRef()?.next(s);if(v)return v.need&&planks(v.need,'anténu')||v;const b=beaconRef()?.next(s);if(!b||b.op!=='mast')return b;
    if(i.prkna<8)return planks(8,'signální stožár')||b;
    return i.klady<4?wood(4,'Na signální stožár chybí klády.'):b;};
   if(larder>=4){const b=goal();if(b?.key)return b;}
@@ -733,6 +733,7 @@
   builds[k]=2.05;sites[k]=[(l+r)/2,decks[id].y,(b+f)/2];projects[k]=martaNames[k]=`střechu nad ${deckNames[id]}`;labels[k]=`Střecha nad ${deckNames[id]}`;
   checks[k]=(d,i)=>!roofBuilt(d,id)&&!(id==='player'&&d.upperBuild?.ladder)&&(!decks[id].key||!!d[decks[id].key])&&costOk(i,roofCost(id));}
  function storyRef(){return typeof module!=='undefined'?require('./story.js'):window.Story;}
+ function voiceRef(){return typeof module!=='undefined'?require('./voice.js'):window.Voice;}
  function traderRef(){return typeof module!=='undefined'?require('./trader.js'):window.Trader;}
  function defenseRef(){return typeof module!=='undefined'?require('./defense.js'):window.Defense;}
  function beaconRef(){return typeof module!=='undefined'?require('./beacon.js'):window.Beacon;}
@@ -747,6 +748,7 @@
   if(s.day>=6){const B=beaconRef(),st=B&&B.status(s);if(st)out.push({id:'beacon',title:'Světlo pro ostatní',optional:true,done:!!st.done,
    detail:st.done?'Signální světlo svítí nad osadou a někdo na něj spoléhá.':(st.title?st.title+' ':'')+(st.rows||[]).map(r=>`${r.ok?'✓':'✗'} ${r.label}${r.need!=null&&r.need!==true?` ${r.have}/${r.need}`:''}`).join('; ')+'.'});}
   {const t=storyRef()?.status(s);if(t)out.push({id:'story',title:t.title,optional:true,done:t.done,detail:t.detail});}
+  {const t=voiceRef()?.status(s);if(t)out.push({id:'voice',title:t.title,optional:true,done:t.done,detail:t.detail});}
   {const H=beaconRef()?.haven(s);if(H)out.push({id:'haven',title:'Přístav v korunách',optional:true,done:H.done,detail:H.done?'Osada je domov, o kterém se v lese mluví.':H.rows.map(r=>`${r.ok?'✓':'✗'} ${r.label} ${r.have}/${r.need}`).join('; ')+'.'});}
   {const t=defenseRef()?.status(s);if(t)out.push({id:'defense',title:'Obrana osady',optional:true,done:t.ok,detail:`Příští nájezd: noc ${t.next.day}. dne, síla ${t.need}. Obrana ${t.points}. ${t.parts.map(p=>`${p.name} ${p.built?`${p.points}/${p.max}`:'nepostaveno'}`).join('; ')}. Staví a opravuje se ve dne na zemi u žebříku; nahoře jsi vždy v bezpečí.`});}
   if(s.day>=5)out.push({id:'explore',title:'Výprava ke kůlně',detail:'Daleko na jihozápadě, hluboko v lese, prohledej kůlnu s rudým hadrem. Vyraz brzy, cesta je dlouhá.',done:!!d.shed,optional:true});
