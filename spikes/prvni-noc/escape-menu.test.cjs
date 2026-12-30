@@ -1,0 +1,28 @@
+'use strict';
+// Čistá pravidla prvního útěku, hlavního menu a úvodu.
+const test=require('node:test'),assert=require('node:assert/strict');
+const E=require('./escape-run.js'),M=require('./main-menu.js'),I=require('./intro.js'),S=require('./save-store.js');
+const old={escape:[2,0,6],run1:[13,0,23],run2:[7.5,0,14],start:[10.5,0,32.5]};
+const store=()=>{const m=new Map();return {m,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),get length(){return m.size;},key:i=>[...m.keys()][i]};};
+const pay=day=>({version:1,state:{day},morning3:null,focus:null});
+test('trasa je zhruba dvojnásobná a celá v mapě',()=>{const before=Math.hypot(2.5,9.5)+Math.hypot(5.5,9)+Math.hypot(5.5,8),l=E.length(old);assert.ok(l/before>1.9&&l/before<2.5,`${before} → ${l}`);
+ for(const k of ['utek0',...E.route]){const p={...old,...E.points}[k];assert.ok(p[0]>-30&&p[0]<16.5&&p[2]>-7.5&&p[2]<=E.WORLD_Z,k);}});
+test('postup trasou: bod po bodu i zkratkou, nikdy zpět',()=>{let leg=0;for(const k of E.route){const p={...old,...E.points}[k];leg=E.advance(leg,p[0],p[2],old);}assert.equal(leg,E.route.length-1);
+ assert.equal(E.advance(1,13,23,old),6);assert.equal(E.advance(6,-9,37.2,old),6);assert.equal(E.advance(0,-14,33,old),0);});
+test('padlý kmen neblokuje obcházenou trasu, ale přímou cestu ano',()=>{const seg=(o,a,b)=>{const dx=b[0]-a[0],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((o.x-a[0])*dx+(o.z-a[2])*dz)/(dx*dx+dz*dz)));return Math.hypot(o.x-a[0]-dx*t,o.z-a[2]-dz*t)-o.r-.22;},P=E.points,L=E.logObstacles();
+ for(const [a,b] of [[P.utek0,P.utek1],[P.utek1,P.utek2]])assert.ok(Math.min(...L.map(o=>seg(o,a,b)))>.4);assert.ok(Math.min(...L.map(o=>seg(o,P.utek0,P.utek2)))<0);});
+test('pronásledovatelé jsou vždy pomalejší než sprint, zdálky dotahují',()=>{for(const rat of [true,false])for(const id of [-1,-2,-3,0])for(const d of [1,8,16,60])assert.ok(E.speed(rat,id,d)<5.1);
+ assert.equal(E.speed(true,-1,5),2.45);assert.equal(E.speed(false,0,5),1.55);assert.ok(E.speed(false,0,20)>1.55);});
+test('události: každá jednou, krysí až po vyražení krysy, stav je v intro',()=>{const i=E.intro();assert.equal(E.tick(i,-14,33).id,'start');assert.equal(E.tick(i,-14,33),null);
+ assert.equal(E.tick(i,2,34),null,'čekající krysy mlčí');i.rats.find(r=>r.id===-3).wait=false;assert.equal(E.tick(i,2,34).id,'krysy');assert.equal(E.tick(i,2,34),null);
+ const j=JSON.parse(JSON.stringify(i));assert.equal(E.tick(j,-14,33),null);assert.equal(new Set(E.events.map(e=>e.id)).size,E.events.length);});
+test('start útěku dává čas zareagovat, ale honička je blízko',()=>{const i=E.intro(),d=[...i.rats.filter(r=>!r.wait),...i.zombies].map(m=>Math.hypot(m.x+14,m.z-33));assert.ok(Math.min(...d)>2.4&&Math.min(...d)<4);});
+test('starý save uprostřed kratšího útěku se přečísluje',()=>{for(const [a,b] of [[0,5],[1,6],[2,7]])assert.equal(E.migrate({leg:a,rats:[],zombies:[]}).leg,b);
+ assert.equal(E.route[5],'run1');assert.equal(E.migrate({}).leg,7);const n=E.intro();n.leg=2;assert.equal(E.migrate(n).leg,2);assert.equal(E.tick(E.migrate({leg:0,rats:[],zombies:[]}),13,23),null);});
+test('vstup: den a menu=0 rovnou do hry, menu=nova do úvodu, jinak menu',()=>{const e=q=>M.entry(new URLSearchParams(q));assert.equal(e(''),'menu');assert.equal(e('hrac=ema'),'menu');assert.equal(e('den=5'),'hra');assert.equal(e('den=1'),'hra');assert.equal(e('menu=0'),'hra');assert.equal(e('menu=nova'),'uvod');
+ const u=new URL(M.newGameUrl('http://x/a/?den=5&noc=1&hrac=ema'));assert.deepEqual([u.searchParams.get('den'),u.searchParams.get('hrac'),u.searchParams.get('menu')],[null,'ema','nova']);assert.equal(M.cleanUrl(u.href),'http://x/a/?hrac=ema');});
+test('Pokračovat bere novější platné uložení a nic nezapisuje',()=>{const st=store(),s=S.create(st,{validate:p=>!!p&&p.version===1&&p.state.day>0,now:()=>n});let n=10;assert.equal(M.pickSave(s),null);
+ s.saveManual(pay(3));assert.equal(M.pickSave(s).kind,'manual');n=20;s.autosave(pay(4));assert.equal(M.pickSave(s).day,4);n=30;s.saveManual(pay(5));assert.equal(M.pickSave(s).day,5);
+ st.setItem(s.keys.manual,'{rozbité');const before=JSON.stringify([...st.m]);assert.equal(M.pickSave(s).day,4);assert.equal(JSON.stringify([...st.m]),before);});
+test('úvod má 4–6 obrazů, 35–50 s a neprozrazuje, kdo vysílá',()=>{assert.ok(I.scenes.length>=4&&I.scenes.length<=6);assert.ok(I.total()>=35000&&I.total()<=50000);assert.equal(I.next(0),1);assert.equal(I.next(I.scenes.length-1),-1);
+ const t=I.scenes.flatMap(s=>s.text).join(' ');assert.doesNotMatch(t,/automat|nahrávk|stroj/i);for(const w of [/krys/,/spát/,/utichlo/,/Autobusy/,/ústav/,/lezou/])assert.match(t,w);});
