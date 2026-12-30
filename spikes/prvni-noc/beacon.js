@@ -114,10 +114,10 @@
   if(b.doneDay!==null){if(b.haven.doneDay!==null)return null;const [n,l]=haven(s).rows;
    if(!n.ok)return {key:null,text:`Přístav v korunách: ${n.have}/${n.need} lidí. Světlo přivádí nové tváře k žebříku; Marta vyrobí palandy a ty je rozestavíš.`};
    if(!l.ok)return {key:null,text:`Přístav v korunách: svítí ${l.have}/${l.need} lamp. Vyrob další lampy a zapoj je; když nestačí proud, přidej solár, turbínu nebo baterii.`};
-   return {key:null,text:`Přístav v korunách: klidná rána ${b.haven.calm}/${HAVEN.calm}. Drž v regálech jídlo pro všechny a sám měj aspoň ${MIN_SYTOST} % sytosti.`};}
+   return {key:null,text:`Přístav v korunách: klidná rána ${b.haven.calm}/${HAVEN.calm}. Drž v regálech pečené brambory, kořínky nebo maso pro všechny a sám měj aspoň ${MIN_SYTOST} % sytosti.`};}
   const act=text=>({key:'beacon',text}),wait=text=>({key:null,text});
   if(b.stage===0)return {key:'beaconPlan',text:'V kůlně zůstal náčrt signálního světla. Dojdi si pro něj.'};
-  if(b.stage===3)return wait(`Klidná rána: ${b.calm}/${CALM_MORNINGS}. Ulož do regálu jídlo pro všechny (pečené brambory, kořínky, maso) a ráno měj aspoň ${MIN_SYTOST} % sytosti.`);
+  if(b.stage===3)return wait(`Klidná rána: ${b.calm}/${CALM_MORNINGS}. Ulož do regálu jídlo pro všechny (pečené brambory, kořínky, maso; konzervy si lidé sami neberou) a ráno měj aspoň ${MIN_SYTOST} % sytosti.`);
   if(b.stage===4){if(b.attempt)return wait('Signál svítí. Nakrm osadu a jdi spát.');
    const c=check(s,'light');return c.ok?act('Baterie je nabitá. Rozsviť u stožáru signál.'):wait(c.reason);}
   const op=b.stage===1?'mast':'reflector',c=check(s,op);
