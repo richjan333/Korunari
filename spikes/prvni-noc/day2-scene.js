@@ -30,6 +30,7 @@ window.makeDay2Scene = function (ctx) {
  const flameTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 92, 2, 32, 80, 60); r.addColorStop(0, 'rgba(255,250,210,1)'); r.addColorStop(.25, 'rgba(255,190,80,.9)'); r.addColorStop(.6, 'rgba(230,90,30,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.beginPath(); g.ellipse(32, 80, 26, 48, 0, 0, 6.3); g.fill(); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; })();
  const flames = [0, 1, 2, 3, 4].map(i => { const f = new T.Sprite(new T.SpriteMaterial({map: flameTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false})); f.position.set(rr(-.1, .1), .35, rr(-.1, .1)); f.userData.ph = i * 1.7; fire.add(f); return f; });
  const fireLight = new T.PointLight(col(0xff9a4a), 0, 9, 1.6); fireLight.position.set(0, .7, 0); fire.add(fireLight);
+ const atmosphere = window.Atmosphere ? window.Atmosphere.create({T, scene, col, fireLight, firePos: P.fire}) : null; // denní doba, mlha, oheň se stínem
  const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(200,196,186,.55)'); r.addColorStop(1, 'rgba(200,196,186,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); return t; })();
  const smoke = Array.from({length: 14}, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false, opacity: 0})); s.userData.t = i / 14; fire.add(s); return s; });
  const fireObs = {x: P.fire[0], z: P.fire[2], r: .36, lv: 1, d2: true}; obstacles.push(fireObs);
@@ -114,7 +115,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  if (!mAnim) { const m = new T.Mesh(new T.CapsuleGeometry ? new T.CapsuleGeometry(.2, 1, 4, 8) : new T.CylinderGeometry(.2, .2, 1.4, 10), new T.MeshStandardMaterial({color: col(0x4c5a66)})); m.position.y = .75; mBody.add(m); }
  const mShadow = new T.Mesh(new T.PlaneGeometry(.9, .75), new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); mShadow.rotation.x = -Math.PI / 2; root.add(mShadow);
  // ---------- rain ----------
- const rain = (() => { const n = 1600, g = new T.BufferGeometry(), v = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = rr(-14, 14), y = rr(0, 14), z = rr(-12, 12); v.set([x, y, z, x - .03, y - .45, z - .02], i * 6); }
+ const rain = (() => { const n = 1600, g = new T.BufferGeometry(), v = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const j = i >> 1, up = i & 1; if (!up) { v.set([rr(-14, 14), rr(0, 7), rr(-12, 12)], i * 6); const L = rr(.3, .75); v.set([v[i * 6] - .14 * L, v[i * 6 + 1] - L, v[i * 6 + 2] - .05 * L], i * 6 + 3); } else for (let q = 0; q < 6; q++) v[i * 6 + q] = v[j * 12 + q] + (q % 3 === 1 ? 7 : 0); } // druhá polovina = kopie o 7 m výš, pád se opakuje bez poskoku
   g.setAttribute('position', new T.BufferAttribute(v, 3)); const m = new T.LineSegments(g, new T.LineBasicMaterial({color: col(0xa8b8c8), transparent: true, opacity: 0, depthWrite: false, fog: false})); m.frustumCulled = false; scene.add(m); return m; })();
 
  // ---------- lidé z komunity: příchozí a členové (platform.js dodává seznam přes setPeople) ----------
@@ -149,6 +150,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  const animDebug = () => ({marta: mAnim ? mAnim.weights : null, people: [...people].map(([k, p]) => [k, p.anim ? p.anim.weights : null, p.entry && p.entry.pose])});
  function update(s, dt, camPos) {
   const d = s.d2; root.visible = !!d; rain.visible = !!d && d.rain > .01;
+  if (atmosphere) atmosphere.update(s, dt);
   if (threats) threats.update(s, dt);
   if (!d) return;
   if(longBridgeMesh)longBridgeMesh.visible=!!d.longBridge&&!!d.deck2&&!!d.bridgeEast;
@@ -160,8 +162,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   basket.visible = fire.visible = ash.visible = d.firePit;
   const k = lit ? Math.min(1, d.fuel * 2.2) : 0;
   flames.forEach((f, i) => { f.visible = lit; const fl = .75 + .25 * Math.sin(t * 9 + f.userData.ph) * Math.sin(t * 5.3 + f.userData.ph * 2); f.scale.set(.42 * k * fl, .8 * k * fl, 1); f.position.y = .3 + .08 * Math.sin(t * 7 + f.userData.ph); });
-  fireLight.intensity = lit ? (2.2 + .6 * Math.sin(t * 13) * Math.sin(t * 7.1)) * k * (1 + s.dark + .7 * Math.max(0, Math.min(1, (s.dark - .6) / .28))) : 0;
-  smoke.forEach(sm => { const u = (sm.userData.t + t * .09) % 1; sm.position.set(Math.sin(u * 7 + sm.userData.t * 9) * .2 * u + u * .5, .5 + u * 5, -u * .6); sm.scale.setScalar(.4 + u * 2.4); sm.material.opacity = lit ? .35 * (1 - u) * Math.min(1, u * 6) * (1 - .6 * d.rain) : 0; });
+  smoke.forEach(sm => { const u = (sm.userData.t + t * .09) % 1; sm.position.set(Math.sin(u * 7 + sm.userData.t * 9) * .2 * u + u * .5, .5 + u * 5, -u * .6); sm.scale.setScalar(.4 + u * 2.4); sm.material.opacity = lit ? .35 * (1 - u) * Math.min(1, u * 6) * (1 - .6 * d.rain) * (1 - .6 * Math.min(1, s.dark)) : 0; });
   // sawhorse and stocks
   saw.visible = d.saw; stock.visible = d.saw; plankStack.visible = d.saw || d.planks > 0;
   stockLogs.forEach((m, i) => { m.visible = i < d.stock; }); stackPlanks.forEach((m, i) => { m.visible = i < d.planks; });
@@ -189,7 +190,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   } else mShadow.visible = false;
   updatePeople(s, dt);
   // rain falls around the camera focus
-  if (rain.visible) { rain.material.opacity = .5 * d.rain; rain.position.set(camPos.x * .0 + s.x, -((t * 14) % 7), s.z); }
+  if (rain.visible) { rain.material.opacity = .42 * d.rain; rain.position.set(s.x, -((t * 14) % 7), s.z); }
  }
  const sites=window.Campaign.sites;
  const group=(p)=>{const g=new T.Group();g.position.set(...p);root.add(g);return g;};
@@ -439,7 +440,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   // louče: plamen mrká, jedno světlo u nejbližší louče k hráči (jen v noci)
   let best=null,bd=1e9;for(const it of furnItems)if(it.v.type==='torch'){const d=Math.hypot(it.v.x-s.x,it.v.z-s.z,(it.v.y-s.y)*.5);if(d<bd){bd=d;best=it;}const fl=it.m.getObjectByName('flame');if(fl){const t=s.time;fl.scale.set(1+.15*Math.sin(t*11+it.v.x*7),1+.25*Math.sin(t*8.3+it.v.z*5),1);}}
   const night=Math.max(0,Math.min(1,(s.dark-.3)/.4));
-  if(best&&night>0){torchLight.position.set(best.v.x,best.v.y+1.15,best.v.z);torchLight.intensity=(1.6+.3*Math.sin(s.time*12))*night;}else torchLight.intensity=0;
+  if(best&&night>0){torchLight.position.set(best.v.x,best.v.y+1.15,best.v.z);torchLight.intensity=(1.5+.7*(window.Atmosphere?.flicker(s.time*1.15+3)??.5))*night;}else torchLight.intensity=0;
  }
 
  // ---------- elektřina: kabely jsou vidět vždy (i mimo editor), lampy svítí podle Wires.state; značky svorek jen v editoru ----------

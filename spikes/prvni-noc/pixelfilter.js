@@ -18,16 +18,31 @@ window.makePixelFilter = function (T, renderer, preset) {
  const pal = P.pal.map(hex); while (pal.length < 20) pal.push(pal[pal.length - 1]);
  const rt = new T.WebGLRenderTarget(4, 4, {minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat});
  rt.texture.encoding = T.sRGBEncoding;
+ // hloubka pro levné kontaktní zastínění (jen WebGL 2); s poloviční velikostí obrazu stojí zlomek ms
+ const ao = !!renderer.capabilities.isWebGL2; if (ao) { rt.depthTexture = new T.DepthTexture(4, 4); rt.depthTexture.type = T.UnsignedIntType; }
  const mat = new T.ShaderMaterial({
-  uniforms: {tSrc: {value: rt.texture}, res: {value: new T.Vector2(4, 4)}, pal: {value: pal}, U: {value: new T.Vector4(P.levels, P.mix, P.dither, P.edge)}, sat: {value: P.sat}, con: {value: P.contrast}, lift: {value: new T.Vector3(...P.lift)}, gain: {value: new T.Vector3(...P.gain)}},
+  defines: ao ? {AO: 1} : {},
+  uniforms: {tDepth: {value: rt.depthTexture || null}, cam: {value: new T.Vector3(.3, 150, 1)}, night: {value: 0}, tSrc: {value: rt.texture}, res: {value: new T.Vector2(4, 4)}, pal: {value: pal}, U: {value: new T.Vector4(P.levels, P.mix, P.dither, P.edge)}, sat: {value: P.sat}, con: {value: P.contrast}, lift: {value: new T.Vector3(...P.lift)}, gain: {value: new T.Vector3(...P.gain)}},
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `uniform sampler2D tSrc; uniform vec2 res; uniform vec3 pal[20]; uniform vec4 U; uniform float sat, con; uniform vec3 lift, gain; varying vec2 vUv;
    float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); int i = int(q.x + q.y * 4.);
     float m[16]; m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
     for (int k = 0; k < 16; k++) if (k == i) return m[k] / 16. - .5; return 0.; }
+   #ifdef AO
+   uniform sampler2D tDepth; uniform vec3 cam; uniform float night;
+   float Z(vec2 o){ float d = texture2D(tDepth, (floor(vUv * res) + .5 + o) / res).x; return cam.x * cam.y / (cam.y - d * (cam.y - cam.x)); }
+   // protilehlé dvojice vzorků: rovná (i šikmá) plocha se vyruší, tmavnou jen kouty a místa pod hranami
+   float occ(){ float z = Z(vec2(0.)); if (z > 45.) return 0.; float sum = 0.;
+    for (int k = 0; k < 6; k++) { float t = float(k) * .5236 + .2, R = k == 0 || k == 2 || k == 4 ? .5 : .22; vec2 o = vec2(cos(t), sin(t)) * max(1.5, R * cam.z * res.y / z);
+     float a = clamp(z - Z(o), -.6, .6), b = clamp(z - Z(-o), -.6, .6); sum += smoothstep(.03, .32, (a + b) * .5); }
+    return sum / 6. * (1. - smoothstep(22., 45., z)); }
+   #endif
    vec3 S(vec2 o){ return texture2D(tSrc, (floor(vUv * res) + .5 + o) / res).rgb; }
    void main(){
     vec3 c = S(vec2(0.));
+    #ifdef AO
+    { float lum = dot(c, vec3(.3, .59, .11)); c *= 1. - occ() * (.6 - .2 * night) * (1. - smoothstep(.45, .85, lum)); }
+    #endif
     // grade (sRGB space): contrast around mid grey, saturation, lift/gain
     c = (c - .5) * con + .5; float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, sat); c = c * gain + lift * (1. - c);
     // edges from luminance differences (cheap outline)
@@ -46,8 +61,15 @@ window.makePixelFilter = function (T, renderer, preset) {
  const size = new T.Vector2();
  // Noc (n 0…1): teplý zlatý nádech a vyzdvižené černé se mění na chladnou tmu; jas řeší hlavně osvětlení scény.
  const lift0 = mat.uniforms.lift.value.clone(), gain0 = mat.uniforms.gain.value.clone(), con0 = P.contrast;
- return {preset: P, night(n) { mat.uniforms.lift.value.set(lift0.x * (1 - n) + .0 * n, lift0.y * (1 - n) + .004 * n, lift0.z * (1 - n) + .02 * n); mat.uniforms.gain.value.set(gain0.x * (1 - n) + .78 * n, gain0.y * (1 - n) + .92 * n, gain0.z * (1 - n) + 1.12 * n); mat.uniforms.con.value = con0 * (1 - n) + 1.1 * n; },
+ // stíny palety se v noci přelijí do modré, teplé tóny (oheň, dřevo ve světle) zůstanou
+ const NIGHT_PAL = {'1b1a14': '0b1122', '2f2b1c': '182338', '4a3f24': '33364a', '22301c': '142436', '35502a': '26435a', '557a34': '40667a', '2c3a3c': '263a5e', '4f6a6a': '4a6894', '8fa6a0': '88a6d0'};
+ const palDay = pal.map(v => v.clone()), palNight = pal.map((v, i) => preset === 'a' && NIGHT_PAL[P.pal[i]] ? hex(NIGHT_PAL[P.pal[i]]) : v.clone());
+ function night(n) { const U = mat.uniforms; U.night.value = n; U.lift.value.set(lift0.x * (1 - n), lift0.y * (1 - n) + .012 * n, lift0.z * (1 - n) + .04 * n); U.gain.value.set(gain0.x * (1 - n) + .98 * n, gain0.y * (1 - n) + .98 * n, gain0.z * (1 - n) + 1.08 * n); U.con.value = con0 * (1 - n) + 1.04 * n;
+  pal.forEach((v, i) => v.copy(palDay[i]).lerp(palNight[i], n)); }
+ return {preset: P, night,
   render(scene, cam) {
+  const atm = scene.userData.atmosphere; if (atm) night(atm.night); // plynulejší soumrak z atmosphere.js
+  mat.uniforms.cam.value.set(cam.near, cam.far, cam.projectionMatrix.elements[5] * .5);
   renderer.getDrawingBufferSize(size); const w = Math.max(1, Math.round(size.x / P.px)), h = Math.max(1, Math.round(size.y / P.px));
   if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); mat.uniforms.res.value.set(w, h); }
   // grading happens on the sRGB-encoded target, output already display-ready
