@@ -92,7 +92,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    await p.locator('#wires [data-wa=done]').click({timeout:3000});await p.waitForTimeout(1500);return true;}
   const t=(await terminals()).find(x=>x.id===(lamp?'lamp:'+lamp.id:'battery:'+bat.id));goTo={level:1,pos:[t.pos[0],t.pos[2]]};return false;}
  // návrat na hlavní plošinu (hráč ví, kde bydlí): po žebřících zpět
- function homeward(v){const m={0:[[-1.42,1.66],/^Vylézt nahoru$/],2:[[-3.6,-1.75],/^Slézt na hlavní plošinu$/],4:[[-3.14,-3.56],/^Slézt na Martinu plošinu$/]}[v.level];return m&&{pos:m[0],button:v.buttons.find(x=>m[1].test(x))};}
+ function homeward(v){if(v.level===6&&v.ends[0])return {pos:[v.ends[0].at[0],v.ends[0].at[2]]}; /* ze zahrady zpět po lávce */const m={0:[[-1.42,1.66],/^Vylézt nahoru$/],2:[[-3.6,-1.75],/^Slézt na hlavní plošinu$/],4:[[-3.14,-3.56],/^Slézt na Martinu plošinu$/]}[v.level];return m&&{pos:m[0],button:v.buttons.find(x=>m[1].test(x))};}
  const table=()=>{console.log('Milníky (milník | den | herní hodiny | fáze | s):');for(const k of ['kůlna','kolo','náčrt','stožár','lampa zapojená','baterie zapojená','reflektor','klidné ráno 1','klidné ráno 2','signál rozsvícen','odpověď (hotovo)']){const m=miles[k];console.log(' ',[k,...(m?[m.den,m.hodiny,m.faze,m.s]:['—'])].join(' | '));}};
  try{
   while(true){
@@ -136,7 +136,8 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    if(!b.length){const done=p.getByRole('button',{name:'Hotovo',exact:true}).first();if(await done.isVisible()){await release();await done.click({timeout:3000}).catch(()=>{});log.push([((Date.now()-t0)/1000)|0,'panel','jiný editor zavřen']);await p.waitForTimeout(300);continue;}}
    if(b.includes('Udeřit klackem')){await click('Udeřit klackem');await p.waitForTimeout(150);continue;}
    if(!(v.sytost<45)&&await finale(v))continue;
-   const eat=b.find(x=>/^Sníst/.test(x));if(eat&&v.sytost<45){await click(eat);continue;}
+   if(b.includes('Zavřít regál')&&v.sytost<45&&(v.inv.brambory>0||v.inv.konzervy>0||v.inv.pecene>0)){await click('Zavřít regál');continue;} // jídlo je v batohu, otevřený regál by skryl „Sníst“
+   const eat=b.find(x=>/^Sníst/.test(x));if(eat&&v.sytost<(v.d2.beacon?.stage===3?85:45)){ /* rada: ráno měj aspoň 50 % sytosti */await click(eat);continue;}
    if(v.sytost<45||/sadbu/.test(v.hint)){const take=b.find(x=>/sadbu/.test(v.hint)?/^Vzít: (Brambory|Osivo)/.test(x):/^Vzít: (Konzervy|Brambory)/.test(x));if(take){await click(take);continue;}
     if(/sadbu/.test(v.hint)){const open=b.find(x=>/^Otevřít regál/.test(x));if(open){await click(open);continue;}}}
    // večeře pro osadu: upéct u ohně, vyzvednout a uložit do regálu
