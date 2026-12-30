@@ -87,12 +87,16 @@
   if(people.some(id=>c.foodServed?.[id]!==s.day-1))return true;
   // Kdo od rozsvícení odešel kvůli hladu, už v members není, ale hladový byl.
   return !!away&&ids(c.foodAbsent).some(id=>!away.includes(id));}
+ // Kdo nedostal porci v daný den – aby rada uměla říct jména, ne jen „nakrm všechny“.
+ function unfed(s,day){const c=s.d2.community||{},K=isNode?require('./community.js'):window.Community;
+  return [...(s.d2.marta?.here?['marta']:[]),...(c.members||[]).map(m=>m.id)].filter(id=>c.foodServed?.[id]!==day).map(id=>id==='marta'?'Marta':K?.byId(id)?.name||id);}
  // Volat jednou po s.day++ (a po Community.morning, aby se počítala i Věřina snídaně).
  function morning(s){if(!obj(s?.d2)||!obj(s.d2.beacon))return null;const b=ensure(s);
   if(b.doneDay!==null)return havenMorning(s,b);
   if(b.stage===3){if(b.calmDay===s.day)return null;
    if(b.calmDay!==s.day-1)b.calm=0;b.calmDay=s.day;
-   if(someoneHungry(s)||!(s.sytost>=MIN_SYTOST)){b.calm=0;return {ok:false,text:'Ráno nebylo klidné: nakrm všechny a sám se drž aspoň na 50 % sytosti.'};}
+   if(someoneHungry(s)||!(s.sytost>=MIN_SYTOST)){b.calm=0;const why=[],names=unfed(s,s.day-1);if(names.length)why.push(`včera nedostali jídlo: ${names.join(', ')}`);if(!(s.sytost>=MIN_SYTOST))why.push(`tvoje sytost je ${Math.floor(+s.sytost||0)} %`);
+     return {ok:false,text:`Ráno nebylo klidné${why.length?' ('+why.join('; ')+')':''}: nakrm všechny a sám se drž aspoň na ${MIN_SYTOST} % sytosti.`};}
    b.calm++;if(b.calm<CALM_MORNINGS)return {ok:true,text:'Klidné ráno. Ještě jedno takové a můžete svítit.'};
    b.stage=4;return {ok:true,text:'Druhé klidné ráno. Dobij baterii a rozsviť signál.'};}
   if(!b.attempt||b.attempt.day>=s.day)return null;
@@ -111,6 +115,20 @@
   }
   const op=Object.keys(OPS).find(k=>OPS[k].stage===b.stage);
   return {stage:b.stage,title:done?'Světlo pro ostatní':TITLES[b.stage],rows,ready:!!op&&!done&&check(s,op).ok,done,attempt:b.attempt};}
+ // Lampa a baterie pro reflektor: co hráči ještě zbývá a kolik materiálu stojí kusy, které Marta teprve vyrobí.
+ const PARTS={lamp:{name:'lampa',start:'svítící lampa',order:'zadej ji Martě přes „Co umíš vyrobit?“, polož v „Navrhnout plošinu“ a zapoj v „Upravit kabely a světla“',making:'lampu Marta vyrábí, pak ji polož v „Navrhnout plošinu“',stock:'lampa je hotová: polož ji v „Navrhnout plošinu“',placed:'lampa stojí, ale nesvítí: v „Upravit kabely a světla“ natáhni kabel od dynama u kola k lampě'},
+  battery:{name:'baterie',start:'baterie',order:'vyrobí ji Marta, polož ji a zapoj kabelem v „Upravit kabely a světla“',making:'baterii Marta vyrábí, pak ji polož v „Navrhnout plošinu“',stock:'baterie je hotová: polož ji v „Navrhnout plošinu“',placed:'baterie stojí bez kabelu: v „Upravit kabely a světla“ ji spoj s lampou nebo dynamem'}};
+ const UNIT={prkna:['prkno','prkna','prken'],hrebiky:['hřebík','hřebíky','hřebíků'],soucastky:['součástka','součástky','součástek']};
+ const costText=c=>Object.entries(c).map(([k,n])=>`${n} ${UNIT[k]?.[n===1?0:n<5?1:2]||k}`).join(' + ');
+ const campaignRef=()=>isNode?require('./campaign.js'):window.Campaign;
+ function parts(s){const p=power(s),f=s.d2.furnishing||{},out={text:[],cost:{}},want={lamp:!p.lamp,battery:!p.batteries.length};
+  for(const [type,t] of Object.entries(PARTS)){if(!want[type])continue;const key='make:'+type;
+   if((f.items||[]).some(i=>i.type===type)){out.text.push(t.placed);continue;}
+   if(f.stock?.[type]>0){out.text.push(t.stock);continue;}
+   const cost=campaignRef().catalog[type].cost,making=s.d2.job?.key===key,asked=making||(s.d2.queue||[]).includes(key)||(f.orders||[]).some(o=>o.type===type);
+   out.text.push(asked?t.making:`${t.start} (${costText(cost)}; ${t.order})`);
+   if(!making)for(const [k,n] of Object.entries(cost))out.cost[k]=(out.cost[k]||0)+n;}
+  return out;}
  function next(s){if(!open(s))return null;const b=read(s);
   if(b.doneDay!==null){if(b.haven.doneDay!==null)return null;const [n,l]=haven(s).rows;
    if(!n.ok)return {key:null,text:`Přístav v korunách: ${n.have}/${n.need} lidí. Světlo přivádí nové tváře k žebříku; Marta vyrobí palandy a ty je rozestavíš.`};
@@ -118,16 +136,20 @@
    return {key:null,text:`Přístav v korunách: klidná rána ${b.haven.calm}/${HAVEN.calm}. Drž v regálech pečené brambory, kořínky nebo maso pro všechny a sám měj aspoň ${MIN_SYTOST} % sytosti.`};}
   const act=text=>({key:'beacon',text}),wait=text=>({key:null,text});
   if(b.stage===0)return {key:'beaconPlan',text:'V kůlně zůstal náčrt signálního světla. Dojdi si pro něj.'};
-  if(b.stage===3)return wait(`Klidná rána: ${b.calm}/${CALM_MORNINGS}. Ulož do regálu jídlo pro všechny (pečené brambory, kořínky, maso; konzervy si lidé sami neberou) a ráno měj aspoň ${MIN_SYTOST} % sytosti.`);
+  if(b.stage===3){const names=unfed(s,s.day);return wait(`Klidná rána: ${b.calm}/${CALM_MORNINGS}. Ulož do regálu jídlo pro všechny (pečené brambory, kořínky, maso; konzervy si lidé sami neberou) a ráno měj aspoň ${MIN_SYTOST} % sytosti.${names.length?` Dnes ještě nejedli: ${names.join(', ')}.`:' Dnes už jedli všichni.'}`);}
   if(b.stage===4){if(b.attempt)return wait('Signál svítí. Nakrm osadu a jdi spát.');
    const c=check(s,'light');return c.ok?act('Baterie je nabitá. Rozsviť u stožáru signál.'):wait(c.reason);}
   const op=b.stage===1?'mast':'reflector',c=check(s,op);
   if(c.ok)return act(labels[op]+'.');
-  const miss=Object.entries(c.cost).filter(([k,n])=>have(s,k)<n).map(([k,n])=>`${NEED[k][0].toLowerCase()} ${have(s,k)}/${n} (${NEED[k][1]})`);
-  if(op==='reflector'){const p=power(s);if(!p.lamp)miss.unshift('svítící lampa (zadej ji Martě přes „Co umíš vyrobit?“, polož v „Navrhnout plošinu“ a zapoj v „Upravit kabely a světla“)');if(!p.batteries.length)miss.unshift('baterie (vyrobí ji Marta, polož ji a zapoj kabelem)');}
-  const need=['hrebiky','soucastky','plachty'].filter(k=>c.cost[k]&&have(s,k)<c.cost[k]),found=need.length?scrapRef()?.find(s,need):null;
-  if(found)return {op,key:found.key,text:`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}. Značka vede na šrot: ${found.name}.`};
-  return {op,...wait(miss.length?`${op==='mast'?'Na stožár':'Na reflektor'} chybí: ${miss.join('; ')}.`:c.reason)};}
+  const extra=op==='reflector'?parts(s):{text:[],cost:{}},total={...c.cost};for(const [k,n] of Object.entries(extra.cost))total[k]=(total[k]||0)+n;
+  const lack=Object.entries(total).filter(([k,n])=>have(s,k)<n),miss=[...extra.text,...lack.map(([k,n])=>`${NEED[k][0].toLowerCase()} ${have(s,k)}/${n} (${NEED[k][1]})`)];
+  const need=lack.map(([k])=>k).filter(k=>['hrebiky','soucastky','plachty'].includes(k)),planks=extra.cost.prkna&&have(s,'prkna')<total.prkna?total.prkna:0;
+  const what=op==='mast'?'Na stožár':'Na reflektor',text=miss.length?`${what} chybí: ${miss.join('; ')}.`:c.reason;
+  // Dodávka u potoka dá součástky jednou a hodně; šrot jen po troškách, proto má dodávka přednost.
+  if(need.includes('soucastky')&&!s.d2.salvaged)return {op,planks,key:'salvage',text:`${text} Značka vede k rozbité dodávce.`};
+  const found=need.length?scrapRef()?.find(s,need):null;
+  if(found)return {op,planks,key:found.key,text:`${text} Značka vede na šrot: ${found.name}.`};
+  return {op,planks,...wait(text)};}
  const api={HAVEN,haven,havenEpilogue,UNLOCK_DAY,CALM_MORNINGS,MIN_SYTOST,LIGHT_CHARGE,labels,epilogue,ensure,status,next,check,apply,morning,migrate};
  if(isNode)module.exports=api;else window.Beacon=api;
 })();

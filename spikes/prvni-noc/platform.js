@@ -867,11 +867,17 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
    return chosen||null;},
   onEaten:(_m,standing)=>{mealSeats.delete(m);if(standing){const c=Com.ensure(s);c.foodMood ||= {};c.foodMood[m.id]=Math.max(0,Com.moodOf(s,m.id)-5);}},
  };}
+ // Nábytek může rozdělit palubu tak, že k regálu nevede cesta: po 8 s čekání na stejném patře porci podají ostatní (jí se vestoje).
+ function mealPassed(m,dt){const sh=!m.link&&mealShelves().find(q=>(q.id==='shelf2'&&s.d2.martaHome?s.d2.martaHome.level:BL.decks[q.deck].level)===m.level);if(!sh)return false;
+  m.meal.wait=(m.meal.wait||0)+dt;if(m.meal.wait<8)return true; // běžná chůze trvá do 3 s; čeká na místě, jinak by odešel domů a čekání nikdy nedoběhlo
+  const box=s.d2.store[sh.id],item=mealItems.find(k=>box[k]>0);
+  if(!item||!Com.foodServe(s,m.id))return false;box[item]--;Object.assign(m.meal,{phase:'eat',carrying:true,standing:true,t:0,wait:0});
+  say2(m.id==='marta'?'Marta':Com.byId(m.id).name,'Přes nábytek se k regálu nedostanu. Podejte mi to, prosím. A nechte tu uličku.',7000);return true;}
  function updateMeal(m,dt){if(m===s.d2.marta)m.id='marta';if(!window.NpcMeal||!Com||atNight()||s.day<Com.FIRST_DAY||s.d2dead||m.pose==='sleep'||Array.isArray(m.idleWake)||m.bridge||m.bridgeVisit||m.haul||m.carry||s.d2.foodWork?.[m.id]?.cargo||s.d2.job?.actor===m.id||(m.id==='marta'&&(s.d2.talking||m.carryBed||m.tour))||(dlgState&&dlgState.id===m.id))return false;
   const c=Com.ensure(s);if(c.foodServed?.[m.id]===s.day&&!m.meal?.carrying)return false;
   if(!m.meal||m.meal.phase==='done'){if(!mealStock())return false;NpcMeal.start(m);}
   if(m.meal.phase==='bowl'&&!mealStock())return false;
-  m.pose='idle';m.moving=false;const active=NpcMeal.step(m,mealContext(m),dt);if(m.meal.phase==='eat'){m.pose=m.meal.standing?'idle':'sit';m.moving=false;}return active;}
+  m.pose='idle';m.moving=false;let active=NpcMeal.step(m,mealContext(m),dt);if(m.meal.phase==='bowl'&&mealPassed(m,dt))active=true;if(m.meal.phase==='eat'){m.pose=m.meal.standing?'idle':'sit';m.moving=false;}return active;}
  // ----- role (roles.js): kuchař u ohně a zahradník u záhonku dopoledne, hlídka v noci u žebříku; jen poloha a gesto, zásoby mění ráno Roles.morning -----
  const roleSpots=new WeakMap();
  function roleSpot(m,role){const i=Com.ensure(s).members.filter(x=>Roles.active(s,x.id)===role).indexOf(m);
