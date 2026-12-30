@@ -1,0 +1,29 @@
+<!doctype html><html lang="cs"><meta charset="utf-8"><title>Postavy – zkušebna</title><style>body{margin:0;background:#222}canvas{display:block}</style>
+<!-- Zkušebna postav pro people-shots.cjs: listy stavů a fází pohybu bez zbytku hry. -->
+<script src="../../vendor/three.min.js"></script><script src="../../vendor/GLTFLoader.js"></script><script src="people-motion.js"></script><script src="people-look.js"></script><script src="survivor.js"></script>
+<script>
+const T=THREE,q=new URLSearchParams(location.search),load=f=>new Promise((ok,no)=>new T.GLTFLoader().load('art/'+f,g=>ok(g.scene),undefined,no));
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene();scene.background=new T.Color(0x5d6356).convertSRGBToLinear();
+const sun=new T.DirectionalLight(0xffd0a0,2.6);sun.color.convertSRGBToLinear();sun.position.set(4,6,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3});sun.shadow.normalBias=.02;scene.add(sun,sun.target,new T.HemisphereLight(0xaab0a0,0x4a3f2c,1.1));
+const tile=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#8a7a5c';x.fillRect(0,0,64,64);x.fillStyle='#76684d';x.fillRect(0,0,32,32);x.fillRect(32,32,32,32);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(40,40);t.encoding=T.sRGBEncoding;return t;})();
+const floor=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshStandardMaterial({map:tile,roughness:1}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const cam=new T.PerspectiveCamera(30,1,.1,50);
+// list: [{model, state:(t)=>st, speed, times, view, ladder}] -> list snímků; vrací i klouzání stojné nohy (m na krok)
+async function sheet(rows,{cw=230,ch=300,times=6}={}){
+ const cols=Math.max(...rows.map(r=>(r.times||[]).length||times));renderer.setSize(cw*cols,ch*rows.length);document.body.append(renderer.domElement);renderer.setScissorTest(true);const out=[];
+ for(let ri=0;ri<rows.length;ri++){const r=rows[ri],m=(await load(r.model||'survivor_rig.glb')),G=new T.Group(),body=new T.Group();G.add(body);scene.add(G);const sc=.86*(r.scale||1);m.scale.setScalar(sc);body.add(m);m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;}});
+  if(window.PeopleLook&&r.look!==null)PeopleLook.dress(T,m,r.look||{});
+  const an=makeSurvivorAnimator(T,m,{seed:r.seed??.3});if(window.PeopleMotion)for(let k=0;k<200&&!PeopleMotion.ready;k++)await new Promise(f=>setTimeout(f,50));
+  const extra=new T.Group();scene.add(extra);if(r.props)r.props(T,G,body,extra,sc);
+  const ts=r.times||Array.from({length:times},(_,i)=>1.5+i*(r.step||.17)),bone=n=>m.getObjectByName(n);let t=0,z=0,ci=0;const dt=1/60,feet={l:[],r:[]};
+  while(ci<ts.length){t+=dt;const st={x:0,z,y:0,dt,moving:!!r.speed,climbing:0,climbPhase:0,harvesting:false,working:false,heading:0,...(r.state?r.state(t):{})};if(r.speed)z+=r.speed*dt;else if(r.vel&&st.moving)z+=r.vel*dt;st.z=z;if(r.track)st.y=r.track(t);
+   G.position.set(0,st.y,z);const l=an.update(st);body.position.y=l*sc+.016;body.position.z=an.offset||0;if(r.after)r.after(G,body,st,t);G.updateMatrixWorld(true);
+    if(r.speed&&t>1&&bone('foot_l').userData.rest){let best=null;for(const s of ['l','r'])for(const [n,o] of [['foot_',-.055],['ball_',.03]]){const b=bone(n+s),R=b.userData.rest,p=new T.Vector3(0,-R.head.y,o).applyQuaternion(R.Wi).applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(b.getWorldQuaternion(new T.Quaternion()))).multiplyScalar(sc).add(b.getWorldPosition(new T.Vector3()));const k=n+s,pv=feet[k];feet[k]=p;if(pv&&(!best||p.y<best[0]))best=[p.y,Math.hypot(p.x-pv.x,p.z-pv.z)*60];}if(best&&best[0]<.045)feet.l.push(best[1]);}
+   if(t>=ts[ci]-1e-6){const a=(r.view??.9),D=r.dist||4.6,h=r.h??.85;cam.position.set(Math.sin(a)*D,st.y+h+D*(r.up??.22),z+Math.cos(a)*D);cam.lookAt(0,st.y+h,z);cam.aspect=cw/ch;cam.updateProjectionMatrix();sun.position.set(3,st.y+5,z+3);sun.target.position.set(0,st.y,z);sun.target.updateMatrixWorld();
+    const x=ci*cw,y=(rows.length-1-ri)*ch;renderer.setViewport(x,y,cw,ch);renderer.setScissor(x,y,cw,ch);renderer.render(scene,cam);ci++;}}
+  let slip=null;if(r.speed){const mv=feet.l.sort((a,b)=>a-b);slip={med:+(mv[mv.length>>1]||0).toFixed(3),p90:+(mv[Math.floor(mv.length*.9)]||0).toFixed(3),n:mv.length};}
+  out.push({name:r.name,slip,w:an.weights});scene.remove(G);scene.remove(extra);}
+ return out;}
+window.labReady=true;
+</script></html>

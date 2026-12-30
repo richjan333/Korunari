@@ -545,7 +545,17 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  // soft contact shadow (ambient occlusion) under the feet: grounds him even in the canopy shade
  const contact = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false}));
  contact.rotation.x = -Math.PI / 2; contact.scale.set(.95, .8, 1); contact.renderOrder = 4; scene.add(contact);
- let shownHeading = null;
+ let shownHeading = null, turnV = 0;
+ // Žebřík, po kterém hráč právě leze: sklon, příčky a vzdálenost jeho roviny před postavou (pro IK v people-motion.js).
+ // Hlavní žebřík má vlastní geometrii (platform.glb), ostatní vedou přesně po dráze pohybu.
+ const mainLadder = (() => { const z0 = lz - .08, z1 = front + .06, h = y + .45; return {slope: (z0 - z1) / h, at: v => z0 + (z1 - z0) * v / h}; })();
+ function playerLadder(s) {
+  if (s.climbing) return {y: s.y, slope: mainLadder.slope, rung: (y + .45) / 12, base: (y + .45) / 12, ahead: s.z - mainLadder.at(s.y)};
+  const c = s.upperClimb; if (s.ladderWalk) return {y: s.y, slope: .08, rung: .3, base: .15, ahead: .34}; if (!c) return null;
+  const w = window.BaseLayout && window.BaseLayout.byLevel[c.wing] || (window.TreeDecks && window.TreeDecks.isLevel(c.wing) ? window.TreeDecks.byLevel(s, c.wing) : null); if (!w || !w.ladder || w.kind === 'bridge' || w.span) return null;
+  const [a, b] = w.ladder, dh = b[1] - a[1]; if (Math.abs(dh) < .5) return null; const face = w.level === 2 ? -Math.PI / 2 : Math.atan2((b[0] - a[0]) * Math.sign(dh), (b[2] - a[2]) * Math.sign(dh)), run = ((b[0] - a[0]) * Math.sin(face) + (b[2] - a[2]) * Math.cos(face)) / dh; // čelem k žebříku i při sestupu
+  return {y: s.y - a[1], face, slope: Math.max(0, Math.min(.8, run)), rung: .3, base: .15, ahead: .02};
+ }
  const mark = new T.Mesh(new T.RingGeometry(.42, .46, 48), new T.MeshBasicMaterial({color: col(0xffd890), transparent: true, opacity: .85, depthWrite: false, fog: false})); mark.rotation.x = -Math.PI / 2; scene.add(mark);
 
  // ---------- camera ----------
@@ -638,8 +648,10 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   for (const m of shafts) { m.quaternion.copy(cam.quaternion); m.rotateZ(-.42); m.material.opacity = m.userData.o * (1 - .6 * k) * (1 - .9 * nn); }
   dust.rotation.y = Math.sin(s.time * .05) * .02; dust.position.y = Math.sin(s.time * .3) * .05;
   player.position.set(s.x, s.y, s.z); selfLight.position.set(s.x + .55, s.y + 1.5, s.z + .7); selfLight.intensity = 2.2 * nn;
-  if (shownHeading === null || Math.abs(s.heading - shownHeading) > 6.3 || s.climbing) shownHeading = s.heading;
-  else { let dh = s.heading - shownHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); shownHeading += dh * Math.min(1, dt * 12); }
+  const up = anim ? playerLadder(s) : null;
+  if (up && up.face != null) shownHeading = up.face;
+  else if (shownHeading === null || Math.abs(s.heading - shownHeading) > 6.3 || s.climbing) shownHeading = s.heading;
+  else { let dh = s.heading - shownHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const h = Math.min(dt, .05); turnV += (dh * 170 - turnV * 24) * h; shownHeading += turnV * h; } // otočení se rozjede a dozní, neskočí
   player.rotation.y = shownHeading;
   contact.position.set(s.x, s.y + (s.level ? .01 : .004), s.z); contact.visible = !s.climbing || s.y < .3;
   if (grass) grass.update(s.time, player.position); if (day2) day2.update(s, dt, cam.position); const stride = s.moving ? Math.sin(s.time * 14) : 0;
@@ -659,11 +671,13 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
    a.spine_01[0] = .28 * bend; a.head[0] = .15 * sit;
   } : null;
   if (anim) { const f = dbg && dbg.pose;
-   body.position.y = anim.update({x: s.x + (f === 'run' ? s.time * 3.2 : 0), z: s.z, dt, moving: s.moving || f === 'run', climbing: s.climbing || (f === 'climb' ? .5 : 0), climbPhase: f === 'climb' ? s.time * 4.2 : (s.climbing || 0) * 1.94 * 2 * Math.PI * 1.6, harvesting: s.harvesting || f === 'pick', working: s.working || f === 'work', pose: sleepPose || (s.day === 1 && window.EscapeRun ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (s.day === 1 && window.EscapeRun ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
+   const day1 = s.day === 1 && window.EscapeRun, logs = s.day >= 2 && s.harvesting && !s.level;
+   body.position.y = anim.update({x: s.x + (f === 'run' ? s.time * 3.2 : 0), y: up ? up.y : s.y, z: s.z, dt, heading: shownHeading, moving: s.moving || f === 'run', climbing: up || f === 'climb' ? .5 : 0, ladder: up, climbPhase: f === 'climb' ? s.time * 4.2 : (s.climbing || 0) * 1.94 * 2 * Math.PI * 1.6,
+    harvesting: s.harvesting || f === 'pick', act: logs ? 'chop' : null, working: s.working || f === 'work', swing: s.day >= 2 && s.working === s.swing ? s.swing : 0, asleep: lie > .5, armed: !!day1 && s.stage === 'escape' ? false : undefined, pose: sleepPose || (day1 ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (day1 ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
   else { body.position.y = Math.abs(stride) * .045; } if (!anim) legs.forEach((l, i) => l.rotation.x = (i ? 1 : -1) * stride * .54); arms.forEach((a, i) => a.rotation.x = (i ? -1 : 1) * stride * .45 - (s.climbing ? 1.06 : 0));
   body.rotation.x = -Math.PI / 2 * lie;
   if (sit) { body.position.y += -.5 * bend + (s.day>=2&&s.d2.beds?.37:.145) * lie; body.position.z = .68 * lie; }
-  else body.position.z = 0;
+  else body.position.z = anim ? anim.offset || 0 : 0;
   mark.visible = !!s.target && !s.busy; if (s.target) mark.position.set(s.target[0], s.target[1] + .03, s.target[2]);
   if (pixel) pixel.render(scene, cam); else renderer.render(scene, cam);
  }

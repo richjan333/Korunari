@@ -4,7 +4,9 @@
 // applied after the parent bone's motion and converted to local bone rotations, so the clips do
 // not depend on how the exporter oriented each bone. Rotation about +x by a negative angle swings
 // a hanging limb forwards; a positive angle leans the spine forwards and bends knees back.
-window.makeSurvivorAnimator = function (T, root) {
+// Základ pohybu teď dávají klipy (people-motion.js); tahle procedurální verze hraje, dokud se klipy nenačtou, a bez nich.
+// trait (volitelné): {seed, slouch, arms} – osobní držení těla.
+window.makeSurvivorAnimator = function (T, root, trait) {
  root.updateMatrixWorld(true);
  const inv = new T.Matrix4().copy(root.matrixWorld).invert(), bones = [], B = {};
  root.traverse(o => { if (o.isBone) { bones.push(o); B[o.name] = o; } });
@@ -87,6 +89,31 @@ window.makeSurvivorAnimator = function (T, root) {
  let phase = 0, lastX = null, lastZ = null, speedS = 0, clock = 0;
  const approach = (v, t, r) => v + (t - v) * Math.min(1, r);
 
+ // drobné činnosti a gesta: přídavek k póze, společný pro klipy i procedurální animaci
+ function smallActs(acc, st, wc, wi) {
+  if(wc>.002&&lastChore){
+   const t=Math.max(0,Math.min(1,st.chore?st.chorePhase:lastChorePhase)),a=Math.min(1,t*5,(1-t)*5)*wi*wc,q=Math.sin(t*Math.PI*4)*a;
+   const arms=(l,r,el,er)=>{acc.upperarm_l[0]+=l*a;acc.upperarm_r[0]+=r*a;acc.lowerarm_l[0]+=el*a;acc.lowerarm_r[0]+=er*a;};
+   switch(lastChore){
+    case 'rail':arms(-.54,-.54,-.32,-.32);acc.spine_01[0]+=.34*a;acc.head[0]+=.2*a;break;
+    case 'measure':arms(-.78,-.78,-.45,-.45);acc.upperarm_l[2]-=.62*a;acc.upperarm_r[2]+=.62*a;acc.head[0]+=.25*a;break;
+    case 'sweep':arms(-.15,-.58,-.12,-.36);acc.upperarm_r[2]+=.67*q;acc.spine_02[0]+=.49*a;acc.spine_02[1]+=.34*q;break;
+    case 'belt':arms(-.25,-.25,-1,-1);acc.upperarm_l[2]-=.42*a;acc.upperarm_r[2]+=.42*a;acc.head[0]+=.35*a;break;
+    case 'stretch':arms(-2.2,-2.2,-.34,-.34);acc.upperarm_l[2]-=.32*a;acc.upperarm_r[2]+=.32*a;acc.head[0]-=.23*a;break;
+    case 'watch':arms(0,-1.3,0,-1.1);acc.upperarm_r[2]+=.46*a;acc.head[1]+=.55*q;break;
+    case 'hands':arms(-.62,-.62,-1.05,-1.05);acc.upperarm_l[2]+=.19*a;acc.upperarm_r[2]-=.19*a;acc.lowerarm_r[0]+=.2*q;acc.head[0]+=.24*a;break;
+    case 'mark':arms(-.75,-.56,-.56,-.38);acc.spine_01[0]+=.44*a;acc.head[0]+=.47*a;acc.hand_r[2]+=.52*q;break;
+    case 'listen':arms(0,-.8,0,-1.72);acc.upperarm_r[2]+=.86*a;acc.head[2]+=.26*a;break;
+    case 'rest':acc.spine_01[0]+=.35*a;acc.thigh_l[0]-=.86*a;acc.thigh_r[0]-=.86*a;acc.calf_l[0]+=1.62*a;acc.calf_r[0]+=1.62*a;acc.lift-=.34*a;arms(-.32,-.32,-.56,-.56);break;
+   }
+  }
+  if(st.gestureTime>0&&!st.climbing&&!st.moving&&!st.working){
+   const t=Math.max(0,Math.min(1,1-st.gestureTime/2.1)),a=Math.sin(Math.PI*t)**2;
+   if(st.gesture==='point'){acc.upperarm_r[0]-=a*.86;acc.upperarm_r[2]+=a*.48;acc.lowerarm_r[0]-=a*.26;acc.head[1]+=a*.28;}
+   else if(st.gesture==='uneasy'){acc.upperarm_l[0]-=a*.35;acc.lowerarm_l[0]-=a*.65;acc.head[0]+=a*.28;acc.spine_02[0]+=a*.19;}
+   else acc.head[0]+=a*.24*Math.sin(t*4*Math.PI);
+  }
+ }
  // st: {x, y, z, moving, climbing (0..1), climbPhase, harvesting, working, dt}
  function update(st) {
   const dt = st.dt; clock += dt;
@@ -115,28 +142,7 @@ window.makeSurvivorAnimator = function (T, root) {
   // rozhovor: střídavá gesta rukou a kývání hlavou, jen když postava stojí a opravdu mluví (otevřený dialog)
   if(wt>.002){const g=Math.sin(clock*2.3),h=Math.sin(clock*3.1+1.2),nod=Math.sin(clock*4.2)*.5+.5;acc.upperarm_r[0]-=(.38+.22*Math.max(0,g))*wt;acc.lowerarm_r[0]-=(.62+.3*Math.max(0,g))*wt;acc.upperarm_r[2]+=.16*wt;
    acc.upperarm_l[0]-=(.18+.16*Math.max(0,h))*wt;acc.lowerarm_l[0]-=(.35+.25*Math.max(0,h))*wt;acc.head[0]+=.08*nod*wt;acc.head[1]+=.1*g*wt;acc.spine_02[1]+=.05*h*wt;}
-  if(wc>.002&&lastChore){
-   const t=Math.max(0,Math.min(1,st.chore?st.chorePhase:lastChorePhase)),a=Math.min(1,t*5,(1-t)*5)*wi*wc,q=Math.sin(t*Math.PI*4)*a;
-   const arms=(l,r,el,er)=>{acc.upperarm_l[0]+=l*a;acc.upperarm_r[0]+=r*a;acc.lowerarm_l[0]+=el*a;acc.lowerarm_r[0]+=er*a;};
-   switch(lastChore){
-    case 'rail':arms(-.54,-.54,-.32,-.32);acc.spine_01[0]+=.34*a;acc.head[0]+=.2*a;break;
-    case 'measure':arms(-.78,-.78,-.45,-.45);acc.upperarm_l[2]-=.62*a;acc.upperarm_r[2]+=.62*a;acc.head[0]+=.25*a;break;
-    case 'sweep':arms(-.15,-.58,-.12,-.36);acc.upperarm_r[2]+=.67*q;acc.spine_02[0]+=.49*a;acc.spine_02[1]+=.34*q;break;
-    case 'belt':arms(-.25,-.25,-1,-1);acc.upperarm_l[2]-=.42*a;acc.upperarm_r[2]+=.42*a;acc.head[0]+=.35*a;break;
-    case 'stretch':arms(-2.2,-2.2,-.34,-.34);acc.upperarm_l[2]-=.32*a;acc.upperarm_r[2]+=.32*a;acc.head[0]-=.23*a;break;
-    case 'watch':arms(0,-1.3,0,-1.1);acc.upperarm_r[2]+=.46*a;acc.head[1]+=.55*q;break;
-    case 'hands':arms(-.62,-.62,-1.05,-1.05);acc.upperarm_l[2]+=.19*a;acc.upperarm_r[2]-=.19*a;acc.lowerarm_r[0]+=.2*q;acc.head[0]+=.24*a;break;
-    case 'mark':arms(-.75,-.56,-.56,-.38);acc.spine_01[0]+=.44*a;acc.head[0]+=.47*a;acc.hand_r[2]+=.52*q;break;
-    case 'listen':arms(0,-.8,0,-1.72);acc.upperarm_r[2]+=.86*a;acc.head[2]+=.26*a;break;
-    case 'rest':acc.spine_01[0]+=.35*a;acc.thigh_l[0]-=.86*a;acc.thigh_r[0]-=.86*a;acc.calf_l[0]+=1.62*a;acc.calf_r[0]+=1.62*a;acc.lift-=.34*a;arms(-.32,-.32,-.56,-.56);break;
-   }
-  }
-  if(st.gestureTime>0&&!st.climbing&&!st.moving&&!st.working){
-   const t=Math.max(0,Math.min(1,1-st.gestureTime/2.1)),a=Math.sin(Math.PI*t)**2;
-   if(st.gesture==='point'){acc.upperarm_r[0]-=a*.86;acc.upperarm_r[2]+=a*.48;acc.lowerarm_r[0]-=a*.26;acc.head[1]+=a*.28;}
-   else if(st.gesture==='uneasy'){acc.upperarm_l[0]-=a*.35;acc.lowerarm_l[0]-=a*.65;acc.head[0]+=a*.28;acc.spine_02[0]+=a*.19;}
-   else acc.head[0]+=a*.24*Math.sin(t*4*Math.PI);
-  }
+  smallActs(acc, st, wc, wi);
   D.clear();
   for (const b of bones) {
    const r = b.userData.rest, parentD = D.get(b.parent) || I, a = acc[b.name];
@@ -160,14 +166,40 @@ window.makeSurvivorAnimator = function (T, root) {
   }
   return acc.lift;
  }
- // hammer in the right hand while building
- const hammer = new T.Group(), hm = new T.MeshStandardMaterial({color: 0x6b4a2c, roughness: .8}), hh = new T.MeshStandardMaterial({color: 0x3a3c3e, roughness: .45, metalness: .6});
- { const handle = new T.Mesh(new T.CylinderGeometry(.014, .016, .3, 8), hm); handle.position.y = -.1; const headM = new T.Mesh(new T.BoxGeometry(.11, .035, .035), hh); headM.position.y = -.24; hammer.add(handle, headM); hammer.traverse(m => { m.castShadow = true; }); }
- if (B.hand_r) { B.hand_r.add(hammer); const s0 = 1 / Math.max(1e-3, new T.Vector3().setFromMatrixScale(B.hand_r.matrixWorld).x) * new T.Vector3().setFromMatrixScale(root.matrixWorld).x; hammer.scale.setScalar(s0); hammer.rotation.set(0, 0, Math.PI / 2); }
- hammer.visible = false;
+ // ---- nástroje v pravé ruce: násada leží podél kloubů, hlava nástroje na straně palce ----
+ const motion = window.PeopleMotion ? window.PeopleMotion.create(T, root, B, trait) : null, tools = {}, toolG = new T.Group();
+ const std = (c, r, m = 0) => { const x = new T.MeshStandardMaterial({color: c, roughness: r, metalness: m}); x.color.convertSRGBToLinear(); return x; };
+ const wood = std(0x8a6238, .8), steel = std(0x74787a, .42, .65), dull = std(0x4a4d4e, .6, .5), tin = std(0x6f8272, .5, .45);
+ if (B.hand_r) { const h = B.hand_r.userData.rest, s0 = new T.Vector3().setFromMatrixScale(root.matrixWorld).x / Math.max(1e-6, new T.Vector3().setFromMatrixScale(B.hand_r.matrixWorld).x);
+  if (curl.r && B.middle_01_r) { const d = head('middle_01_r').clone().sub(h.head).normalize(), y = curl.r.clone().negate(), palm = curl.r.clone().cross(d).negate().normalize(); y.addScaledVector(palm, -y.dot(palm)).normalize();
+   const z = palm.clone(), x = y.clone().cross(z), m3 = new T.Matrix4().makeBasis(x, y, z), at = d.multiplyScalar(.088).addScaledVector(palm, .034);
+   toolG.quaternion.copy(h.Wi).multiply(new T.Quaternion().setFromRotationMatrix(m3)); toolG.position.copy(at.applyQuaternion(h.Wi)).multiplyScalar(s0); }
+  toolG.scale.setScalar(s0); B.hand_r.add(toolG); }
+ function tool(name) { if (tools[name]) return tools[name]; const g = tools[name] = new T.Group(), put = (geo, m, x, y, z, rx = 0, rz = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.castShadow = true; g.add(o); return o; }; g.name = 'tool-' + name; toolG.add(g);
+  if (name === 'hammer') { put(new T.CylinderGeometry(.013, .017, .32, 8), wood, 0, .08, 0); put(new T.BoxGeometry(.036, .036, .085), steel, 0, .235, .016); put(new T.CylinderGeometry(.021, .021, .03, 10), steel, 0, .235, .066, Math.PI / 2); put(new T.ConeGeometry(.02, .06, 4), dull, 0, .235, -.05, -Math.PI / 2); }
+  else if (name === 'axe') { put(new T.CylinderGeometry(.014, .018, .8, 8), wood, 0, .21, 0); const sh = new T.Shape(); sh.moveTo(-.035, -.035); sh.lineTo(.05, -.04); sh.quadraticCurveTo(.1, -.055, .135, -.095); sh.quadraticCurveTo(.155, 0, .135, .075); sh.quadraticCurveTo(.08, .04, -.035, .035); const b = put(new T.ExtrudeGeometry(sh, {depth: .024, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1}), steel, .012, .55, 0); b.rotation.y = -Math.PI / 2; }
+  else if (name === 'club') { put(new T.CylinderGeometry(.036, .017, .74, 9), wood, 0, .25, 0); for (let k = 0; k < 3; k++) put(new T.TorusGeometry(.031 + k * .002, .006, 5, 12), dull, 0, .42 + k * .06, 0, Math.PI / 2); put(new T.CylinderGeometry(.021, .021, .13, 8), dull, 0, 0, 0); }
+  else if (name === 'spoon') { put(new T.CylinderGeometry(.009, .011, .34, 7), wood, 0, -.12, 0); put(new T.SphereGeometry(.034, 10, 8), wood, 0, -.3, 0).scale.set(1, 1.3, .5); }
+  else if (name === 'can') { put(new T.TorusGeometry(.075, .008, 6, 16, Math.PI), dull, 0, 0, .0).rotation.set(0, Math.PI / 2, Math.PI / 2); put(new T.CylinderGeometry(.085, .1, .2, 14), tin, 0, 0, .16, Math.PI / 2); put(new T.CylinderGeometry(.012, .02, .26, 8), tin, 0, .17, .2, .5); put(new T.CylinderGeometry(.036, .016, .05, 10), tin, 0, .3, .265, .5); }
+  if (name !== 'club') g.rotation.y = -Math.PI / 2; // úder míří ve směru prstů
+  return g; }
+ function showTool(name) { if (name) tool(name); for (const k in tools) tools[k].visible = k === name; toolG.visible = !!name; }
+ const sway = {l: 0, r: 0};
+ function fingers() { for (const b of bones) { const fm = FING.exec(b.name) || THUMB.exec(b.name); if (!fm) continue; const side = fm[fm.length - 1], ax = curl[side], r = b.userData.rest; if (!ax) continue;
+   const want = motion.grip[side === 'l' ? 0 : 1], seg = fm.length === 4 ? +fm[2] : 2, g = sway[side], loose = fm.length === 4 ? {index: .2, middle: .28, ring: .36, pinky: .42}[fm[1]] : 0; if (b.name.startsWith('index_01')) sway[side] += (want - g) * .2;
+   qa.setFromAxisAngle(ax, (fm.length === 4 ? (loose + (1.12 - loose) * g) * (seg === 1 ? .85 : 1.15) : .2 + .45 * g) * (side === 'l' ? 1 : -1)); b.quaternion.copy(r.L).multiply(tq.copy(r.Wi).multiply(qa).multiply(r.W)); } }
  // A small wooden bowl, kept in front of the torso while the meal is carried.
  const bowl = new T.Group(); bowl.name = 'meal-bowl';
  const bowlMesh = new T.Mesh(new T.CylinderGeometry(.13, .075, .085, 16, 1, true), new T.MeshStandardMaterial({color: 0x8b6038, roughness: .9, side: T.DoubleSide}));
  const food = new T.Mesh(new T.CircleGeometry(.115, 16), new T.MeshStandardMaterial({color: 0xb29a64, roughness: 1})); food.rotation.x = -Math.PI / 2; food.position.y = .035; bowl.add(bowlMesh, food); bowl.position.set(0, 1.03, .32); bowl.visible = false; root.add(bowl);
- return {update(st) { const l = update(st); hammer.visible = w.work > .5; bowl.visible = !!(st.meal && st.meal.carrying); return l; }, setCurlSign(v) { CURL_SIGN = v; }, get weights() { return {...w, ...layer, chore: layer.chore, choreName: lastChore}; }};
+ let mode = 'legacy', extra = null; const passed = {}, clean = {}; for (const k of ['pose', 'act', 'swing', 'hold', 'shoulder', 'ladder', 'heading', 'near', 'zombie', 'asleep', 'meal', 'sawing', 'chore', 'talking', 'carrying', 'armed', 'gesture', 'gestureTime', 'y', 'working', 'harvesting']) clean[k] = undefined;
+ const additive = a => smallActs(a, extra, layer.chore, 1);
+ function step(st) {
+  if (motion && window.PeopleMotion.ready) { const still = !st.moving && !st.climbing, act = !!st.chore && still && !(st.chore === 'rest' || st.chore === 'rail') && !st.act; if (act) { lastChore = st.chore; lastChorePhase = st.chorePhase; }
+   layer.chore = approach(layer.chore, act ? 1 : 0, st.dt * 5); extra = st; st = Object.assign(passed, clean, st, {busyHands: !!st.chore, additive}); }
+  const l = motion ? motion.update(st) : null; bowl.visible = !!(st.meal && st.meal.carrying);
+  if (l === null) { const v = update(st); showTool(w.work > .5 ? 'hammer' : null); return v; }
+  mode = 'clips'; fingers(); const W = motion.weight; { const e = st.meal && st.meal.phase === 'eat', k = Math.min(1, st.dt * 7); bowl.position.x += ((e ? -.07 : 0) - bowl.position.x) * k; bowl.position.y += ((e ? 1.04 : 1.03) - bowl.position.y) * k; bowl.position.z += ((e ? .27 : .32) - bowl.position.z) * k; }
+  showTool(motion.swing || st.armed ? 'club' : W('hammer') > .5 ? 'hammer' : W('chop') > .5 ? 'axe' : W('cook') > .5 ? 'spoon' : W('water') > .5 ? 'can' : null); return l; }
+ return {update: step, tool, setCurlSign(v) { CURL_SIGN = v; }, get offset() { return mode === 'clips' ? motion.offset : 0; }, get motion() { return mode === 'clips' ? motion : null; }, get weights() { return mode === 'clips' ? motion.weights : {...w, ...layer, chore: layer.chore, choreName: lastChore}; }};
 };

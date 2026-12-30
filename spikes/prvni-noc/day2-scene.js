@@ -130,24 +130,37 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   if (!anim) { const m = new T.Mesh(new T.CylinderGeometry(.2, .2, 1.4 * (look.scale || 1), 10), new T.MeshStandardMaterial({color: col(look.tint != null ? look.tint : 0x6a7a52)})); m.position.y = .7; body.add(m); }
   const sh = new T.Mesh(pShadowGeo, new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); sh.rotation.x = -Math.PI / 2; root.add(sh);
   return {g, body, anim, sh, heading: entry.heading || 0, scale: .86 * (look.scale || 1)}; }
+ // Lezení: sklon žebříku, příčky a směr čelem k němu z dráhy pohybu (i při sestupu); hlavní žebřík zná přesně.
+ function ladderOf(p, x, y, z, climbing) {
+  if (!climbing) { p.lad = null; return null; }
+  const q = p.lad || (p.lad = {x, y, z, y0: y, slope: .3, face: null}), dy = y - q.y, dx = x - q.x, dz = z - q.z;
+  if (Math.abs(dy) > .004) { const u = Math.sign(dy); if (Math.hypot(dx, dz) > Math.abs(dy) * .05) q.face = Math.atan2(dx * u, dz * u); q.slope = Math.min(.95, Math.hypot(dx, dz) / Math.abs(dy)); } q.x = x; q.y = y; q.z = z;
+  const [cx, , cz] = plan.points.climb; if (Math.abs(x - cx) < .06 && y < 3 && z < cz + .1 && z > -1.2) { const h = plan.height + .45, z0 = cz - .08, z1 = plan.front + .06; return {y, face: Math.PI, slope: (z0 - z1) / h, rung: h / 12, base: h / 12, ahead: z - (z0 + (z1 - z0) * y / h)}; }
+  return {y: y - Math.min(q.y0, y), face: q.face, slope: q.slope, rung: .3, base: .15, ahead: .02}; }
+ const turn = (p, goal, dt) => { let dh = goal - p.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const h = Math.min(dt, .05); p.turnV = (p.turnV || 0) + (dh * 120 - (p.turnV || 0) * 20) * h; p.heading += p.turnV * h; return p.heading; };
+ // Co postava u práce opravdu dělá, podle místa: kácí u klád, zalévá u záhonu, vaří u ohně.
+ function actOf(s, e) { if (e.moving || e.climbing) return null; const d = (q, r) => q && Math.hypot(q[0] - e.x, q[2] - e.z) < r, gp = window.Campaign.gardenPlace(s);
+  if (e.pose === 'pick') return e.y < .5 && P.logs.some(l => d(l, 1.6)) ? 'chop' : e.level === gp.level && d(gp.at, 1.9) ? 'plant' : 'harvest';
+  if (e.pose === 'work' && e.id !== 'marta') return d([basket.getWorldPosition(vFire).x, 0, vFire.z], 1.6) ? 'cook' : e.level === gp.level && d(gp.at, 1.9) ? 'water' : 'hammer'; return null; }
+ const vFire = new T.Vector3();
  function updatePeople(s, dt) {
   const seen = new Set();
   for (const e of peopleList) { seen.add(e.key); let p = people.get(e.key); if (!p) { p = makePerson(e); people.set(e.key, p); }
    const on = e.level === s.level || Math.hypot(e.x - s.x, e.z - s.z) < 9; p.g.visible = on; p.sh.visible = on && !e.climbing && e.pose !== 'sleep'; p.visible = on; p.entry = e;
    if (!on) continue;
    if (e.pack && !p.packG) { const pg = new T.Group(), sack = new T.Mesh(new T.BoxGeometry(.42, .52, .24), new T.MeshStandardMaterial({color: col(0x6b5a34), roughness: .95})), roll = new T.Mesh(new T.CylinderGeometry(.1, .1, .5, 10), new T.MeshStandardMaterial({color: col(0x3f5a4a), roughness: .95})); sack.position.set(0, 1.02, -.24); roll.position.set(0, 1.36, -.24); roll.rotation.z = Math.PI / 2; sack.castShadow = roll.castShadow = true; pg.add(sack, roll); p.body.add(pg); p.packG = pg; }
-   p.g.position.set(e.x, e.y, e.z); let dh = e.heading - p.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); p.heading += dh * Math.min(1, dt * 8); p.g.rotation.y = p.heading;
-   if (p.anim) p.body.position.y = p.anim.update({x: e.x, z: e.z, dt, meal: e.meal, moving: !!e.moving, climbing: e.climbing ? .5 : 0, climbPhase: e.climbPhase || 0, harvesting: e.pose === 'pick', working: false, sawing: false, chore: e.chore || (e.pose === 'rest' ? 'rest' : null), chorePhase: e.chorePhase ?? .5, talking: !!e.talking, gesture: e.gesture, gestureTime: e.pose === 'idle' ? (e.gestureTime || 0) : 0}) * p.scale + .016;
+   p.g.position.set(e.x, e.y, e.z); const lad = ladderOf(p, e.x, e.y, e.z, e.climbing), asleep = e.pose === 'sleep', loads = asleep ? 0 : e.carry | 0, haul = !!e.haul && !asleep; p.g.rotation.y = turn(p, lad && lad.face != null ? lad.face : e.heading, dt);
+   if (p.anim) { p.body.position.y = p.anim.update({x: e.x, y: lad ? lad.y : e.y, z: e.z, dt, heading: p.heading, ladder: lad, meal: e.meal, moving: !!e.moving, climbing: e.climbing ? .5 : 0, climbPhase: e.climbPhase || 0, act: actOf(s, e), asleep, harvesting: e.pose === 'pick', working: false, sawing: false, chore: e.chore || (e.pose === 'rest' ? 'rest' : null), chorePhase: e.chorePhase ?? .5, talking: !!e.talking, shoulder: loads, carrying: haul, hold: haul ? HOLD : null, gesture: e.gesture, gestureTime: e.pose === 'idle' ? (e.gestureTime || 0) : 0}) * p.scale + .016; }
    // náklad klád na rameni (member-work.js: e.carry = 0..2 kusy v rukou)
-   if (!p.carryG) { const cg = new T.Group(); for (let k = 0; k < 2; k++) { const lg = new T.Mesh(new T.CylinderGeometry(.075, .085, .62, 8), barkMat); lg.rotation.z = Math.PI / 2; lg.position.set(0, 1.28 + k * .13, -.12 + k * .02); lg.castShadow = true; cg.add(lg); } p.body.add(cg); p.carryG = cg; }
+   if (!p.carryG) { const cg = new T.Group(), k = p.scale; for (let i = 0; i < 2; i++) { const lg = new T.Mesh(new T.CylinderGeometry(.075, .085, 1.15, 9), barkMat); lg.rotation.x = Math.PI / 2; lg.position.set(-.19 * k - i * .02, 1.545 * k + i * .15, .02 + i * .05); lg.castShadow = lg.receiveShadow = true; cg.add(lg); } p.body.add(cg); p.carryG = cg; }
    // hotový kus nábytku v náručí (member-work.js: e.haul = 1)
-   if (!p.haulG) { const hg = new T.Group(), bx = new T.Mesh(new T.BoxGeometry(.5, .34, .4), new T.MeshStandardMaterial({color: 0xa8763e, roughness: .85})); bx.position.set(0, 1.0, .34); bx.castShadow = true; const lid = new T.Mesh(new T.BoxGeometry(.54, .05, .44), barkMat); lid.position.set(0, 1.19, .34); hg.add(bx, lid); p.body.add(hg); p.haulG = hg; }
-   p.haulG.visible = !!e.haul && e.pose !== 'sleep';
-   p.carryG.visible = (e.carry | 0) > 0 && e.pose !== 'sleep'; if (p.carryG.visible) p.carryG.children.forEach((c, k) => { c.visible = k < (e.carry | 0); });
-   const sl = e.pose === 'sleep'; p.body.rotation.x = sl ? -Math.PI / 2 : 0; p.body.position.z = sl ? .73 : 0; if (sl) p.body.position.y = e.bedY != null ? e.bedY : .39;
+   if (!p.haulG) { const hg = new T.Group(), bx = new T.Mesh(new T.BoxGeometry(.5, .34, .4), new T.MeshStandardMaterial({color: 0xa8763e, roughness: .85})); bx.position.set(0, 1.0 * p.scale / .86, .34); bx.castShadow = true; const lid = new T.Mesh(new T.BoxGeometry(.54, .05, .44), barkMat); lid.position.set(0, 1.0 * p.scale / .86 + .19, .34); hg.add(bx, lid); p.body.add(hg); p.haulG = hg; }
+   p.haulG.visible = haul;
+   p.carryG.visible = loads > 0; if (loads) p.carryG.children.forEach((c, k) => { c.visible = k < loads; });
+   const sl = e.pose === 'sleep'; p.body.rotation.x = sl ? -Math.PI / 2 : 0; p.body.position.z = sl ? .73 : p.anim ? p.anim.offset || 0 : 0; if (sl) p.body.position.y = e.bedY != null ? e.bedY : .39;
    p.sh.position.set(e.x, e.y + .006, e.z); }
   for (const [k, p] of people) if (!seen.has(k)) { root.remove(p.g); root.remove(p.sh); people.delete(k); } }
- let mHeading = 0;
+ const HOLD = [.29, 1.08, .38, false], BED = [.3, 1.0, .4, false], mPose = {heading: 0};
  const animDebug = () => ({marta: mAnim ? mAnim.weights : null, people: [...people].map(([k, p]) => [k, p.anim ? p.anim.weights : null, p.entry && p.entry.pose])});
  function update(s, dt, camPos) {
   const d = s.d2; root.visible = !!d; rain.visible = !!d && d.rain > .01;
@@ -184,9 +197,9 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   const m = d.marta; marta.visible = !!m.here;
   if (m.here) {
    marta.position.set(m.x, m.y, m.z);
-   let dh = m.heading - mHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); mHeading += dh * Math.min(1, dt * 8); marta.rotation.y = mHeading;
-   if (mAnim) mBody.position.y = mAnim.update({x: m.x, z: m.z, dt, meal: m.meal, moving: m.moving, climbing: m.climbing ? .5 : 0, climbPhase: m.climbPhase || 0, harvesting: m.pose === 'pick', working: m.pose === 'work'||m.pose==='bedwork',sawing:m.pose==='saw',chore:m.chore,chorePhase:m.chorePhase,talking:!!d.talking&&!m.climbing&&m.level===s.level,carrying:!!m.carryBed,gesture:m.gesture,gestureTime:m.pose==='idle'?m.gestureTime:0}) * .86 + .016;
-   mBody.rotation.x=m.pose==='sleep'?-Math.PI/2:0;mBody.position.z=m.pose==='sleep'?.53:0;if(m.pose==='sleep')mBody.position.y=d.beds?.39:.18;
+   const lad = ladderOf(mPose, m.x, m.y, m.z, m.climbing); marta.rotation.y = turn(mPose, lad && lad.face != null ? lad.face : m.heading, dt);
+   if (mAnim) mBody.position.y = mAnim.update({x: m.x, y: lad ? lad.y : m.y, z: m.z, dt, heading: mPose.heading, ladder: lad, asleep: m.pose === 'sleep', act: m.pose === 'pick' ? actOf(s, {...m, id: 'marta'}) : null, sawT: t, hold: m.carryBed ? BED : null, meal: m.meal, moving: m.moving, climbing: m.climbing ? .5 : 0, climbPhase: m.climbPhase || 0, harvesting: m.pose === 'pick', working: m.pose === 'work'||m.pose==='bedwork',sawing:m.pose==='saw',chore:m.chore,chorePhase:m.chorePhase,talking:!!d.talking&&!m.climbing&&m.level===s.level,carrying:!!m.carryBed,gesture:m.gesture,gestureTime:m.pose==='idle'?m.gestureTime:0}) * .86 + .016;
+   mBody.rotation.x=m.pose==='sleep'?-Math.PI/2:0;mBody.position.z=m.pose==='sleep'?.53:mAnim?mAnim.offset||0:0;if(m.pose==='sleep')mBody.position.y=d.beds?.39:.18;
   mShadow.visible = !m.climbing; mShadow.position.set(m.x, m.y + .006, m.z);
   } else mShadow.visible = false;
   updatePeople(s, dt);
