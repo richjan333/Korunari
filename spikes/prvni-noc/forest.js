@@ -365,7 +365,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  const path = pathPts;
  let grass = null;
  if (ph && window.makeGroundMask) {
-  groundMask = window.makeGroundMask(T, {blobs: meadowBlobs, path: window.EscapeRun ? [...['utek0','utek1','utek2','utek3','utek4'].map(k => [pp[k][0], pp[k][2]]), ...pathPts] : pathPts, trees: obstacles.filter(o => o.r > .5), origin: [-40, -24], size: 80, res: 320});
+  groundMask = window.makeGroundMask(T, {blobs: meadowBlobs, path: window.EscapeRun ? [...window.EscapeRun.polyline(pp), ...pathPts.slice(4)] : pathPts, trees: obstacles.filter(o => o.r > .5), origin: [-40, -24], size: 80, res: 320});
  }
  const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
  const clear = (x, z, r) => path.every((p, i) => Math.hypot(x - p[0], z - p[1]) > r + .6 && (i === 0 || segDist(x, z, path[i - 1], p) > r)) && Math.hypot(x - TX, z - TZ) > 1.3;
@@ -437,7 +437,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
 
  // Day-two set pieces share the scene's materials, placement plan and collision obstacles.
  const day2 = window.makeDay2Scene ? window.makeDay2Scene({T, scene, trunks, box, beamBetween, boards, beam, rung, iron, col, barkMat, decal, shadeTex, plan, TX, TZ, obstacles, occluders, assets, rand}) : null;
- if (window.EscapeRun) window.EscapeRun.props({T, scene, col, barkMat, obstacles, decal}); // kmen a batoh na trase prvního útěku (až po lese, ať se nezmění rozmístění)
+ const runProps = window.EscapeRun ? window.EscapeRun.props({T, scene, col, barkMat, decal}) : null; // závora a batoh na trase prvního útěku, jen první den
  const zones = day2 ? day2.zones : [];
  const inDay2Zone = (x, z) => zones.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
 
@@ -591,6 +591,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   // `stage` zůstává po první noci 'done'; od dne 2 rozhoduje skutečná poloha.
   const onDeck = s.level || s.climbing || s.upperClimb || (s.day === 1 && s.stage === 'done');
   deck.visible = s.built; pile.visible = s.cache; salvage.forEach((p, i) => { p.visible = i < plan.cost - s.wood; });
+  if (runProps) runProps.visible = s.day === 1;
   let cameraDist;
   if(onDeck&&s.day>=2){
    // Na žebříku používáme skutečnou výšku místo patra před výstupem/sestupem.
@@ -658,7 +659,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
    a.spine_01[0] = .28 * bend; a.head[0] = .15 * sit;
   } : null;
   if (anim) { const f = dbg && dbg.pose;
-   body.position.y = anim.update({x: s.x + (f === 'run' ? s.time * 3.2 : 0), z: s.z, dt, moving: s.moving || f === 'run', climbing: s.climbing || (f === 'climb' ? .5 : 0), climbPhase: f === 'climb' ? s.time * 4.2 : (s.climbing || 0) * 1.94 * 2 * Math.PI * 1.6, harvesting: s.harvesting || f === 'pick', working: s.working || f === 'work', pose: sleepPose || (s.day === 1 && s.intro && s.intro.look > 0 ? a => { const q = Math.min(1, s.intro.look * 3); a.head[1] = 1.05 * q; a.spine_02[1] = .45 * q; } : null)}) * .86 + .016; } // soles sit 1.5 cm under the model origin
+   body.position.y = anim.update({x: s.x + (f === 'run' ? s.time * 3.2 : 0), z: s.z, dt, moving: s.moving || f === 'run', climbing: s.climbing || (f === 'climb' ? .5 : 0), climbPhase: f === 'climb' ? s.time * 4.2 : (s.climbing || 0) * 1.94 * 2 * Math.PI * 1.6, harvesting: s.harvesting || f === 'pick', working: s.working || f === 'work', pose: sleepPose || (s.day === 1 && window.EscapeRun ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (s.day === 1 && window.EscapeRun ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
   else { body.position.y = Math.abs(stride) * .045; } if (!anim) legs.forEach((l, i) => l.rotation.x = (i ? 1 : -1) * stride * .54); arms.forEach((a, i) => a.rotation.x = (i ? -1 : 1) * stride * .45 - (s.climbing ? 1.06 : 0));
   body.rotation.x = -Math.PI / 2 * lie;
   if (sit) { body.position.y += -.5 * bend + (s.day>=2&&s.d2.beds?.37:.145) * lie; body.position.z = .68 * lie; }

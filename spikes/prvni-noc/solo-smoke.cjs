@@ -18,7 +18,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  const look=()=>p.evaluate(()=>{const st=document.body.dataset.stage,d1=!/^d\d/.test(st||'');
   const buttons=[...document.querySelectorAll('#commands button')].filter(b=>!b.hidden&&!b.disabled&&b.offsetParent).map(b=>b.textContent.trim());
   const base={stage:st,buttons,hint:document.getElementById('hint').textContent,objective:document.getElementById('objective').textContent};
-  if(d1){const f=firstNight();return {...base,d1:true,x:f.x,z:f.z,points:f.points};}
+  if(d1){const f=firstNight();return {...base,d1:true,x:f.x,z:f.z,points:f.points,target:f.target};}
   const s=secondDay();
   // lávky, které hráč vidí: konce v jeho patře a směr na druhou stranu
   const bridges=BridgeWalk.bridges(s),ends=bridges.flatMap(b=>[[b.a,b.b],[b.b,b.a]]).filter(([e])=>e.level===s.level).map(([e,o])=>({at:e.pos,to:o.pos}));
@@ -30,7 +30,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  const click=async label=>{await release();clicks.push(((Date.now()-t0)/1000|0)+' '+label);await p.getByRole('button',{name:label,exact:true}).first().click({timeout:3000}).catch(()=>{});};
  // Návrháře jsou volitelné panely a nepředstavují krok automatického průchodu úvodní kampaní.
  const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
- const log=[],deaths=[];let lastKey='',lastProgress=Date.now(),lastPos=null,stuckSince=0,side=0,t0=Date.now(),day1Leg=0,shotDay=0,tdOpened=0,tdClicks=0,crossing=null;
+ const log=[],deaths=[];let lastKey='',lastProgress=Date.now(),lastPos=null,stuckSince=0,side=0,t0=Date.now(),shotDay=0,tdOpened=0,tdClicks=0,crossing=null;
  const progressKey=v=>JSON.stringify([v.stage,v.day,v.stage2,v.inv,v.d2&&{...v.d2,grow:Math.floor((v.d2.grow||0)*2)}]);
  try{
   while(true){
@@ -44,12 +44,12 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    if(v.day&&v.day!==shotDay&&process.env.SHOTS){shotDay=v.day;await p.screenshot({path:`${process.env.SHOTS}/solo-den${v.day}.png`});}
    // ---- den 1: značka útěku a prken ----
    if(v.d1){
-    if(v.stage==='caught'){deaths.push('den1');await click('Zkusit znovu').catch(()=>{});await p.locator('#restart').click().catch(()=>{});day1Leg=0;await p.waitForTimeout(300);continue;}
+    if(v.stage==='caught'){deaths.push('den1');await click('Zkusit znovu').catch(()=>{});await p.locator('#restart').click().catch(()=>{});await p.waitForTimeout(300);continue;}
+    if(v.buttons.some(x=>/^Podržet E/.test(x))){await release();clicks.push('držet E');await p.keyboard.down('e');await p.waitForFunction(()=>firstNight().climbed||document.body.dataset.stage!=='escape',null,{timeout:5000}).catch(()=>{});await p.keyboard.up('e');continue;}
     if(v.buttons.length&&v.stage!=='search'&&v.stage!=='settling'){await click(v.buttons[0]);await p.waitForTimeout(250);continue;}
-    const route=['utek1','utek2','utek3','utek4','start','run1','run2','escape','wood'];let g=null;
-    if(v.stage==='escape'){g=v.points[route[day1Leg]];if(Math.hypot(g[0]-v.x,g[2]-v.z)<1.2&&day1Leg<route.length-1)day1Leg++;}
-    else if(v.points[v.stage])g=v.points[v.stage];
-    if(g&&Math.hypot(g[0]-v.x,g[2]-v.z)>.35)await steer(g[0]-v.x,g[2]-v.z);else await release();
+    // jen podle toho, co hráč vidí: značka cíle a rada v panelu (počkat za kmenem)
+    const g=v.target,near=g?Math.hypot(g[0]-v.x,g[2]-v.z):0;
+    if(g&&near>(/počkej|nehni/i.test(v.hint)?.5:.35))await steer(g[0]-v.x,g[2]-v.z);else await release();
     await p.waitForTimeout(120);continue;}
    // ---- den 2+: smrt, boj, jídlo, značka, akce ----
    if(v.dead){if(!deaths.length||deaths.at(-1)!==v.day+':'+v.hint)deaths.push(v.day+': '+v.objective);await release();await p.waitForTimeout(500);continue;}
