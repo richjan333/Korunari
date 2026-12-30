@@ -135,7 +135,8 @@
  // Atomicky jednou za den: c.morningDay = den, za který už bonus proběhl (uloží se se hrou, takže ani načtení savu ho nezopakuje).
  function morning(s) { const c = ensure(s), msgs = [], inv = s.inv || {};
   if (c.morningDay === s.day) return msgs; c.morningDay = s.day;
-  for (const m of c.members) switch (m.id) {
+  const Dep = typeof module !== 'undefined' ? require('./depot.js') : window.Depot; // nemocný odpočívá
+  for (const m of c.members) if (!Dep?.sick(s, m.id)) switch (m.id) {
    case 'hruby': if (s.zdravi < 100) { s.zdravi = Math.min(100, s.zdravi + 15); msgs.push('Doktor Hrubý ti ošetřil rány.'); } break;
    case 'vera': if (s.sytost < 100) { s.sytost = Math.min(100, s.sytost + 10); msgs.push('Věra ti připravila teplou snídani.'); } break;
    // Jirka už nepřičítá „virtuální“ klády: skutečně chodí pro dřevo (member-work.js) a nosí je Martě; tady nic.

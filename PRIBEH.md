@@ -28,11 +28,15 @@ Začne nejdřív dva dny po dohodě s Liborem. Dokud ji hráč neřeší, hra b�
 
 Závěr: u jednoho čísla hlas pokaždé jen mlčí. Je to strom u skladu na kraji města.
 
-## Kapitola 9: Ticho ve skladu (návrh)
-- **Potřeba:** osada má nemocného a doktoru Hrubému došly léky. Ota ví, kde jsou: ve skladu, který hlídal.
-- **Hra:** celodenní výprava s Otou. Předem se volí, co vzít: jídlo, světlo, nebo prázdný batoh na kořist.
-- **Rozhodnutí:** Ota kdysi zavřel vrata a nechal lidi venku. Říct to osadě (nálada klesne, později stoupne víc), nebo mlčet (Ota hlídá lépe, ale jednou to vyjde najevo).
-- **Změna:** ošetřovna a skutečná noční hlídka.
+## Kapitola 9: Ticho ve skladu (hotovo, `depot.js`)
+Začne nejdřív dva dny po zaměření třetího hlasu. Dokud ji hráč neřeší, hra běží dál.
+1. **Potřeba:** někdo v osadě má horečku a léky došly. Nemocný jen nepracuje ve své roli a má náladu −10, dokud nedostane léky. Nikdo neumře ani neodejde.
+2. **Výprava:** od rozcestníku na východním okraji mapy, za potokem. Vezme 30 % dne a 25 % sytosti, vyrazit jde jen v první půlce dne. Volí se jedna výbava: *jídlo* (1 porce, cesta vezme jen 10 % sytosti), *světlo* (1 kláda, po špatných dveřích jde hledat dál týž den), *prázdný batoh* (2 dávky léků navíc, plachta, 4 hřebíky, 2 součástky).
+3. **Sklad:** vrata (rampa +8 % dne, pod vraty −15 % zdraví, s Otou klíč zdarma) a troje dveře s nápovědou od Oty nebo ze zápisníku. Omyl jde další den zopakovat.
+4. **Rozhodnutí:** Ota kdysi nechal jedenáct lidí za vraty. *Říct to* (nálada −6, za 3 dny +12), nebo *mlčet* (Ota na hlídce dá obraně bod navíc, za 6 dní to vyjde najevo a nálada klesne o 10). Bez Oty totéž přes zápisník.
+5. **Změna natrvalo:** ošetřovna na předním okraji dílny (6 prken, 4 hřebíky, 1 plachta). Občasná rýma trvá 1 den místo 3 (s doktorem Hrubým bez ošetřovny 2) a hráč se nahoře hojí dvakrát rychleji.
+
+Závěr: lidé za vraty tehdy přežili a šli na sever. Strom u skladu je suchý a z dvanáctky s dílnou začíná padat jehličí.
 
 ## Kapitola 10: Les si pamatuje (návrh)
 - **Potřeba:** stromy s čísly z rádia začínají prosychat, i ten s dílnou.
@@ -45,4 +49,4 @@ Závěr: u jednoho čísla hlas pokaždé jen mlčí. Je to strom u skladu na kr
 - **Tři závěry podle rozhodnutí:** *Jedna osada* (všichni spolu), *Dvě světla* (spojenci, každý doma), *Volání dál* (automat vysílá náš vzkaz a přicházejí další).
 
 ## Doporučené pořadí
-Kapitoly 7 a 8 jsou hotové. Další je 9, která navazuje na obranu osady a na ticho u skladu.
+Kapitoly 7, 8 a 9 jsou hotové. Další je 10, která navazuje na usychající dvanáctku.

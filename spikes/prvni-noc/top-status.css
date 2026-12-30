@@ -115,3 +115,5 @@ body.designer-open #top-status,body.wires-open #top-status,body.beams-open #top-
  body.status-bar-ready #community-dialog .cd-actions button{flex-basis:7.5rem;padding-inline:8px}
 }
 @media(prefers-reduced-motion:reduce){.top-status-meter i{transition:none}}
+/* Od 1180 px: dialog stojí nad tlačítkem Osada v levém dolním rohu. */
+@media(min-width:1180px){body.status-bar-ready #community-dialog{bottom:calc(env(safe-area-inset-bottom,0px) + 56px)}}

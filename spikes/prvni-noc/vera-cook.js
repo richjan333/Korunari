@@ -27,6 +27,7 @@
   if(!C.isDay(s)||ctx.blocked||ctx.dead){stop(m);m.veraStatus=!C.isDay(s)?'Čeká na ráno.':'Čeká, až bude moci pracovat.';return false;}
   const R=typeof module!=='undefined'?require('./roles.js'):window.Roles,role=R?.active(s,'vera');
   if(R?.cookedToday(s,'vera')||role&&!['volno','kuchyne'].includes(role)){stop(m);m.veraStatus=role==='kuchyne'?'Dnes už uvařila pro osadu.':'Dnes má jinou práci.';return false;}
+  if((typeof module!=='undefined'?require('./depot.js'):window.Depot)?.sick(s,'vera')){stop(m);m.veraStatus='Stůně a odpočívá.';return false;}
   if(c.veraCookDay===s.day){stop(m);m.veraStatus='Dnes už upekla bramboru.';return false;}
   const station=ctx.station;
   if(!stationReady(s,station)){stop(m);m.veraStatus=!station&&!cauldronReady(s)?'Čeká na kotlík na ohništi.':'Čeká na zapálený kotlík a palivo.';return false;}

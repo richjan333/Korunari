@@ -187,6 +187,7 @@
   if(window.Scrap)Scrap.migrate(st); // šrot a světlušky: denní stavy se zkontrolují, poškozené se zahodí, zásoby se nikdy nepřipisují
   if(window.Story)Story.migrate(st);
   if(window.Voice)Voice.migrate(st);
+  if(window.Depot)Depot.migrate(st);
   if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
   if(window.Trader)Trader.migrate(st); // obchodník: jen denní limity výměn
   if(window.Defense)Defense.migrate(st); // obrana: starý save dostane rozvrh s předstihem, poškozený stav se vyčistí
@@ -209,6 +210,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
  if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;
  Object.defineProperty(sites,'visitor',{enumerable:true,get:()=>{const v=s.d2?.community?.visitor;return v?.stage==='waiting'?[v.x,0,v.z]:null;}});
  if(window.Voice)Object.defineProperty(sites,'voiceMount',{enumerable:true,get:()=>s.d2&&Voice.nextMount(s)?.at||null});
+ if(window.Depot){Depot.setFast(fast);Object.defineProperty(sites,'patient',{enumerable:true,get:()=>{const a=s.d2&&Depot.actor(s);return a?[a.x,a.y,a.z]:null;}});}
  for(const k of ['garden','plant','waterGarden'])Object.defineProperty(sites,k,{enumerable:true,get:()=>C.gardenPlace(s).site});
  // Po stavbě vlastní plošiny se spí ve vlastní posteli, dílna zůstane volná.
  Object.defineProperty(sites,'sleep',{enumerable:true,get:()=>s.d2?.ownBed?.pos||(s.d2?.playerDeck&&s.d2.beds?BL.decks.player.bedSite:points.sleep)});
@@ -355,6 +357,11 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
     if(Voice.check(s,'listen').ok)add(Voice.labels.listen,()=>{const r=Voice.apply(s,'listen');openDialog({mode:'result',title:'Čísla',text:r.ok?r.text:r.reason});});
     if(Voice.check(s,'focus').ok)add(Voice.labels.focus,()=>openDialog({mode:'voice',pos:{x:s.x,z:s.z,level:s.level}}));}
    if(d.voice.stage===2)for(const op of [d.voice.antennas?.length<Voice.NEED?'antenna':'take','raise'])if(Voice.check(s,op).ok)add(Voice.label(s,op),()=>{clear();say(Voice.apply(s,op));});}
+  // Kapitola „Ticho ve skladu“ (depot.js): výprava z okraje mapy, léky pro nemocného, ošetřovna na dílně.
+  if(window.Depot&&d.depot?.stage&&!d.job&&!d.talking&&C.isDay(s)){const q=d.depot,say=t=>say2('Ty',t,6500);
+   if(q.stage===1&&!s.level&&near(sites.depotRoad,1.6))add(q.trip?Depot.labels.resume:Depot.labels.road,()=>{clear();const r=Depot.check(s,'road');if(r.ok)openDialog({mode:'depot',pos:{x:s.x,z:s.z,level:s.level}});else say(r.reason);});
+   const a=Depot.actor(s);if(a&&!s.climbing&&!s.down&&(a.level||0)===s.level&&Math.hypot(a.x-s.x,a.z-s.z)<1.6&&Depot.check(s,'treat').ok)add(Depot.treatLabel(s),()=>{clear();const r=Depot.treat(s);if(r.ok&&r.first)openDialog({mode:'result',title:'Horečka klesla',text:r.text});else say(r.ok?r.text:r.reason);});
+   if(q.stage===3&&near(sites.infirmary,1)&&Depot.check(s,'build').ok)add(Depot.labels.build,()=>{clear();const r=Depot.build(s);if(!r.ok){say(r.reason);return;}const ep=Depot.epilogue(s);q.seen=true;d.depot.seen=true;openDialog({mode:'result',title:ep.title,text:r.text+'\n\n'+ep.text});});}
   if(window.Defense&&!s.level&&!d.job&&!d.talking)for(const [id,q] of Object.entries(Defense.PARTS))if(near(q.pos,1)&&Defense.check(s,id).ok)add(Defense.label(s,id),()=>{clear();const r=Defense.apply(s,id);say2('Ty',r.ok?r.text:r.reason,5000);});
   if(wiresUI&&d.wheel&&!d.job&&!d.talking&&!C.isRest(s)&&(near(sites.wheel,2.2)||Wires.terminals(s).some(t=>t.id!=='wheel'&&near(t.pos,1.6))))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
@@ -836,7 +843,7 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
  // Food work uses the same harvest and shelf state as the player; cargo stays in d2.foodWork.
  function foodWorkContext(m){
   const ready=st=>!!(st.d2.garden&&st.d2.grow>=1&&!st.d2.harvested);
-  return {blocked:!!(dlgState&&dlgState.id===m.id)||!!(s.d2.job&&s.d2.job.actor===m.id),dead:!!s.d2dead,move:memberWorkMove,
+  return {blocked:!!(dlgState&&dlgState.id===m.id)||!!(s.d2.job&&s.d2.job.actor===m.id)||!!(window.Depot?.sick(s,m.id)&&!FoodWork.cargo(s,m.id)),dead:!!s.d2dead,move:memberWorkMove,
    select:(st,_m,job)=>job==='gather'&&ready(st)?{id:'garden',at:C.gardenPlace(st).site.slice(),level:C.gardenPlace(st).level}:FoodWork.sourceSelect(st,job),
    available:(st,_m,t,job)=>t?.id==='garden'?job==='gather'&&ready(st):FoodWork.sourceAvailable(st,t,job),
    take:(st,_m,t,job)=>{if(t?.id!=='garden')return FoodWork.sourceTake(st,t,job);if(job!=='gather'||!ready(st))return null;st.d2.harvested=true;return {item:'brambory',count:4};},
@@ -928,6 +935,7 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   C.setHauler(false); // Marta počká s instalací jen na pomocníka, který je právě dostupný (nastaví ho memberUpdate)
   for(const m of c.members)memberUpdate(m,dt);
   for(let i=leavers.length-1;i>=0;i--){const L=leavers[i];if(moveToward(L,comFrom,dt,comSpeed())||(L.t+=dt)>40)leavers.splice(i,1);}
+  if(dlgState?.mode==='depot'&&!C.isDay(s))closeDialog();
   if(dlgState&&dlgState.mode!=='result'){const e=dlgState.mode==='visitor'?c.visitor:dlgState.mode==='member'?c.members.find(m=>m.id===dlgState.id):dlgState.pos;
    const far=dlgState.mode==='bed'?(s.level!==dlgState.level||Math.hypot(s.x-dlgState.pos[0],s.z-dlgState.pos[2])>2.2):!e||e.level!==s.level||dist2(e,s)>3.6||(dlgState.mode==='visitor'&&atNight());
    if(far||s.climbing||s.upperClimb||s.bridgeWalk||(dlgState.mode==='trade'&&!Trader.present(s)))closeDialog();}
@@ -971,7 +979,7 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
     btn('Promiň, nemáme místo',()=>{const v2=c.visitor;if(v2)leavers.push({...v2,key:'l',moving:true,t:0,stage:undefined});Com.decline(s,k.id);
     dlgState={mode:'result',text:k.lines.refuse+'\n\n'+k.name+' odchází do lesa. Může se časem vrátit.',title:k.name+' odchází'};renderDialog();},false),btn('Ještě se rozmyslím',closeDialog));}
   else if(st.mode==='member'){const m=c.members.find(x=>x.id===st.id),k=m&&Com.byId(m.id);if(!k){closeDialog();return;}const bv=bedView(m);
-   kids.push(head(k),el('p','Osobnost: '+k.personality,'cd-trait'),skillList(k),el('p',bv?`Spí: ${slotText(bv.slot)}.`:'Zatím nemá lůžko.','cd-status'),el('p',comLine(Com.status(s)),'cd-status'));
+   kids.push(head(k),el('p','Osobnost: '+k.personality,'cd-trait'),skillList(k),el('p',bv?`Spí: ${slotText(bv.slot)}.`:'Zatím nemá lůžko.','cd-status'),el('p',comLine(Com.status(s)),'cd-status'));if(window.Depot?.sick(s,m.id))kids.push(el('p','Stůně a odpočívá. Do práce se vrátí, až se uzdraví.','cd-why'));
    if(m.id!=='kaja'&&window.FoodWork){const w=s.d2.foodWork?.[m.id];kids.push(el('p',`Práce: ${w?.job==='gather'?'sběr kořínků a sklizeň brambor':w?.job==='hunt'?'lov':window.Roles?Roles.ROLES[Roles.roleOf(s,m.id)].toLowerCase()+' (mění se v panelu Osada)':'běžná práce'}${w?.cargo?' · nese jídlo do regálu':''}. Každý zdroj lze využít jednou denně.`,'cd-status'));
     for(const [label,job] of [['Sbírat kořínky a sklízet brambory','gather'],['Lovit','hunt'],['Běžná práce',null]])acts.append(btn(label,()=>{const result=FoodWork.assign(s,m.id,job);if(!result.ok)dlgState.note='Nejdřív musí donést jídlo do regálu.';renderDialog();}));if(st.note)kids.push(el('p',st.note,'cd-why'));}
    const free=Com.freeBeds(s);if(free.length)acts.append(btn('Přiřadit jiné lůžko',()=>{dlgState={mode:'assign',id:m.id};renderDialog();}));
@@ -992,6 +1000,10 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
    for(const p of f.places)acts.append(btn(`${p.name}: ${p.text}${p.wrong?' (tam ne)':''}`,()=>{const r=Voice.apply(s,'focus',p.id),ep=r.hit?Voice.epilogue(s):null;if(ep)s.d2.voice.seen=true;
     dlgState={mode:'result',title:ep?ep.title:'Šum',text:(r.ok?r.text:r.reason)+(ep?'\n\n'+ep.text:'')};renderDialog();},p.wrong));
    acts.append(btn('Ještě poslouchat',closeDialog));}
+  else if(st.mode==='depot'){const v=window.Depot?.view(s);if(!v){closeDialog();return;}
+   kids.push(el('h2',v.title),...v.text.map(t=>el('p',t,'cd-say')));if(st.note)kids.push(el('p',st.note,'cd-why'));
+   for(const c of v.choices)acts.append(btn(c.label+(c.reason?` (${c.reason})`:''),()=>{const r=Depot.choose(s,c.id);dlgState=r.end?{mode:'result',title:r.title,text:r.text}:{...st,note:r.ok?r.text:r.reason};renderDialog();},!c.ok));
+   if(!s.d2.depot.trip)acts.append(btn('Ještě ne',closeDialog));}
   else if(st.mode==='trade'){kids.push(...tradeView(st));acts.append(btn('Zavřít',closeDialog));}
   else{kids.push(el('h2',st.title||''));for(const para of String(st.text||'').split('\n\n'))kids.push(el('p',para,'cd-say'));kids.push(el('p',comLine(Com.status(s)),'cd-status'));acts.append(btn('Zavřít',closeDialog));}
   dlg.setAttribute('aria-label',st.mode==='trade'?'Obchod s pocestným':'Rozhovor s přeživším');dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
@@ -1082,8 +1094,9 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
 function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const r=10+((seed*7+k)%4),x=s.x+Math.cos(a+k*.8)*r,z=s.z+Math.sin(a+k*.8)*r;
   if(x>WORLD[0]+.5&&x<WORLD[2]-.5&&z>WORLD[1]+.5&&z<WORLD[3]-.5)return [x,z];}return [clamp(s.x+10,WORLD[0]+.5,WORLD[2]-.5),clamp(s.z+10,WORLD[1]+.5,WORLD[3]-.5)];}
  function hurt(n,why){if(s.d2dead)return;s.zdravi=Math.max(0,s.zdravi-n);s.hurt=.45;if(s.zdravi<=0){s.d2dead=fast?3:6;s.deathWhy=why;}}
+ const onTrip=()=>dlgState?.mode==='depot'&&!!s.d2?.depot?.trip; // výprava do skladu: hráč je pryč z mapy, krysy ani klávesy na něj nemůžou
  function updateThreats(dt){
-  const d=s.d2,onGround=!s.level&&!s.climbing&&!s.down&&!s.d2dead;
+  const d=s.d2,onGround=!s.level&&!s.climbing&&!s.down&&!s.d2dead&&!onTrip();
   const night=atNight();
   // krysy: první se objeví, jakmile hráč nese první klády; max 2 naráz
   if(!night&&onGround){
@@ -1128,9 +1141,9 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   if(s.d2dead){if(rollbackFailed)return;const left=Math.max(0,s.d2dead-dt);if(left)s.d2dead=left;else if(!resetDay2())rollbackFailed=true;return;}
   s.sytost=Math.max(0,s.sytost-(fast?C.HUNGER_RATE_FAST:C.HUNGER_RATE)*dt);
   if(s.sytost<=0){s.d2dead=fast?3:6;s.deathWhy='Umřel jsi hlady.';}
-  if(s.level&&s.day>=2&&!atNight()&&s.zdravi<100)s.zdravi=Math.min(100,s.zdravi+dt*2); // nahoře se hojí
+  if(s.level&&s.day>=2&&!atNight()&&s.zdravi<100)s.zdravi=Math.min(100,s.zdravi+dt*2*(window.Depot?.healRate(s)||1)); // nahoře se hojí
   if(s.nap){s.nap+=dt;if(s.nap>=3){s.nap=0;d.fatigue=Math.max(0,d.fatigue-.2);}}
-  else if(C.isRest(s)||playerJob){}
+  else if(C.isRest(s)||playerJob||onTrip()){}
   else if(s.ladderWalk){const dx=jx+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),dz=jz+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));const [,wz]=art.cameraMovement?.(dx,dz)||[.786*dx+.618*dz,-.618*dx+.786*dz],old=s.y;UpperBuild.move(s,-wz*dt*1.25/Math.max(1,Math.hypot(dx,dz)));s.moving=Math.abs(s.y-old)>.0005;}
   else if(s.upperClimb){const c=s.upperClimb,w=wingOf(c.wing||2)||wings0[2],[a,b]=w.ladder,bridge=w.kind==='bridge';
    const dur=bridge?Math.max(1.1,Math.hypot(b[0]-a[0],b[2]-a[2])/1.7):Math.max(.68,Math.abs(b[1]-a[1])*.9);
