@@ -255,3 +255,50 @@ body:has(#settings:not([hidden])) #camera-controls{visibility:hidden;pointer-eve
 @media(max-width:650px){#treedeck{left:0;right:0;bottom:0;transform:none;width:auto;padding:8px 12px max(10px,env(safe-area-inset-bottom));border-width:1px 0 0;max-height:50vh}}
 @media(max-width:650px){#treedeck .floors-title{font-size:17px}}
 #treedeck .td-opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#treedeck .td-opts button{display:inline-flex;align-items:center;gap:6px;min-width:44px;justify-content:center}#treedeck .td-dims{margin-top:8px;gap:10px}#treedeck .td-dims>button{white-space:nowrap}#treedeck .td-dims span{display:inline-flex;align-items:center;gap:4px;font-size:.88rem}#treedeck .td-field{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.9rem}#treedeck select{min-height:40px;flex:1;background:var(--panel);color:var(--ink);border:1px solid var(--edge);padding:4px 8px}
+
+/* ===== Jednotný vzhled: tmavé mořené dřevo, krémový papír, jantar ===== */
+:root{
+ --ink:#f3e8ca;--dim:#d3c29c;--gold:#efbd62;--edge:#8a7050;--panel:#261c14f2;
+ --wood:#261c14;--wood-raised:#3a2b1d;--wood-hover:#4a3724;--wood-deep:#150f0a;
+ --edge-soft:#8a705066;--on-gold:#251a0c;--danger:#ffa488;--ok:#b9dd93;
+ --radius:6px;--radius-sm:4px;--shadow:0 8px 22px #0d080499,inset 0 1px 0 #f3e8ca14;
+ --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;
+ --grain:repeating-linear-gradient(180deg,transparent 0 27px,#0000002e 27px 28px,#f3e8ca08 28px 29px);
+ --serif:Georgia,'Times New Roman',serif;
+}
+.mission,.controls,#settings,#designer,#wires,#beams,#floors,#treedeck,#spans,#expedition,#stocks,#community-dialog,#build-need{
+ color:var(--ink);background:var(--grain),var(--panel);border:1px solid var(--edge);border-radius:var(--radius);box-shadow:var(--shadow)}
+#build-need{border-left:4px solid var(--gold)}
+#campaign-menu,#campaign-guide,#marta-queue,#campaign-goal{color:var(--ink);background:var(--panel);border-color:var(--edge);border-radius:var(--radius)}
+h2,#designer .designer-title,#wires .wires-title,#beams .wires-title,#spans .wires-title,#floors .floors-title,#treedeck .floors-title,#expedition h2,#stocks h2{font-family:var(--serif);color:var(--ink)}
+button,#floors button,#treedeck button{background:var(--wood-raised);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius-sm)}
+button:not(:disabled):hover,#floors button:not(:disabled):hover,#treedeck button:not(:disabled):hover{background:var(--wood-hover);border-color:var(--gold)}
+button[aria-pressed=true],#floors button[aria-pressed=true],#treedeck button[aria-pressed=true]{background:var(--wood-hover);border-color:var(--gold);color:var(--gold);box-shadow:inset 0 -3px 0 var(--gold)}
+#action,#action:not(:disabled):hover{background:var(--gold);color:var(--on-gold);border-color:#ffdc99}
+#action:not(:disabled):hover{background:#f9ce7d}
+#action:disabled{opacity:1;background:var(--wood-raised);color:var(--ink);border:1px dashed var(--gold)}
+#floors .floors-done,#treedeck .floors-done,#wires .wires-done,#beams .wires-done,#spans .wires-done,#designer .designer-done{border-color:var(--gold);color:var(--gold)}
+select,input[type=text],#profileName{background:var(--wood-deep);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius-sm)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,#campaign-menu>summary:focus-visible{outline:2px solid #ffe7ac;outline-offset:2px}
+footer .mission .d2say{border-radius:var(--radius-sm)}
+#npc-chat .npc-bubble{background:#261c14e6;color:var(--ink);border:1px solid var(--edge-soft)}
+#community-dialog{padding:var(--sp-3) var(--sp-4) var(--sp-3)}
+#community-dialog h2{font-family:var(--serif);font-size:1.4rem}
+#community-dialog h2 small,#community-dialog .cd-trait{color:var(--dim)}
+#community-dialog .cd-status{color:var(--ink)}#community-dialog .cd-why{color:var(--danger)}
+#community-dialog .cd-actions{background:var(--wood);padding-bottom:var(--sp-2)}
+#community-dialog .cd-actions button{line-height:1.25;border-radius:var(--radius-sm)}
+
+#stocks tr.nula{opacity:1}#stocks tr.nula th,#stocks tr.nula td,#stocks tr.nula b{color:#ac9c7c}
+@media(min-width:900px){
+ /* Akční lišta: stejně široká tlačítka, hlavní akce přes celou šířku, dlouhé popisky se zalomí. */
+ footer .controls{width:min(372px,100%);padding:var(--sp-3);box-sizing:border-box}
+ footer .actions{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}
+ footer .actions button{width:100%;min-width:0;min-height:46px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:6px 10px}
+ footer .actions #action{min-height:52px;font-size:15px}
+ footer #nearby-actions{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:var(--sp-2);max-width:none}
+ footer #nearby-actions:empty{display:none}
+ footer #nearby-actions button:last-child:nth-child(odd){grid-column:1/-1}
+ footer #nearby-actions button{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){#arrow i{animation:none}.d2bar i,.sp-bar i,#splash{transition:none}}

@@ -58,3 +58,51 @@ body.designer-open #top-status,body.wires-open #top-status,body.beams-open #top-
  body.status-bar-ready footer{left:calc(var(--hud-width) + var(--hud-menu) + 10px);justify-content:flex-end}
  body.status-bar-ready #commands{min-width:0;max-width:100%}
 }
+
+/* ===== Vzhled: mořené dřevo, ikony, ukazatele a karta cíle (rozložení výše se nemění). ===== */
+.top-status-icon,.top-status-meter,.top-status-warn,.stat-icon{display:none}
+@media(min-width:900px){
+ body{--hud-width:236px;--hud-face:var(--wood);--hud-key:var(--edge);--hud-rule:#8a705066}
+ .hud-rail{background:var(--grain),var(--hud-face);box-shadow:var(--shadow)}
+ .hud-brand{letter-spacing:.02em;color:var(--gold)}
+ #left-hud h2:not(#objective){color:var(--gold);font:700 14px/1.2 var(--serif)}
+ .hud-scroll{display:flex;flex-direction:column;padding-block:12px}
+ .hud-scroll>*{flex:none}
+ /* Úkol je nahoře a nejvýraznější. */
+ #left-hud .mission{order:-1;margin:0 -5px 14px;padding:11px 11px 12px;background:var(--wood-raised);border:1px solid var(--edge);border-left:4px solid var(--gold);border-radius:var(--radius);box-shadow:var(--shadow)}
+ #left-hud .mission .eyebrow{font-size:11px}
+ #left-hud #objective{font-size:21px;line-height:1.15;margin:5px 0 7px}
+ #left-hud .mission p#hint{font-size:14px;line-height:1.42;color:var(--ink);max-width:none}
+ #left-hud #build-need{margin:14px 0 0}
+ .settlement-row{align-items:center;font-size:13px}
+ .settlement-row.unavailable{display:none}
+ #settlement-status:not(:has(.settlement-row:not(.unavailable))){display:none}
+ #settlement-status dt{display:flex;align-items:center;gap:7px}
+ .stat-icon{display:block;width:16px;height:16px;color:var(--gold)}
+ #left-hud .top-status-item{display:grid;grid-template-columns:17px auto 1fr auto;grid-template-areas:"icon label warn value" ". meter meter meter";align-items:center;column-gap:6px;row-gap:2px;padding:3px 0}
+ #left-hud .top-status-item[hidden]{display:none}
+ #left-hud .top-status-label{grid-area:label}
+ #left-hud .top-status-item b{grid-area:value;justify-self:end}
+ .top-status-icon{display:block;grid-area:icon;width:17px;height:17px;color:var(--gold)}
+ .top-status-meter{display:block;grid-area:meter;height:6px;background:var(--wood-deep);border:1px solid var(--edge-soft);border-radius:3px;overflow:hidden}
+ .top-status-meter i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
+ [data-item="health"] .top-status-meter i{background:#d9785a}
+ [data-item="food"] .top-status-meter i{background:var(--ok)}
+ [data-item="fatigue"] .top-status-meter i{background:#c8b58c}
+ /* Slabý stav: slovo, rám a šrafování – ne jen barva. */
+ .top-status-warn:not(:empty){display:block;grid-area:warn;justify-self:end;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--on-gold);background:var(--danger);border-radius:3px;padding:1px 4px}
+ #left-hud .top-status-item.low b{color:var(--danger)}
+ .top-status-item.low .top-status-meter{border-color:var(--danger)}
+ .top-status-item.low .top-status-meter i{background:repeating-linear-gradient(135deg,var(--danger) 0 4px,#7d2f1f 4px 7px)}
+ #left-hud #campaign-menu,#left-hud #campaign-menu-body{color:var(--ink)}
+}
+@media(min-width:1600px){
+ body{--hud-width:264px}
+ #left-hud #objective{font-size:23px}
+ #left-hud .mission p#hint{font-size:15px}
+}
+/* Rozhovor stojí mezi levou lištou a akcemi, ne přes ně. */
+@media(min-width:1180px){
+ body.status-bar-ready #community-dialog{left:calc(var(--hud-width) + 12px);right:412px;width:auto;max-width:36rem;margin-inline:auto;transform:none}
+}
+@media(prefers-reduced-motion:reduce){.top-status-meter i{transition:none}}
