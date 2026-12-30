@@ -14,7 +14,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  const fs=require('node:fs'),SAVE=process.env.SAVE,KEY='korunari.prvniNoc.save',prior=SAVE&&fs.existsSync(SAVE)?JSON.parse(fs.readFileSync(SAVE,'utf8')):null;
  const press=async name=>{await p.getByRole('button',{name,exact:true}).first().click({timeout:3000}).catch(()=>{});};
  const closeSettings=async()=>{if(await p.locator('#settings').isVisible())await p.locator('#settingsClose').click({timeout:3000}).catch(()=>{});};
- if(prior){await p.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,prior.save]);await press('Nastavení');await press('Načíst hru');await p.getByRole('status').filter({hasText:'Hra načtena'}).waitFor({timeout:8000});await closeSettings();}
+ if(prior){await p.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,prior.save]);await p.locator('#gear').click();await p.locator('#loadGame').click({timeout:8000});await p.waitForTimeout(500);const msg=await p.locator('#saveStatus').innerText();console.log('Načtení:',msg);assert.match(msg,/Hra načtena/);await closeSettings();}
  const O=[640,450];let held=false;
  async function steer(dx,dz){const n=Math.hypot(dx,dz);if(n<1e-6)return release();const mx=O[0]+Math.round(52*(.786*dx-.618*dz)/n),my=O[1]+Math.round(52*(.618*dx+.786*dz)/n);
   if(!held){await p.mouse.move(...O);await p.mouse.down();held=true;}await p.mouse.move(mx,my);}
@@ -34,12 +34,12 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  const clicks=[];
  const click=async label=>{await release();clicks.push(((Date.now()-t0)/1000|0)+' '+label);await p.getByRole('button',{name:label,exact:true}).first().click({timeout:3000}).catch(()=>{});};
  // Návrháře jsou volitelné panely a nepředstavují krok automatického průchodu úvodní kampaní.
- const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Obchodovat|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
+ const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Obchodovat|Cesta ke skladu na kraji města|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
  const log=[],deaths=[];let wasDead=false,lastKey='',lastProgress=Date.now(),lastPos=null,stuckSince=0,side=0,t0=Date.now(),shotDay=0,tdOpened=0,tdClicks=0,crossing=null;
  const progressKey=v=>JSON.stringify([v.stage,v.day,v.stage2,v.inv,v.d2&&{...v.d2,energy:0,community:v.d2.community?.members,grow:Math.floor((v.d2.grow||0)*2)}]);
  // ---- finále: milníky, návrhář, kabely, příchozí, role – jen skutečnými tlačítky ----
  const miles={};let roleSig='',designTry=0,goTo=null,lastWire=0,beat=0;const before=prior?.s||0;Object.assign(miles,prior?.miles||{});
- async function persist(){if(!SAVE)return;await release();await press('Nastavení');await press('Uložit hru');await p.waitForTimeout(200);const save=await p.evaluate(k=>localStorage.getItem(k),KEY);await closeSettings();if(save)fs.writeFileSync(SAVE,JSON.stringify({save,miles,s:sec()}));}
+ async function persist(){if(!SAVE)return;await release();await p.locator('#gear').click({timeout:3000}).catch(()=>{});await p.locator('#saveGame').click({timeout:3000}).catch(()=>{});await p.waitForTimeout(200);const save=await p.evaluate(k=>localStorage.getItem(k),KEY);await closeSettings();if(save)fs.writeFileSync(SAVE,JSON.stringify({save,miles,s:sec()}));}
  const sec=()=>(before||0)+(((Date.now()-t0)/1000)|0);
  const note=(k,v)=>{if(!miles[k]){miles[k]={den:v.day,hodiny:v.clock,faze:(v.stage2||'').replace(/^d\d+/,''),s:sec()};console.log('MILNÍK',k,JSON.stringify(miles[k]));}};
  const say=(...a)=>{log.push([sec(),'finále',a.join(' ')]);console.log('·',sec(),...a);};
