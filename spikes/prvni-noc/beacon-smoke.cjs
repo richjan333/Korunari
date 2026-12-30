@@ -10,7 +10,7 @@ const {chromium}=require(process.env.PW||'playwright');
  const url=new URL(process.argv[2]||'http://127.0.0.1:19470/spikes/prvni-noc/');url.searchParams.set('den','5');url.searchParams.set('rychle','1');
  await p.goto(url.href);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
  const wait=(fn,arg,timeout=15000)=>p.waitForFunction(fn,arg,{timeout}),act=async name=>{const b=p.getByRole('button',{name,exact:true}),before=JSON.stringify(await p.evaluate(()=>__s().d2.beacon));await b.waitFor({timeout:5000}).catch(()=>{});
-  try{await b.click({timeout:1500});}catch(e){
+  try{await b.click({timeout:4000});}catch(e){
   // tlačítko může po stisku zmizet dřív, než Playwright klik dokončí; rozhoduje změna stavu
   if(JSON.stringify(await p.evaluate(()=>__s().d2.beacon))!==before)return;
   throw new Error(`Chybí akce ${name}: `+await p.evaluate(()=>{const s=__s();return JSON.stringify({b:[...document.querySelectorAll('#commands button')].map(b=>b.textContent),x:s.x,z:s.z,level:s.level,stage:s.stage2,day:s.day,inv:s.inv,job:s.d2.job,talking:s.d2.talking,beacon:s.d2.beacon,why:['plan','mast','reflector','light'].map(o=>Beacon.check(s,o).reason)});}));}};

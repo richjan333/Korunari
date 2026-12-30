@@ -444,17 +444,20 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
 
  // ---------- elektřina: kabely jsou vidět vždy (i mimo editor), lampy svítí podle Wires.state; značky svorek jen v editoru ----------
  const lampLight=new T.PointLight(col(0xffd890),0,8,1.6);lampLight.castShadow=false;root.add(lampLight);
- const cableM=new T.MeshStandardMaterial({color:col(0xc79a52),roughness:.7}),wireGroup=new T.Group(),markGroup=new T.Group(),prevGroup=new T.Group();root.add(wireGroup,markGroup,prevGroup);
+ const cableRed=new T.MeshStandardMaterial({color:col(0xb3261e),roughness:.6}),cableBlack=new T.MeshStandardMaterial({color:col(0x17150f),roughness:.6}),clipM=new T.MeshStandardMaterial({color:col(0x8f8a7c),roughness:.5}),wireGroup=new T.Group(),markGroup=new T.Group(),prevGroup=new T.Group();root.add(wireGroup,markGroup,prevGroup);
  const pvOk=new T.MeshBasicMaterial({color:col(0x62e06a),fog:false,transparent:true,opacity:.9,depthTest:false}),pvBad=new T.MeshBasicMaterial({color:col(0xe85a48),fog:false,transparent:true,opacity:.9,depthTest:false}); // náhled se kreslí přes korunu stromů
  const mkIdle=new T.MeshBasicMaterial({color:col(0xffd27a),fog:false,depthTest:false,transparent:true,opacity:.95}),mkSel=new T.MeshBasicMaterial({color:col(0x62e06a),fog:false,depthTest:false,transparent:true,opacity:.95}),mkJunc=new T.MeshBasicMaterial({color:col(0x7fd0ff),fog:false,depthTest:false,transparent:true,opacity:.95}),mkLine=new T.MeshBasicMaterial({color:col(0xe2c07a),fog:false,depthTest:false,transparent:true,opacity:.85}),mkBeam=new T.MeshBasicMaterial({color:col(0xf0dca0),fog:false,depthTest:false,transparent:true,opacity:.95}),mkBat=new T.MeshBasicMaterial({color:col(0xff9a4a),fog:false,depthTest:false,transparent:true,opacity:.95}),mkHover=new T.MeshBasicMaterial({color:col(0xffffff),fog:false,depthTest:false,transparent:true,opacity:.95});
  const tubeOf=(pts,r,mat)=>{const cv=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(p[0],p[1],p[2])));const m=new T.Mesh(new T.TubeGeometry(cv,Math.max(8,pts.length*2),r,5,false),mat);m.frustumCulled=false;return m;};
+ // Dvojice červený + černý: žíly jdou vedle sebe a cestou se volně proplétají, na koncích se sejdou ve svorce.
+ function strand(pts,side){const n=pts.length;let nx=1,nz=0;return pts.map((q,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[2]-a[2],L=Math.hypot(dx,dz);if(L>.02){nx=-dz/L;nz=dx/L;}
+  const k=side*Math.min(1,i/2,(n-1-i)/2)*(.042+.028*Math.sin(i*.7));return [q[0]+nx*k,q[1],q[2]+nz*k];});}
  const westRope=tubeOf(Array.from({length:25},(_,i)=>BridgeGeometry.create(BL.decks.west.ladder[0],BL.decks.west.ladder[1],BL.decks.west.sag,.7).point(i/24)),.055,ropeMat);westRope.visible=false;root.add(westRope);
  const westTie=tubeOf([BL.decks.west.ladder[1],[BL.decks.west.tree[0]+(BL.decks.west.ladder[1][0]-BL.decks.west.tree[0])*.4,BL.decks.west.y,BL.decks.west.tree[1]+(BL.decks.west.ladder[1][2]-BL.decks.west.tree[1])*.4]],.055,ropeMat);westTie.visible=false;root.add(westTie);
  const upperLadder=new T.Group(),upperDeck=new T.Group();root.add(upperLadder,upperDeck);upperLadder.visible=upperDeck.visible=false;
  {const U=window.UpperBuild;if(U){for(const x of [U.A[0]-.27,U.A[0]+.27])box(upperLadder,x,(U.A[1]+U.B[1])/2,U.A[2],.08,U.B[1]-U.A[1]+.15,.08,beam);for(let y=U.A[1]+.15;y<U.B[1];y+=.27)box(upperLadder,U.A[0],y,U.A[2],.55,.055,.07,boards[0]);
   const [l,b,r,f]=U.RECT,[tx,tz]=U.TREE,n=12,d=(f-b)/n;for(let i=0;i<n;i++){const z=b+(i+.5)*d,parts=Math.abs(z-tz)<.72?[[l,tx-.72],[tx+.72,r]]:[[l,r]];for(const [x0,x1] of parts)if(x1>x0)box(upperDeck,(x0+x1)/2,U.B[1]-.05,z,x1-x0,.1,d-.012,boards[i%boards.length]);}
   for(const [x,z] of [[l+.1,b+.1],[r-.1,b+.1],[l+.1,f-.1],[r-.1,f-.1]])beamBetween(upperDeck,[tx,U.B[1]-1,tz],[x,U.B[1]-.1,z],.08,.08,beam);}}
- const clearG=g=>{while(g.children.length){const c=g.children[0];g.remove(c);if(c.geometry&&c.geometry!==undefined)c.geometry.dispose();}};
+ const clearG=g=>{while(g.children.length){const c=g.children[0];g.remove(c);c.traverse(o=>o.geometry?.dispose());}};
  const anchorGroup=new T.Group();root.add(anchorGroup);let anchorSig='';
  let stateT=0,wireSig='',wireState=null,edit=null,editSig='';
  // Trámy: skutečné klády mezi kotvami na kmenech, vidět vždy (i po zavření editoru). Nemají kolizi ani nepohodou chůzi – zatím nejsou pochozí.
@@ -539,7 +542,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   const lamps=furnItems.filter(it=>it.v.type==='lamp'),sig=(d.wheel?1:0)+'|'+JSON.stringify(d.wires||[])+'|'+lamps.map(it=>it.v.id+it.v.x+it.v.z).join(',');
   const nowT=performance.now(),refresh=d.wheel&&nowT-stateT>350;if(refresh){stateT=nowT;wireState=W.state(s);}
   if(sig!==wireSig){wireSig=sig;wireState=d.wheel?W.state(s):null;stateT=nowT;clearG(wireGroup);
-   if(wireState){const tm=Object.fromEntries(wireState.terminals.map(x=>[x.id,x.pos]));for(const w of wireState.wires)if(tm[w.a]&&tm[w.b])wireGroup.add(tubeOf(W.curve(tm[w.a],tm[w.b]).points,.034,cableM));}}
+   if(wireState){const tm=Object.fromEntries(wireState.terminals.map(x=>[x.id,x]));for(const w of wireState.wires)if(tm[w.a]&&tm[w.b]){const r=W.route(s,tm[w.a],tm[w.b],W.seedOf(w.id));const g=new T.Group();wireGroup.add(g);g.add(tubeOf(strand(r.points,-1),.026,cableRed),tubeOf(strand(r.points,1),.026,cableBlack));for(const q of r.clips)box(g,q[0],q[1]+.01,q[2],.1,.035,.1,clipM);}}}
   // svorky na kmenech jsou vidět vždy: kovová objímka kolem kmene + mosazný šroub (jen spojovací uzly)
   {const an=d.wheel?W.anchors(s):[],as=an.map(x=>x.id+x.pos.join(',')).join(';');if(as!==anchorSig){anchorSig=as;clearG(anchorGroup);
    for(const x of an){const ring=new T.Mesh(new T.TorusGeometry(Math.hypot(x.pos[0]-x.tree[0],x.pos[2]-x.tree[1])-.02,.035,5,18),metal);ring.rotation.x=Math.PI/2;ring.position.set(x.tree[0],x.pos[1],x.tree[1]);anchorGroup.add(ring);

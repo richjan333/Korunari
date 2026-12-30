@@ -111,3 +111,14 @@ test('Migrace s kotvami: save s trasou přežije JSON; kotva po ztrátě plošin
  a.equal(lost.d2.wires.length,1);a.equal(lost.inv.kabel,left+paid);W.migrate(lost);a.equal(lost.inv.kabel,left+paid);
  const old=withWheel(mk({},{kabel:30}));const l2=lampAt(old);old.d2.wires=[{id:'w1',a:'wheel',b:'lamp:'+l2,len:12.3,cost:13}];old.d2.wireSerial=1;old.inv.kabel=17;W.migrate(old);a.equal(old.d2.wires.length,1);a.equal(old.inv.kabel,17);a.equal(W.state(old).levels['lamp:'+l2].level,1);
 });
+test('Vedení kabelu: po zemi leží, od plošiny visí, na podlaze je přichycené a nikde nejde pod zem',()=>{
+ const s=withWheel(mk({},{kabel:30})),l=lampAt(s),T=Object.fromEntries(W.terminals(s).map(t=>[t.id,t])),A=T.wheel,B=T['lamp:'+l];
+ for(const [x,y] of [[A,B],[B,A]]){const r=W.route(s,x,y,1.3),p=r.points;
+  a.deepEqual(p[0],x.pos);a.ok(p.at(-1).every((v,i)=>Math.abs(v-y.pos[i])<1e-6));
+  a.ok(p.every(q=>q.every(Number.isFinite)&&q[1]>=.04));
+  const lying=p.filter(q=>q[1]<.05).length;a.ok(lying>12,'na zemi leží: '+lying);
+  a.ok(r.clips.length>=2&&r.clips.every(q=>Math.abs(q[1]-(B.pos[1]-.55+.045))<1e-6),'svorky na podlaze');
+  for(let i=1;i<p.length;i++)a.ok(Math.hypot(...p[i].map((v,k)=>v-p[i-1][k]))<1.3,'bez skoků');}
+ const before=W.curve(A.pos,B.pos).length;a.equal(W.check(s,{op:'connect',a:A.id,b:B.id}).length,before,'délka a cena se nemění');
+ const J={id:'j',kind:'junction',pos:[8,5,-9]},hung=W.route(s,B,J).points,floor=B.pos[1]-.55+.045,k=hung.findLastIndex(q=>Math.abs(q[1]-floor)<1e-6),span=hung.slice(k);
+ const mid=span[Math.floor(span.length/2)];a.ok(mid[1]<(span[0][1]+span.at(-1)[1])/2-.3,'mezi stromy se prověsí');});

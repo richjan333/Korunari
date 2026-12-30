@@ -25,6 +25,45 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
   for(let i=0;i<=n;i++){const t=i/n;pts.push([a[0]+dx*t,a[1]+dy*t-4*sag*t*(1-t),a[2]+dz*t]);}
   let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1],pts[i][2]-pts[i-1][2]);
   return {points:pts,length:len};}
+ // ---------- vedení kabelu ve světě (jen vzhled; délku a cenu dál určuje curve) ----------
+ // Od přístroje po podlaze k okraji plošiny (svorky), odtud volně dolů na zem nebo s průvěsem k další plošině. Po zemi kabel leží a obchází kmeny.
+ const LAY=.045,HANG=.13,STEP=.25;
+ const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),flat=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
+ const line=(a,b)=>{const n=Math.max(1,Math.ceil(dist(a,b)/STEP));return Array.from({length:n},(_,i)=>lerp(a,b,(i+1)/n));};
+ // Volně visící úsek: průvěs roste s vodorovným rozpětím a nikdy neklesne pod zem.
+ function hang(a,b){const n=Math.max(8,Math.ceil(dist(a,b)/STEP)),sag=Math.max(.12,flat(a,b)*HANG);
+  return Array.from({length:n},(_,i)=>{const t=(i+1)/n,q=lerp(a,b,t);q[1]=Math.max(Math.min(LAY,a[1],b[1]),q[1]-4*sag*t*(1-t));return q;});}
+ function ground(a,b,seed){const L=flat(a,b),n=Math.max(2,Math.ceil(L/STEP)),nx=-(b[2]-a[2])/(L||1),nz=(b[0]-a[0])/(L||1),amp=Math.min(.38,L*.05),trees=Tr.list().map(t=>[t.x,t.z,(t.r||.4)+.55]);
+  return Array.from({length:n},(_,i)=>{const t=(i+1)/n,q=lerp(a,b,t);q[1]=LAY;if(i===n-1)return q;
+   const w=amp*Math.sin(Math.PI*t)*(Math.sin(t*L*.9+seed)+.45*Math.sin(t*L*2.1+seed*2));q[0]+=nx*w;q[2]+=nz*w;
+   for(const [x,z,R] of trees){const dx=q[0]-x,dz=q[2]-z,d=Math.hypot(dx,dz);if(d<R){const k=d>1e-3?R/d:0;q[0]=k?x+dx*k:x+R*nx;q[2]=k?z+dz*k:z+R*nz;}}
+   return q;});}
+ // Plošina, na které svorka stojí: podlaha a obdélník; mezikotva na kmeni žádnou nemá.
+ function base(t){const q=PARTS[t.type];if(!q)return null;const y=t.pos[1]-q[2],D=BL.decks[t.deck],[x,,z]=t.pos,R=D?.rect;
+  return {y:y+LAY,rect:R&&x>=R[0]-.05&&x<=R[2]+.05&&z>=R[1]-.05&&z<=R[3]+.05?R:[x-.8,z-.8,x+.8,z+.8],keep:Object.values(BL.decks).flatMap(v=>v.ladder||[]).filter(p=>Math.abs(p[1]-y)<.3)};}
+ // Místo na okraji nejblíž cíli, stranou od žebříků a lávek.
+ function rim(b,to){const [l,k,r,f]=b.rect;let best=null,bs=1e9;
+  for(let i=0;i<=12;i++){const t=.06+.88*i/12;for(const p of [[l+(r-l)*t,k-.05],[l+(r-l)*t,f+.05],[l-.05,k+(f-k)*t],[r+.05,k+(f-k)*t]]){
+   const near=Math.min(9,...b.keep.map(q=>Math.hypot(q[0]-p[0],q[2]-p[1]))),score=Math.hypot(p[0]-to[0],p[1]-to[2])+(near<.6?3:0);if(score<bs){bs=score;best=[p[0],b.y,p[1]];}}}
+  return best;}
+ // Po podlaze: napřed kolmo k okraji, potom podél něj – ne napříč průchodem.
+ function floorTo(t,b,edge){const foot=[t.pos[0],b.y,t.pos[2]],[l,k,r,f]=b.rect,side=edge[0]<=l||edge[0]>=r,nx=edge[0]<=l?l+.07:edge[0]>=r?r-.07:edge[0],nz=edge[2]<=k?k+.07:edge[2]>=f?f-.07:edge[2];
+  const turn=side?[nx,b.y,foot[2]]:[foot[0],b.y,nz],inner=[nx,b.y,nz];return [foot,turn,inner,edge];}
+ function route(s,A,B,seed=0){const a=base(A),b=base(B),pts=[A.pos.slice()],clips=[];
+  const walk=ps=>{let from=pts.at(-1);for(const q of ps){if(dist(from,q)<1e-3)continue;pts.push(...line(from,q));from=q;}};
+  const clip=ps=>{for(let i=1;i<ps.length;i++){const n=Math.floor(dist(ps[i-1],ps[i])/.7);for(let j=1;j<=n;j++)clips.push(lerp(ps[i-1],ps[i],j/(n+1)));clips.push(ps[i]);}};
+  if(a&&b&&A.deck===B.deck&&Math.abs(a.y-b.y)<.05){const p=[[A.pos[0],a.y,A.pos[2]],[A.pos[0],a.y,B.pos[2]],[B.pos[0],a.y,B.pos[2]]];walk(p);clip(p);walk([B.pos]);return {points:pts,clips};}
+  const low=t=>t.kind==='source'&&!t.deck; // dynamo u kola stojí na zemi
+  const ea=a?rim(a,B.pos):A.pos,eb=b?rim(b,A.pos):B.pos;
+  if(a){const f=floorTo(A,a,ea);walk(f);clip(f);}
+  const drop=(from,to)=>{const L=flat(from,to)||1,out=Math.min(.7,L*.4),k=out/L;return [from[0]+(to[0]-from[0])*k,LAY,from[2]+(to[2]-from[2])*k];};
+  if(low(A)||low(B)){
+   if(low(A)){const g=drop(eb,A.pos),start=[A.pos[0],LAY,A.pos[2]];walk([start]);pts.push(...ground(start,g,seed));pts.push(...hang(g,eb));}
+   else{const g=drop(ea,B.pos),end=[B.pos[0],LAY,B.pos[2]];pts.push(...hang(ea,g));pts.push(...ground(g,end,seed));walk([B.pos]);}
+  }else pts.push(...hang(ea,eb));
+  if(b){const f=floorTo(B,b,eb).reverse();walk(f);clip(f);walk([B.pos]);}
+  return {points:pts,clips};}
+ const seedOf=id=>[...String(id)].reduce((n,c)=>(n*31+c.charCodeAt(0))%628,7)/100;
  const portsOk=(A,B)=>A.kind==='junction'||B.kind==='junction'||A.kind==='battery'||B.kind==='battery'?true:A.kind==='source'?B.kind==='load':B.kind==='source'?A.kind==='load':true; // zdroj↔zátěž, zátěž↔zátěž (řetězení); zdroj↔zdroj ne
  function check(s,cmd){
   if(!s.d2?.wheel)return {ok:false,reason:'Nejdřív postav u potoka vodní kolo s dynamem.'};
@@ -35,7 +74,7 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
   if(A.id===B.id)return {ok:false,reason:'Kabel musí vést ke druhé svorce.'};
   if(!portsOk(A,B))return {ok:false,reason:'Zdroj nejde spojit se zdrojem.'};
   if(wires(s).some(w=>(w.a===A.id&&w.b===B.id)||(w.a===B.id&&w.b===A.id)))return {ok:false,reason:'Tyto svorky už spojuje kabel.'};
-  const c=curve(A.pos,B.pos),cost=Math.ceil(c.length-1e-9),res={ok:true,length:c.length,cost,points:c.points,a:A.id,b:B.id};
+  const c=curve(A.pos,B.pos),cost=Math.ceil(c.length-1e-9),res={ok:true,length:c.length,cost,points:route(s,A,B,seedOf('w'+((s.d2.wireSerial||0)+1))).points,a:A.id,b:B.id};
   const U=isNode?require('./upper-build.js'):window.UpperBuild;if(U?.present(s)&&curve(A.pos,B.pos,64).points.some(U.pointConflict))return {...res,ok:false,reason:'Kabel by křížil horní žebřík nebo plošinu.'};
   if(c.length>MAX_LEN)return {...res,ok:false,reason:`Kabel by byl delší než ${MAX_LEN} m (${c.length.toFixed(1)} m). Dej lampu blíž nebo veď kabel přes jinou lampu.`};
   const have=s.inv?.kabel||0;if(have<cost)return {...res,ok:false,reason:`Chybí ${cost-have} m kabelu (potřeba ${cost} m, máš ${have} m).`};
@@ -86,6 +125,6 @@ s.inv&&(s.inv.kabel=Number.isFinite(s.inv.kabel)?s.inv.kabel:s.inv.kabel==null?s
    seen.add(key);keep.push({id:w.id,a:w.a,b:w.b,len:+w.len||0,cost});}
   d.wires=keep;if(refund){s.inv=s.inv||{};s.inv.kabel=(s.inv.kabel||0)+refund;}
   if(!Number.isInteger(d.wireSerial)||d.wireSerial<keep.length)d.wireSerial=Math.max(keep.length,...keep.map(w=>+w.id.slice(1)||0),Number.isInteger(d.wireSerial)?d.wireSerial:0);}
- const api={anchors,production,windText,tick,summary,MAX_LEN,SOURCE_POWER,LOAD_POWER,SOLAR_POWER,TURBINE_MAX,BATTERY_CAPACITY,BATTERY_RATE,terminals,curve,check,apply,graph,state,migrate};
+ const api={anchors,production,windText,tick,summary,MAX_LEN,SOURCE_POWER,LOAD_POWER,SOLAR_POWER,TURBINE_MAX,BATTERY_CAPACITY,BATTERY_RATE,terminals,curve,route,seedOf,check,apply,graph,state,migrate};
  if(isNode)module.exports=api;else window.Wires=api;
 })();
