@@ -25,6 +25,8 @@
  // ctx poskytuje skutečnou navigaci; návrat false uvolní člena pro běžný denní/noční režim.
  function step(s,m,ctx,dt){if(m?.id!=='vera'||!s?.d2?.community)return false;const d=s.d2,c=d.community;
   if(!C.isDay(s)||ctx.blocked||ctx.dead){stop(m);m.veraStatus=!C.isDay(s)?'Čeká na ráno.':'Čeká, až bude moci pracovat.';return false;}
+  const R=typeof module!=='undefined'?require('./roles.js'):window.Roles,role=R?.active(s,'vera');
+  if(R?.cookedToday(s,'vera')||role&&!['volno','kuchyne'].includes(role)){stop(m);m.veraStatus=role==='kuchyne'?'Dnes už uvařila pro osadu.':'Dnes má jinou práci.';return false;}
   if(c.veraCookDay===s.day){stop(m);m.veraStatus='Dnes už upekla bramboru.';return false;}
   const station=ctx.station;
   if(!stationReady(s,station)){stop(m);m.veraStatus=!station&&!cauldronReady(s)?'Čeká na kotlík na ohništi.':'Čeká na zapálený kotlík a palivo.';return false;}
@@ -48,5 +50,5 @@
   m.pose='work';m.moving=false;m.chore='hands';m.chorePhase=(w.t%DURATION)/DURATION;m.heading=Math.atan2(ctx.fire[0]-m.x,ctx.fire[2]-m.z);m.veraStatus='Peče bramboru u ohně.';
   w.t+=Math.max(0,Math.min(dt,.25));if(w.t>=DURATION){const ok=finish(s,w.id,w.key,station);delete m.veraWork;m.pose='idle';m.chore=null;m.veraStatus=ok?'Dnes už upekla bramboru.':'Čeká: zásoby nebo oheň se změnily.';}return true;
  }
- const api={DURATION,list,key,find,finish,step};if(typeof module!=='undefined')module.exports=api;else window.VeraCook=api;
+ const api={DURATION,keepsSeed,list,key,find,finish,step};if(typeof module!=='undefined')module.exports=api;else window.VeraCook=api;
 })();

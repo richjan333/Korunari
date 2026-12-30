@@ -1,5 +1,5 @@
 'use strict';
-// Skutečná práce člena komunity (zatím Jirka): sejde na zem, nasbírá klády z padlých kmenů (d.piles), donese je a složí k Martině pile (d.stock)
+// Skutečná práce člena komunity v roli Dřevo (roles.js; bez ctx.assigned platí původní pravidlo = Jirka): sejde na zem, nasbírá klády z padlých kmenů (d.piles), donese je a složí k Martině pile (d.stock)
 // nebo, když Marta/kozlík nejsou, na hromadu u dílny (s.inv.klady). Čistý modul bez scény: pohyb dělá hostitel přes ctx.move.
 // Součet je zachován: kláda se z d.piles odečte ve chvíli, kdy ji člen vezme (m.carry), a připíše se až při složení; m.carry se ukládá se hrou.
 // Žádné „virtuální“ ranní klády: Community.morning už pro Jirku nic nepřičítá.
@@ -11,6 +11,9 @@
  const PHASES = ['idle', 'out', 'cut', 'drop', 'home', 'fetch', 'carry', 'back'], WORKERS = new Set(['jirka']);
  const TRIP = 2, DAY_CAP = 6, CUT = 2.2, CUT_FAST = .6, START_FRAC = .72, STOP_FRAC = .86, RAT_R = 4.2, REST = 1.4;
  const fin = Number.isFinite, int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+ // Rozdělaná práce (náklad, kus nábytku, cesta) se dokončí i po změně role.
+ const busy = m => !!m && (carryOf(m) > 0 || !!m.haul || (!!m.work && m.work.ph !== 'idle'));
+ const assigned = (m, ctx) => ctx?.assigned ?? isWorker(m);
  const isWorker = m => !!m && WORKERS.has(m.id);
  const validWork = w => w == null || (typeof w === 'object' && !Array.isArray(w) && PHASES.includes(w.ph) && (w.pile == null || int(w.pile, 0, 31)) && int(w.today ?? 0, 0, DAY_CAP) && int(w.day ?? 0, 0, 99) && (w.t == null || (fin(w.t) && w.t >= 0 && w.t <= 30)));
  const carryOf = m => (int(m?.carry, 0, TRIP) ? m.carry : 0);
@@ -28,8 +31,8 @@
  function abort(w, ph, s, mark) { if (mark != null && w.pile != null) { w.skip = w.skip || {}; w.skip[w.pile] = s.day; } w.ph = ph; w.t = 0; }
  // Vrací true, když člen tento tick řídí práce (pohyb/pose už nastaveny). false = nechat běžné chování (postel, bloumání).
  function step(s, m, ctx, dt) {
-  const d = s.d2; if (!d || !isWorker(m)) return false; const w = ensure(s, m), N = ctx.night, late = ctx.dayFrac >= STOP_FRAC;
-  const work = !N && !late && !ctx.dead && !ctx.blocked;
+  const d = s.d2; if (!d || !(assigned(m, ctx) || busy(m))) return false; const cap = int(ctx.cap, 0, DAY_CAP) ? ctx.cap : DAY_CAP, w = ensure(s, m), N = ctx.night, late = ctx.dayFrac >= STOP_FRAC;
+  const day = !N && !late && !ctx.dead && !ctx.blocked, work = day && assigned(m, ctx);
   const skip = () => w.skip || null; ctx.skipOf = skip;
   if (m.haul && ctx.haul && !ctx.haul.holds(s, m.haul.id)) delete m.haul; // objednávka zrušena/předána jinak: ruce jsou prázdné (kus už je ve skladu)
   if (m.level !== 0 && !['drop', 'idle', 'carry', 'back', 'fetch'].includes(w.ph)) w.ph = 'idle'; // po načtení/přesunu na palubě nezůstane „venku“
@@ -38,10 +41,10 @@
    if (!p || !work) abort(w, back, s, null);
    else if (ctx.ratNear(p[0], p[2], RAT_R) || (w.ph === 'out' && !(d.piles?.[w.pile] > 0))) abort(w, back, s, 1); }
   if (w.ph === 'idle') {
-   if (carryOf(m) && work) w.ph = 'drop';
+   if (carryOf(m) && day) w.ph = 'drop';
    else if (m.haul) w.ph = work ? 'carry' : 'back';
    else if (work && !(w.rest > 0) && ctx.haul && (w.order = ctx.haul.candidate(s)?.id)) w.ph = 'fetch';
-   else if (work && ctx.dayFrac < START_FRAC && w.today < DAY_CAP && !(w.rest > 0)) { const i = m.level === 0 ? pickPile(s, ctx, [m.x, 0, m.z]) : pickPile(s, ctx, ctx.foot); if (i != null) { w.pile = i; w.ph = 'out'; w.t = 0; } }
+   else if (work && ctx.dayFrac < START_FRAC && w.today < cap && !(w.rest > 0)) { const i = m.level === 0 ? pickPile(s, ctx, [m.x, 0, m.z]) : pickPile(s, ctx, ctx.foot); if (i != null) { w.pile = i; w.ph = 'out'; w.t = 0; } }
    if (w.rest > 0) w.rest = Math.max(0, w.rest - dt);
    if (w.ph === 'idle') { if (m.level === 0) w.ph = 'home'; else return false; } }
   if (w.ph === 'home') { if (m.level !== 0) { w.ph = 'idle'; return false; }
@@ -51,8 +54,8 @@
    if (r === 'arrived') { w.ph = 'cut'; w.t = 0; m.heading = Math.atan2(p[0] - m.x, p[2] - m.z); m.moving = false; } m.pose = 'idle'; return true; }
   if (w.ph === 'cut') { const p = ctx.logs[w.pile]; m.moving = false; m.pose = 'pick'; m.heading = Math.atan2(p[0] - m.x, p[2] - m.z);
    w.t += dt; if (w.t >= (ctx.fast ? CUT_FAST : CUT)) { w.t = 0;
-    if (d.piles[w.pile] > 0 && carryOf(m) < TRIP && w.today < DAY_CAP) { d.piles[w.pile]--; m.carry = carryOf(m) + 1; w.today++; } }
-   if (carryOf(m) >= TRIP || w.today >= DAY_CAP || !(d.piles[w.pile] > 0)) abort(w, carryOf(m) ? 'drop' : 'home', s, null);
+    if (d.piles[w.pile] > 0 && carryOf(m) < TRIP && w.today < cap) { d.piles[w.pile]--; m.carry = carryOf(m) + 1; w.today++; } }
+   if (carryOf(m) >= TRIP || w.today >= cap || !(d.piles[w.pile] > 0)) abort(w, carryOf(m) ? 'drop' : 'home', s, null);
    return true; }
   if (w.ph === 'drop') { // zpět nahoru a složit náklad; bez nákladu rovnou domů
    if (!carryOf(m)) { w.ph = 'home'; return step(s, m, ctx, dt); }
@@ -81,7 +84,7 @@
    m.pose = 'idle'; return true; }
   return false; }
  // Může teď Jirka převzít/nést kus? (Marta s instalací počká jen tehdy, když ano.)
- function available(s, m, ctx) { if (!isWorker(m) || !ctx.haul) return false; const w = m.work;
+ function available(s, m, ctx) { if (!assigned(m, ctx) || !ctx.haul) return false; const w = m.work;
   return !ctx.night && ctx.dayFrac < STOP_FRAC && !ctx.dead && !ctx.blocked && m.pose !== 'sleep' && !Array.isArray(m.idleWake) && !m.carry && !(w && w.ph === 'back'); }
  // Migrace uložené hry: neplatný náklad/stav se zahodí; náklad se NIKDY nepřipisuje (jen se buď ponechá, nebo vrátí do hromady jednou).
  function migrate(s, C) { const members = s?.d2?.community?.members; if (!Array.isArray(members)) { if (C && C.haulReconcile) C.haulReconcile(s); return; }
@@ -92,6 +95,6 @@
    if (m.work && m.work.ph === 'fetch') m.work.ph = 'idle'; // nic se ještě nevzalo
    if (m.work && m.level !== 0 && !['drop', 'idle', 'carry', 'back'].includes(m.work.ph)) m.work.ph = 'idle'; }
   if (C && C.haulReconcile) C.haulReconcile(s); } // nosič ↔ objednávka: nikdy neosiřelý kus, nikdy dva nosiči
- const api = {PHASES, TRIP, DAY_CAP, CUT, CUT_FAST, START_FRAC, STOP_FRAC, RAT_R, isWorker, validWork, carryOf, ensure, deliver, pickPile, step, available, migrate};
+ const api = {busy, PHASES, TRIP, DAY_CAP, CUT, CUT_FAST, START_FRAC, STOP_FRAC, RAT_R, isWorker, validWork, carryOf, ensure, deliver, pickPile, step, available, migrate};
  if (node) module.exports = api; else window.MemberWork = api;
 })();

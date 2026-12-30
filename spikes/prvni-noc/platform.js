@@ -190,6 +190,7 @@
   if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
   if(window.Trader)Trader.migrate(st); // obchodník: jen denní limity výměn
   if(window.Defense)Defense.migrate(st); // obrana: starý save dostane rozvrh s předstihem, poškozený stav se vyčistí
+  if(window.Roles)Roles.migrate(st); // role obyvatel: neznámé role pryč, dnešní ráno se nezopakuje
   if(window.Wires)Wires.migrate(st); // kabely: nic nepřepisuje, jen vyčistí osiřelé/poškozené spoje
   return st;}
  let rollbackFailed=false;
@@ -803,8 +804,8 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
  function memberWorkApproach(i){const p=P.logs[i],fx=points.climb[0]-p[0],fz=points.climb[2]-p[2],fl=Math.hypot(fx,fz)||1,base=Math.atan2(fz,fx);
   for(const da of [0,.6,-.6,1.2,-1.2,2.4,-2.4,Math.PI]){const a=base+da,q=[p[0]+Math.cos(a)*.6,p[2]+Math.sin(a)*.6];if(groundSafe(q,q))return q;}return null;}
  function memberWorkContext(m){const d=s.d2,len=C.dayLength(s.day,fast);
-  return {logs:P.logs,foot:[points.climb[0],0,points.climb[2]],deckLevel:1,fast,night:atNight(),dead:!!s.d2dead,blocked:!!(d.job&&d.job.actor===m.id)||!!(dlgState&&dlgState.id===m.id),
-   dayFrac:len>0?d.clock/len:1,haul:C.haul,ratNear:ratNearXZ,approach:memberWorkApproach,dropSite:()=>memberDropSite(m),standAt:site=>memberHaulStand(m,site),move:memberWorkMove,collaborate:st=>Com.collaborate(st),
+  return {assigned:!window.Roles||Roles.active(s,m.id)==='drevo',cap:window.Roles?.logCap(s,m.id),logs:P.logs,foot:[points.climb[0],0,points.climb[2]],deckLevel:1,fast,night:atNight(),dead:!!s.d2dead,blocked:!!(d.job&&d.job.actor===m.id)||!!(dlgState&&dlgState.id===m.id),
+   dayFrac:len>0?d.clock/len:1,haul:C.haul,ratNear:ratNearXZ,approach:memberWorkApproach,dropSite:()=>memberDropSite(m),standAt:site=>memberHaulStand(m,site),move:memberWorkMove,collaborate:st=>m.id==='jirka'&&Com.collaborate(st),
    onHaul:site=>{if(m.level===s.level||Math.hypot(m.x-s.x,m.z-s.z)<9)say2(Com.byId(m.id).name,'Marto, ten kus nábytku je na místě.',2600);},
    onDeliver:n=>{if(m.level===s.level||Math.hypot(m.x-s.x,m.z-s.z)<9)say2(Com.byId(m.id).name,n===1?'Přinesl jsem kládu.':`Přinesl jsem ${n} klády.`,2600);}};}
  function veraWorkContext(m){const safe=memberBridgeContext(m).safe;
@@ -862,6 +863,19 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   if(!m.meal||m.meal.phase==='done'){if(!mealStock())return false;NpcMeal.start(m);}
   if(m.meal.phase==='bowl'&&!mealStock())return false;
   m.pose='idle';m.moving=false;const active=NpcMeal.step(m,mealContext(m),dt);if(m.meal.phase==='eat'){m.pose=m.meal.standing?'idle':'sit';m.moving=false;}return active;}
+ // ----- role (roles.js): kuchař u ohně a zahradník u záhonku dopoledne, hlídka v noci u žebříku; jen poloha a gesto, zásoby mění ráno Roles.morning -----
+ const roleSpots=new WeakMap();
+ function roleSpot(m,role){const i=Com.ensure(s).members.filter(x=>Roles.active(s,x.id)===role).indexOf(m);
+  if(role==='hlidka'){const at=memberHaulStand(m,{x:TOP[0]+.75-i*.6,y:H1,z:TOP[2]-.1,level:1});return at&&{at,level:1,look:[points.climb[0],points.climb[2]+6]};}
+  if(role==='zahrada'){const g=C.gardenPlace(s);return s.d2.garden&&{at:[g.site[0]+i*.25,g.site[1],g.site[2]],level:g.level,look:[g.at[0],g.at[2]??g.at[1]]};}
+  if(!s.d2.firePit)return null;const x=veraWorkContext(m),at=i?memberHaulStand(m,{x:x.fire[0]-.7*i,y:x.fire[1],z:x.fire[2],level:x.level}):x.fireStand();return at&&{at,level:x.level,look:[x.fire[0],x.fire[2]]};}
+ function roleWork(m,dt){const role=window.Roles&&Roles.active(s,m.id),f=s.d2.clock/C.dayLength(s.day,fast),stop=()=>{if(roleSpots.delete(m)){m.pose='idle';m.chore=null;m.idleTarget=null;}return false;};
+  if(!(role==='hlidka'?C.isNight(s):(role==='kuchyne'||role==='zahrada')&&C.isDay(s)&&f>.06&&f<.4)||s.d2dead||m.pose==='sleep'||Array.isArray(m.idleWake)||m.bridge||m.bridgeVisit||(dlgState&&dlgState.id===m.id))return stop();
+  let q=roleSpots.get(m);if(!q||q.role!==role||q.day!==s.day)roleSpots.set(m,q={role,day:s.day,spot:roleSpot(m,role)||null,wait:0,t:0});
+  if(q.wait>0){q.wait-=dt;if(q.wait<=0)q.spot=roleSpot(m,role)||null;return false;}
+  const r=q.spot?memberWorkMove(m,q.spot.at,q.spot.level,dt):'fail';if(r==='fail'){q.wait=6;return false;}
+  if(r!=='arrived'){m.pose='idle';return true;}
+  q.t+=dt;m.moving=false;m.heading=Math.atan2(q.spot.look[0]-m.x,q.spot.look[1]-m.z);m.pose=role==='hlidka'?'idle':'work';m.chore=role==='hlidka'?'watch':'hands';m.chorePhase=(q.t%8)/8;return true;}
  function memberUpdate(m,dt){
   const d=s.d2;m.gestureTime=Math.max(0,(m.gestureTime||0)-dt);m.chore=null;
   if((m.bridge||m.bridgeVisit)&&window.NpcBridgeVisit){m.bridgeTick=(m.bridgeTick||0)+dt;if(m.bridgeTick<.1)return;const step=m.bridgeTick;m.bridgeTick=0;if(NpcBridgeVisit.tick(s,m,memberBridgeContext(m),step))return;}
@@ -873,7 +887,8 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   const foodAssigned=!!d.foodWork?.[m.id]?.job;
   if(foodAssigned&&m.pose!=='sleep'&&!Array.isArray(m.idleWake)&&FoodWork.step(s,m,foodWorkContext(m),dt))return;
   if(!foodAssigned&&window.VeraCook&&m.id==='vera'&&((!C.isDay(s))||(m.pose!=='sleep'&&!Array.isArray(m.idleWake)))){if(VeraCook.step(s,m,veraWorkContext(m),dt))return;}
-  if(!foodAssigned&&window.MemberWork&&MemberWork.isWorker(m)&&m.pose!=='sleep'&&!Array.isArray(m.idleWake)){const wc=memberWorkContext(m);C.setHauler(MemberWork.available(s,m,wc));if(MemberWork.step(s,m,wc,dt))return;}
+  if(!foodAssigned&&window.MemberWork&&(Roles.active(s,m.id)==='drevo'||MemberWork.busy(m))&&m.pose!=='sleep'&&!Array.isArray(m.idleWake)){const wc=memberWorkContext(m);if(MemberWork.available(s,m,wc))C.setHauler(true);if(MemberWork.step(s,m,wc,dt))return;}
+  if(!foodAssigned&&roleWork(m,dt))return;
   if(atNight()){const v=bv.view;if(bv.deck.treeHousing&&m.level===lvl&&!m.link&&m.pose!=='sleep'&&m.bunkEntry!==v.id){
     if(martaGo(m,v.site,lvl,dt))m.bunkEntry=v.id;return;}
    if(martaGo(m,[v.x,v.y,v.z],lvl,dt)){m.pose='sleep';m.moving=false;m.heading=v.rot%2?Math.PI/2:0;m.bedY=bv.slot.slot?1.1:.45;}else m.pose='idle';return;}
@@ -943,6 +958,7 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
  function head(k){const h=el('h2',k.name);h.append(el('small',` ${k.age} let · ${k.role}`));return h;}
  function btn(label,fn,disabled){const b=el('button',label);b.type='button';b.disabled=!!disabled;b.addEventListener('click',fn);return b;}
  function closeDialog(){dlgState=null;dlg.hidden=true;dlg.replaceChildren();}
+ const WITH={jirka:'s Jirkou',vera:'s Věrou',hruby:'s doktorem Hrubým',bohous:'s Bohoušem',ruzena:'s Růženou',ota:'s Otou',lenka:'s Lenkou',tomas:'s Tomášem',kaja:'s Kájou'},withName=id=>WITH[id]||`s: ${Com.byId(id).name}`; // instrumentál do tlačítek
  function openDialog(st){dlgState=st;clear();renderDialog();}
  function renderDialog(){const c=Com.ensure(s),st=dlgState;if(!st)return;const kids=[],acts=el('div',null,'cd-actions');dlg.dataset.mode=st.mode;
   if(st.mode==='visitor'){const v=c.visitor,k=v&&Com.byId(v.id);if(!k){closeDialog();return;}v.met=true;const stt=Com.status(s),can=Com.canAdmit(s),back=c.declined[k.id]!=null;
@@ -954,7 +970,7 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
     dlgState={mode:'result',text:k.lines.refuse+'\n\n'+k.name+' odchází do lesa. Může se časem vrátit.',title:k.name+' odchází'};renderDialog();},false),btn('Ještě se rozmyslím',closeDialog));}
   else if(st.mode==='member'){const m=c.members.find(x=>x.id===st.id),k=m&&Com.byId(m.id);if(!k){closeDialog();return;}const bv=bedView(m);
    kids.push(head(k),el('p','Osobnost: '+k.personality,'cd-trait'),skillList(k),el('p',bv?`Spí: ${slotText(bv.slot)}.`:'Zatím nemá lůžko.','cd-status'),el('p',comLine(Com.status(s)),'cd-status'));
-   if(m.id!=='kaja'&&window.FoodWork){const w=s.d2.foodWork?.[m.id];kids.push(el('p',`Práce: ${w?.job==='gather'?'sběr kořínků a sklizeň brambor':w?.job==='hunt'?'lov':'běžná práce'}${w?.cargo?' · nese jídlo do regálu':''}. Každý zdroj lze využít jednou denně.`,'cd-status'));
+   if(m.id!=='kaja'&&window.FoodWork){const w=s.d2.foodWork?.[m.id];kids.push(el('p',`Práce: ${w?.job==='gather'?'sběr kořínků a sklizeň brambor':w?.job==='hunt'?'lov':window.Roles?Roles.ROLES[Roles.roleOf(s,m.id)].toLowerCase()+' (mění se v panelu Osada)':'běžná práce'}${w?.cargo?' · nese jídlo do regálu':''}. Každý zdroj lze využít jednou denně.`,'cd-status'));
     for(const [label,job] of [['Sbírat kořínky a sklízet brambory','gather'],['Lovit','hunt'],['Běžná práce',null]])acts.append(btn(label,()=>{const result=FoodWork.assign(s,m.id,job);if(!result.ok)dlgState.note='Nejdřív musí donést jídlo do regálu.';renderDialog();}));if(st.note)kids.push(el('p',st.note,'cd-why'));}
    const free=Com.freeBeds(s);if(free.length)acts.append(btn('Přiřadit jiné lůžko',()=>{dlgState={mode:'assign',id:m.id};renderDialog();}));
    acts.append(btn('Zavřít',closeDialog));}
@@ -988,17 +1004,27 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   const c=Com.ensure(s),v=c.visitor;
   if(v&&v.stage==='waiting'&&!s.level&&dist2(v,s)<1.7)add(`Promluvit s přišedším: ${Com.byId(v.id).name}`,()=>openDialog({mode:'visitor',id:v.id}));
   if(window.Trader&&Trader.present(s)&&!s.level&&Math.hypot(s.x-Trader.POS[0],s.z-Trader.POS[2])<1.6)add('Obchodovat',()=>{openDialog({mode:'trade',pos:{x:Trader.POS[0],z:Trader.POS[2],level:0}});(dlg.querySelector('[data-offer]:not(:disabled)')||dlg.querySelector('.cd-actions button'))?.focus();});
-  for(const m of c.members)if(m.pose!=='sleep'&&m.level===s.level&&!m.link&&!m.bridge&&!m.climbing&&dist2(m,s)<1.5)add(`Promluvit s ${Com.byId(m.id).name}`,()=>openDialog({mode:'member',id:m.id}));
+  for(const m of c.members)if(m.pose!=='sleep'&&m.level===s.level&&!m.link&&!m.bridge&&!m.climbing&&dist2(m,s)<1.5)add(`Promluvit ${withName(m.id)}`,()=>openDialog({mode:'member',id:m.id}));
   for(const f of furnitureHere())if(f.type==='bed'&&near(f.site,.8))add('Palanda: kdo tu spí',()=>openDialog({mode:'bed',item:f.id,pos:[f.x,f.y,f.z],level:s.level}));
  }
  // ----- panel v jednotném menu: počet, kapacita, jak získat místo -----
- let comSig='',comPanel,comTitle,comBody;
+ let comSig='',comPanel,comTitle,comBody,roleBox,roleSig='',roleNote='';
+ // Práce lidí: výběr role a jedna věta, co dělá. Vlastní podpis, aby se otevřený výběr nepřekreslil při každé změně nálady jinde v panelu.
+ function updateRoles(){if(!window.Roles)return;const list=Roles.status(s);roleBox.hidden=!list.length;const sig=JSON.stringify([list,roleNote]);if(sig===roleSig||!list.length)return;
+  const focused=document.activeElement?.closest?.('#role-list')?document.activeElement.dataset.member:null;roleSig=sig;
+  roleBox.replaceChildren(el('h4','Práce lidí'),...list.map(x=>{const row=el('div',null,'role-row'),label=el('label',x.name),sel=document.createElement('select');sel.id='role-'+x.id;sel.dataset.member=x.id;label.htmlFor=sel.id;
+   if(x.job){const o=el('option',x.job==='hunt'?'Lov':'Sběr jídla');o.value='';o.disabled=true;sel.append(o);}
+   for(const r of x.options){const o=el('option',r.name);o.value=r.id;sel.append(o);}sel.value=x.job?'':x.role;
+   sel.addEventListener('change',()=>{const r=Roles.assign(s,x.id,sel.value);roleNote=r.ok?'':`${x.name}: ${r.reason}`;roleSig='';updateRoles();});
+   row.append(label,sel,el('small',x.text));if(x.last)row.append(el('small',x.last,'role-last'));return row;}));
+  if(roleNote){const n=el('p',roleNote,'cd-why');n.setAttribute('role','status');roleBox.append(n);}
+  if(focused)$('role-'+focused)?.focus();}
  function updateCommunityMenu(){
   const d=s.d2,c=Com.ensure(s),on=!!(d.beds&&d.deck2&&s.day>=Com.FIRST_DAY)||c.members.length>0;comPanel.hidden=!on;if(!on)return;
-  const st=Com.status(s),v=Com.overview(s),p=v.supplies,rows=[[comLine(st)],[st.hint],
+  updateRoles();const st=Com.status(s),v=Com.overview(s),p=v.supplies,rows=[[comLine(st)],[st.hint],
    ['Hráč – skutečný stav',`Zdraví: ${v.player.zdravi===null?'–':Math.round(v.player.zdravi)+' %'} · sytost: ${v.player.sytost===null?'–':Math.round(v.player.sytost)+' %'}`],
    ['Věci u hráče',`Klády: ${p.klady} · prkna: ${p.prkna} · konzervy: ${p.konzervy} · brambory: ${p.brambory} · voda: ${p.voda}`],
-   ['Jídlo komunity',`Dostupné porce v dosažitelných regálech: ${mealStock()}. Věra upeče nejvýše jednu bramboru denně; další jídlo je třeba obstarat a uložit. Tři dny hladu znamenají odchod.`]];
+   ['Jídlo komunity',`Dostupné porce v dosažitelných regálech: ${mealStock()}. Každý sní jednu denně. Uvaříš je sám, nebo někomu zadej Kuchyni. Tři dny hladu znamenají odchod.`]];
   if(v.marta)rows.push(['Marta',`Hladových dní: ${v.marta.hungryDays} · nálada: ${v.marta.mood} · ${v.marta.servedToday?'dnes jedla':'dnes ještě nejedla'}`]);
   if(c.visitor)rows.push([c.visitor.stage==='waiting'?`Čeká u žebříku: ${Com.byId(c.visitor.id).name}. Slez dolů a promluv si s ním.`:`Někdo přichází lesem: ${Com.byId(c.visitor.id).name}.`]);
   if(c.members.some(m=>m.id==='jirka'))rows.push([`Jirka a Marta: ${Com.relationship(s).label}`, 'Jejich přátelství se rozvíjí společnou prací se dřevem.']);
@@ -1264,7 +1290,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&menu.open&&$('stocks')?.hidden&&panel.hidden&&!designerDeck&&!wireEdit&&!beamEdit&&!floorEdit&&!spanEdit&&!ropeEdit&&!tdEdit){menu.open=false;menuSummary.focus();e.preventDefault();}});
  const section=(id,title)=>{const e=document.createElement('section');e.id=id;e.hidden=true;const h=document.createElement('h3');h.className='menu-h';h.textContent=title;e.append(h);menuBody.append(e);return [e,h];};
  const [guide,guideTitle]=section('campaign-guide','Kompas');
- [comPanel,comTitle]=section('community-panel','Komunita');comBody=document.createElement('div');comPanel.append(comBody);
+ [comPanel,comTitle]=section('community-panel','Komunita');comBody=document.createElement('div');roleBox=document.createElement('div');roleBox.id='role-list';roleBox.hidden=true;comPanel.append(roleBox,comBody);
  const [opportunities,opportunitiesTitle0]=section('opportunities','Volitelné příležitosti');
  const opportunitiesTitle=opportunitiesTitle0,opportunitiesList=document.createElement('div'),opportunitiesHelp=document.createElement('small');opportunitiesHelp.textContent='Seznam lze posouvat ↓';opportunitiesHelp.style.cssText='color:#cabb97';opportunitiesList.style.cssText='max-height:24vh;overflow:auto;font-size:.86rem';opportunitiesList.setAttribute('aria-label','Seznam příležitostí, posuň pro další');opportunitiesList.tabIndex=0;opportunities.append(opportunitiesHelp,opportunitiesList);
  let opportunitiesSignature='';

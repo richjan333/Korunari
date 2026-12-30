@@ -71,7 +71,7 @@ const {chromium}=require(process.env.PW||'playwright');
   // FIXTURE: hráč na té plošině (teleport); člen stojí u své palandy a nabízí rozhovor
   const M=await st(()=>({...__t.s().d2.community.members[0]}));await teleport(lvl,M.x+.6,DY,M.z+.3);await p.waitForTimeout(600);
   assert.ok((await people()).some(x=>x.id==='jirka'&&x.visible),'člen je ve scéně vidět');await shot('clen');
-  await action(/Promluvit s Jirka/);let t2=await dlg.innerText();assert.match(t2,/Nosí klády.*funguje/s);assert.match(t2,/Spí: (horní|dolní) lůžko/);await action('Zavřít');
+  await action(/Promluvit s Jirkou/);let t2=await dlg.innerText();assert.match(t2,/Nosí klády.*funguje/s);assert.match(t2,/Spí: (horní|dolní) lůžko/);await action('Zavřít');
   // palanda: dialog, přiřazení
   const bed=await st(()=>Campaign.furnitureView(__t.s(),BaseLayout.byLevel[__t.s().level].id).find(v=>v.type==='bed'));
   await teleport(lvl,bed.site[0],DY,bed.site[2]);await p.waitForTimeout(500);await action('Palanda: kdo tu spí');t2=await dlg.innerText();assert.match(t2,/Dolní lůžko: (Jirka|volné)/);assert.match(t2,/Horní lůžko: (Jirka|volné)/);

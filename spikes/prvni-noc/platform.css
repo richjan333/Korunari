@@ -117,6 +117,7 @@ body.designer-open header,body.designer-open footer,body.designer-open #campaign
 #community-dialog .cd-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;position:sticky;bottom:-14px;padding:6px 0 2px;background:rgba(24,22,16,.94)}
 #community-dialog .cd-actions button{min-height:44px;flex:1 1 11rem;font:inherit;cursor:pointer}#community-dialog .cd-actions button:disabled{opacity:.45;cursor:not-allowed}
 #community-panel p{margin:.3rem 0;font-size:.86rem;line-height:1.3}
+#role-list h4{margin:.2rem 0 .1rem;font-size:.86rem}#role-list .role-row{display:grid;grid-template-columns:1fr minmax(8.5rem,auto);gap:2px 8px;align-items:center;padding:6px 0;border-top:1px solid var(--edge-soft,#8a705066)}#role-list label{font-weight:700;font-size:.9rem}#role-list select{min-height:36px;font:inherit;font-size:.86rem;padding:2px 6px}#role-list small{grid-column:1/-1;font-size:.82rem;line-height:1.3;color:var(--dim,#cabb97)}#role-list .role-last{color:var(--ok,#b9d38a)}
 
 /* Legenda mřížky designéru: barvy odpovídají zeleným/červeným/žlutým ploškám na plošině (+ text, ne jen barva) */
 .designer-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0;font-size:.72rem;line-height:1.25;color:#d9cfae}
