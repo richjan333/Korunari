@@ -252,6 +252,15 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  function updateVoice(s){const q=s.d2.voice,Tr=window.Trees,list=q&&Array.isArray(q.antennas)?q.antennas:[],now=performance.now()*.001;
   antennaG.forEach((g,i)=>{const a=list[i],t=a&&Tr?.tree(a.tree);g.visible=!!t;if(!t)return;g.position.set(t.x,a.y+1.9,t.z);g.rotation.y=a.tree==='main'?.62:Math.atan2(-1.4-t.x,3-t.z);});
   const talk=!!q&&!!window.Voice?.night(s)&&s.dark>.5;radioLed.color.setHex(talk?(now%1.4<.8?0xff8a4a:0x5a2a18):q?.stage===3?0x9fd07a:0x2a1c16);}
+ // Rozcestník ke skladu na východním okraji a ošetřovna zavěšená před předním okrajem dílny (depot.js).
+ const roadG=group([(sites.depotRoad?.[0]??14.2)+.9,0,(sites.depotRoad?.[2]??-2.6)-.5]),infirmG=group([-2.68,2.96,plan.front+.42]);roadG.visible=infirmG.visible=false;
+ { box(roadG,0,.75,0,.1,1.5,.1,beam);const a=box(roadG,.14,1.28,.06,.78,.2,.04,boards[0]);a.rotation.z=.05;box(roadG,.1,1.0,.06,.6,.16,.04,boards[2]);
+  const linen=new T.MeshStandardMaterial({color:col(0xd8d0bd),roughness:.95}),wool=new T.MeshStandardMaterial({color:col(0x6f8a70),roughness:.95}),mark=new T.MeshStandardMaterial({color:col(0x4f8a5a),roughness:.8});
+  for(let i=0;i<4;i++)box(infirmG,0,.02,-.3+i*.2,1.6,.06,.18,boards[i%3]);
+  for(const x of [-.7,.7]){beamBetween(infirmG,[x,0,.34],[x,-.72,-.4],.06,.06,beam);box(infirmG,x,.62,.36,.06,1.26,.06,beam);}
+  box(infirmG,0,.52,.36,1.4,.05,.05,beam);box(infirmG,0,.17,.02,1.36,.14,.56,linen);box(infirmG,.2,.26,.02,.94,.05,.6,wool);box(infirmG,-.52,.28,.02,.26,.1,.42,linen);
+  const awn=box(infirmG,0,1.36,.0,1.64,.03,.9,tarpMat);awn.rotation.x=.22;for(const x of [-.7,.7])box(infirmG,x,.74,-.36,.05,1.42,.05,beam);
+  box(infirmG,.89,.62,-.3,.25,.36,.18,linen);box(infirmG,.89,.62,-.2,.16,.05,.02,mark);box(infirmG,.89,.62,-.2,.05,.16,.02,mark);box(infirmG,.89,.2,-.3,.05,.48,.05,beam);}
  const beaconG=group([plan.left-.12,2.35,plan.front+.12]);beaconG.visible=false;
  const beaconRefl=new T.Group(),beaconBulbM=new T.MeshBasicMaterial({color:0x4a3f30}),beaconLight=new T.PointLight(col(0xffd890),0,26,1.3);beaconLight.castShadow=false;
  box(radioG,0,.16,0,.34,.32,.26,boards[1]);box(radioG,0,.4,0,.3,.17,.18,metal);box(radioG,.09,.4,.1,.07,.07,.02,brass);box(radioG,-.07,.42,.1,.12,.02,.02,beam);box(radioG,-.13,.82,-.05,.018,.72,.018,metal);
@@ -579,6 +588,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   wheelG.visible=!!d.wheel;wreckG.visible=s.day>=4&&!!d.wheel&&!d.salvaged;dynamoFind.visible=s.day>=4&&!!d.barrel&&!d.dynamo;
   {const q=d.story;radioG.visible=!!q&&q.stage>=1;parcelG.visible=!!q&&(q.stage===3&&q.stageDay===s.day||!!q.pending);}
   updateDefense(s);updateVoice(s);
+  {const q=d.depot?.stage;roadG.visible=q===1;infirmG.visible=q===4;}
   {const b=d.beacon,on=!!b&&(!!b.attempt||b.doneDay!=null),night=Math.max(0,Math.min(1,(s.dark-.3)/.4));beaconG.visible=!!b&&b.stage>=2;beaconRefl.visible=!!b&&b.stage>=3;
    beaconBulbM.color.setHex(on?0xffe9b0:0x4a3f30);beaconLight.intensity=on?.7+2.6*night:0;if(on)beaconRefl.rotation.y=(performance.now()*.0004)%(Math.PI*2);}
   if(wheelRot&&d.wheel)wheelRot.rotation.x=-(performance.now()*.0012)%(Math.PI*2);
