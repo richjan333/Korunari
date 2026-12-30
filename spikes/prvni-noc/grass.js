@@ -26,7 +26,7 @@ window.makeGroundMask = function (T, {blobs, path, trees, origin = [-32, -32], s
 
 // Instanced grass clumps + meadow flowers with wind and the survivor pushing blades aside.
 // LOD (1..4) only changes how many of the pre-shuffled instances are drawn.
-window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps = 14000, col}) {
+window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps = 14000, col, low = null}) {
  const rr = (a, b) => a + (b - a) * rand();
  const uni = {uTime: {value: 0}, uPlayer: {value: new T.Vector3(0, -99, 0)}, uWind: {value: 1}};
  // Displacement in world space, converted back to instance space (instances are yaw + uniform scale).
@@ -34,7 +34,7 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
   vec3 root = instanceMatrix[3].xyz;
   float h = aH * aH;
   float ph = root.x * .33 + root.z * .27;
-  vec2 wind = vec2(sin(uTime * 1.6 + ph) + .45 * sin(uTime * 3.7 + ph * 2.3), .6 * cos(uTime * 1.3 + ph * 1.4)) * .07 * uWind;
+  vec2 wind = vec2(sin(uTime * 1.1 + ph) + .15 * sin(uTime * 1.9 + ph * 1.7), .5 * cos(uTime * .9 + ph * 1.2)) * .055 * uWind; // klidné vlnění bez blikání
   vec2 dp = root.xz - uPlayer.xz; float dl = length(dp);
   vec2 push = dl > .001 ? dp / dl * smoothstep(.85, .1, dl) * .32 * step(abs(root.y - uPlayer.y), .6) : vec2(0.);
   vec3 off = vec3(wind + push, 0.) .xzy * h; off.y = -length(push) * h * .45;
@@ -54,9 +54,9 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
   const pos = [], nor = [], colr = [], aH = [], idx = []; const SEG = 4;
   for (let b = 0; b < blades; b++) {
    const a = rand() * 6.283, r = Math.sqrt(rand()) * spread, bx = Math.cos(a) * r, bz = Math.sin(a) * r;
-   const h = rr(hMin, hMax), w = rr(.014, .026), lean = rr(.15, .5) * h, la = rand() * 6.283, face = rand() * 6.283;
+   const h = rr(hMin, hMax), w = rr(.028, .046), lean = rr(.15, .5) * h, la = rand() * 6.283, face = rand() * 6.283;
    const cx = Math.cos(face), cz = Math.sin(face), lx = Math.cos(la), lz = Math.sin(la);
-   const isDry = rand() < dry, base = isDry ? [.2, .17, .07] : [.035, .07, .02], tip = isDry ? [.6, .52, .26] : [.26, .42, .1];
+   const isDry = rand() < dry, base = isDry ? [.17, .15, .065] : [.045, .085, .025], tip = isDry ? [.4, .35, .17] : [.19, .31, .08];
    const v0 = pos.length / 3;
    for (let s = 0; s <= SEG; s++) { const t = s / SEG, ww = w * (1 - t * .92), bend = lean * t * t;
     const px = bx + lx * bend, py = h * t * (1 - .12 * t * t), pz = bz + lz * bend;
@@ -103,11 +103,11 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
  }
  const meadowP = (x, z) => { const m = mask.meadow(x, z), p = mask.path(x, z); return Math.min(1, (m * 1.05 + mask.tuft(x, z) * .32 * (1 - m) + .03)) * (1 - p * .97) * (1 - .35 * Math.min(1, mask.path(x, z) * 4)); };
  const grass = build([clumpGeo(11, .16, .36, .13, .14), clumpGeo(9, .22, .46, .16, .22), clumpGeo(13, .1, .24, .11, .08)], maxClumps, meadowP,
-  (x, z, p) => (.55 + .55 * mask.meadow(x, z)) * (1 - .45 * Math.min(1, mask.path(x, z) * 3)) * rr(.7, 1.2),
-  (x, z) => { const m = mask.meadow(x, z), v = .82 + .3 * Math.sin(x * .7 + Math.sin(z * .5) * 2) * Math.sin(z * .6); const hue = .5 + .5 * Math.sin(x * .23 - z * .31 + Math.sin(x * .11) * 3); return c.setRGB(v * (.9 + .25 * hue + .15 * (1 - m)), v * (1.0 - .05 * hue), v * (.8 - .15 * hue)).clone(); });
+  (x, z, p) => (.55 + .55 * mask.meadow(x, z)) * (1 - .65 * Math.min(1, mask.path(x, z) * 3)) * (low && low(x, z) ? .45 : 1) * rr(.7, 1.2),
+  (x, z) => { const m = mask.meadow(x, z), v = .9 + .14 * Math.sin(x * .7 + Math.sin(z * .5) * 2) * Math.sin(z * .6); const hue = .5 + .5 * Math.sin(x * .23 - z * .31 + Math.sin(x * .11) * 3); return c.setRGB(v * (.9 + .25 * hue + .15 * (1 - m)), v * (1.0 - .05 * hue), v * (.8 - .15 * hue)).clone(); });
  const flowerMat = new T.MeshStandardMaterial({vertexColors: true, side: T.DoubleSide, roughness: .7}); flowerMat.onBeforeCompile = grassMat.onBeforeCompile;
  const fg = flowerGeo(); fg.userData.mat = flowerMat;
- const palette = [[1, 1, 1], [1, .86, .2], [1, .86, .2], [.78, .55, .95], [1, 1, 1]].map(([r, g, b]) => col ? col(new T.Color(r, g, b).getHex()) : new T.Color(r, g, b));
+ const palette = [[.8, .76, .6], [.85, .68, .2], [.85, .68, .2], [.6, .45, .68], [.8, .76, .6]].map(([r, g, b]) => col ? col(new T.Color(r, g, b).getHex()) : new T.Color(r, g, b));
  const flowers = build([fg], Math.round(maxClumps * .09), (x, z) => Math.pow(mask.meadow(x, z), 2) * (1 - mask.path(x, z)), () => rr(.8, 1.35), () => palette[Math.floor(rand() * palette.length)].clone());
  for (const f of flowers) f.castShadow = false;
  let lod = 3;

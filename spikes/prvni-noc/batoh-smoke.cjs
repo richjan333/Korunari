@@ -26,15 +26,15 @@ const {chromium}=require(process.env.PW||'playwright');
    throw new Error(`Nedošel jsem na ${gx},${gz}: ${JSON.stringify(await read().then(s=>[s.x,s.z,s.level]))}`);}
   // batoh je vidět na postavě a v HUD
   assert.equal(await p.evaluate(()=>!!window.__pack),true,'batoh je připnutý na zádech postavy');
-  assert.match(await p.locator('[data-k=pack]').innerText(),/0,8\/3 kg/);
+  assert.match(await p.locator('[data-k=pack]').textContent(),/0,8\/3 kg/);
   // přetížení: 9 konzerv = 3,6 kg > 3 kg → chůze je pomalejší
   const speed=async()=>{const a=await read();await drag(1,0,260);const b=await read();await drag(-1,0,260);return Math.hypot(b.x-a.x,b.z-a.z);};
   await walk(-2.0,-1.5,.3);const normal=await speed();await p.evaluate(()=>give(9));await p.waitForTimeout(150);
-  assert.match(await p.locator('[data-k=pack]').innerText(),/3,6\/3 kg !/);const heavy=await speed();
+  assert.match(await p.locator('[data-k=pack]').textContent(),/3,6\/3 kg !/);const heavy=await speed();
   assert.ok(heavy<normal*.85,`přetížený jde pomaleji (${heavy.toFixed(2)} < ${normal.toFixed(2)})`);await shot('pretizeny');
   // regál v dílně: uložit vše, vzít zpět, zavřít
   await walk(-2.0,-1.5,.3);await walk(-.5,-2.75,.3);await action(/^Otevřít regál v dílně/);await action('Uložit: Konzervy (9)');
-  let s=await read();assert.deepEqual([s.inv.konzervy,s.d2.store.shelf1.konzervy],[0,9]);assert.match(await p.locator('[data-k=pack]').innerText(),/0,0\/3 kg/);
+  let s=await read();assert.deepEqual([s.inv.konzervy,s.d2.store.shelf1.konzervy],[0,9]);assert.match(await p.locator('[data-k=pack]').textContent(),/0,0\/3 kg/);
   await shot('regal');await action('Vzít: Konzervy (9)');s=await read();assert.deepEqual([s.inv.konzervy,s.d2.store.shelf1.konzervy],[7,2],'vezme jen co se vejde do 3 kg');
   assert.match(await p.locator('#d2say').innerText(),/víc se do batohu nevejde/);await action('Zavřít regál');
   await btn(/^Otevřít regál v dílně \(2 ks\)/).waitFor({timeout:3000}); // regál ukazuje uložené kusy (tlačítko se překreslí v dalším snímku)
