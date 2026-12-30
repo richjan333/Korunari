@@ -39,7 +39,7 @@ const {chromium}=require(process.env.PW||'playwright');
  assert.equal(await p.locator('#d2ui .d2stock').evaluate(e=>e===document.activeElement),true);
  await p.keyboard.press('Escape');assert.equal(await menu.evaluate(e=>e.open),false);assert.equal(await summary.evaluate(e=>document.activeElement===e),true);
  assert.deepEqual(errors,[]);console.log(`PASS PC Osada ${url.href}: otevření, zásoby, běžící čas, Esc, focus, akční lišta (fixture)`);
- const first=await browser.newPage({viewport:{width:1280,height:720}}),firstErrors=[];first.on('pageerror',e=>firstErrors.push(e.message));const start=new URL(url);start.search='';await first.goto(start.href);await first.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
+ const first=await browser.newPage({viewport:{width:1280,height:720}}),firstErrors=[];first.on('pageerror',e=>firstErrors.push(e.message));const start=new URL(url);start.search='?menu=0';await first.goto(start.href);await first.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
  await first.locator('#top-status').waitFor({state:'visible'});assert.match(await first.locator('#top-status').innerText(),/Zdraví/i);assert.equal(await first.locator('#settlement-status [data-stat="wood"] b').innerText(),'N/A');
  const pos=await first.evaluate(()=>firstNight());await first.keyboard.down('KeyW');try{await first.waitForFunction(a=>Math.hypot(firstNight().x-a.x,firstNight().z-a.z)>.1,pos,{timeout:10000});}finally{await first.keyboard.up('KeyW');}
  if(process.env.SHOTS)await first.screenshot({path:`${process.env.SHOTS}/osada-prvni-den.png`});assert.deepEqual(firstErrors,[]);await first.close();console.log(`PASS PC úvod ${start.href}: HUD, N/A, ovládání klávesnicí`);
