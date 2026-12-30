@@ -227,6 +227,20 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
    const ax=new T.Mesh(new T.CylinderGeometry(.045,.045,.7,8),beam);ax.rotation.z=Math.PI/2;wheelRot.add(ax);
    for(let i=0;i<8;i++){const a=i*Math.PI/4,sp=new T.Group();sp.rotation.x=a;wheelRot.add(sp);box(sp,0,.28,0,.05,.5,.05,beam);box(sp,0,.5,0,.5,.06,.16,boards[i%3]);}}
  obstacles.push({x:sites.wheel[0],z:sites.wheel[2],r:.38,lv:0,d2:true,need:'wheel'});
+ // Obrana (defense.js) na zemi vedle nástupu k žebříku: kůly vlevo, poplach vpravo, zábrana jako dvě křídla s volným průchodem. Nic neblokuje pohyb; kabel od kola vede po zemi pod šňůrou s plechovkami (x ≈ 1).
+ // Opotřebené kusy se kácejí, rozbitá zábrana zůstane ležet.
+ const defG={},defPiece=(id,build)=>{const g=new T.Group();g.visible=false;(defG[id]||=[]).push(g);root.add(g);build(g);return g;};
+ const tipM=surface(0xc9a77a),cans=[];
+ for(let i=0;i<9;i++)defPiece('stakes',g=>{g.position.set(-4+i*.145,0,1.55+(i%2)*.16-Math.abs(i-4)*.03);
+   const h=.85+(i*7%4)*.07,m=new T.Mesh(new T.CylinderGeometry(.05,.06,h,8),logMat),t=new T.Mesh(new T.ConeGeometry(.05,.2,8),tipM);m.position.y=h/2;t.position.y=h+.1;m.castShadow=t.castShadow=true;g.add(m,t);g.userData.lean=.42;});
+ for(const x of [.4,1.5,2.6])defPiece('alarm',g=>{g.position.set(x,0,1.15);box(g,0,.42,0,.08,.84,.08,beam);g.userData.lean=0;
+   if(x>2)return;beamBetween(g,[0,.74,0],[1.1,.74,0],.014,.014,iron);
+   for(let k=0;k<3;k++){const c=new T.Group();c.position.set(.25+k*.3,.74,0);g.add(c);cans.push(c);const m=new T.Mesh(new T.CylinderGeometry(.05,.05,.13,12),k%2?red:metal);m.position.y=-.15;m.castShadow=true;c.add(m);box(c,0,-.05,0,.008,.1,.008,iron);}});
+ for(const sx of [-1,1])for(let k=0;k<3;k++)defPiece('barrier',g=>{g.position.set(-1.42+sx*(.78+k*.24),0,1.95-k*.12);g.rotation.y=sx*.45;box(g,0,.5,0,.22,1+(k%2)*.12,.05,boards[k]);if(k===1){box(g,0,.3,-.05,.72,.08,.05,beam);box(g,0,.78,-.05,.72,.08,.05,beam);}g.userData.lean=-.2;});
+ function updateDefense(s){const raw=s.d2.defense?.parts||{};
+  for(const [id,list] of Object.entries(defG)){const p=raw[id],q=window.Defense?.PARTS[id],built=!!q&&Number.isInteger(p),f=built?p/q.points:0;
+   list.forEach((g,i)=>{const up=(i*5%list.length+.5)/list.length<f;g.visible=built;g.rotation.x=up?g.userData.lean:1.45;g.position.y=up?0:.07;});}
+  const t=performance.now()*.001;cans.forEach((c,i)=>{c.rotation.x=Math.sin(t*1.3+i*1.7)*.09;});}
  // Signální stožár (beacon.js): stojí zvenku u předního levého rohu dílny, takže nikde nepřekáží. Světlo hoří při pokusu a natrvalo po finále.
  // Vysílačka na kozlíku u stožáru a balík u cesty (story.js).
  const radioG=group([plan.left+.02,2.96,plan.front-.1]),parcelG=group([-14.6,0,25.2]);radioG.visible=parcelG.visible=false;
@@ -556,6 +570,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
    if(gl){const t=performance.now()*.001;glowDots.forEach(m=>{const u=m.userData;m.position.set(Math.cos(t*u.sp+u.a)*u.r-.55,u.h+Math.sin(t*1.3+u.a)*.12,Math.sin(t*u.sp*.8+u.a)*u.r);});}}
   wheelG.visible=!!d.wheel;wreckG.visible=s.day>=4&&!!d.wheel&&!d.salvaged;dynamoFind.visible=s.day>=4&&!!d.barrel&&!d.dynamo;
   {const q=d.story;radioG.visible=!!q&&q.stage>=1;parcelG.visible=!!q&&(q.stage===3&&q.stageDay===s.day||!!q.pending);}
+  updateDefense(s);
   {const b=d.beacon,on=!!b&&(!!b.attempt||b.doneDay!=null),night=Math.max(0,Math.min(1,(s.dark-.3)/.4));beaconG.visible=!!b&&b.stage>=2;beaconRefl.visible=!!b&&b.stage>=3;
    beaconBulbM.color.setHex(on?0xffe9b0:0x4a3f30);beaconLight.intensity=on?.7+2.6*night:0;if(on)beaconRefl.rotation.y=(performance.now()*.0004)%(Math.PI*2);}
   if(wheelRot&&d.wheel)wheelRot.rotation.x=-(performance.now()*.0012)%(Math.PI*2);

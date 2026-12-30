@@ -19,8 +19,7 @@ const {chromium}=require(process.env.PW||'playwright');
  assert.equal(menuClosed.y+menuClosed.height,720);assert.equal(await menu.evaluate(e=>e.closest('#left-hud')?.id),'left-hud');
  assert.match(await p.locator('[data-value=phase]').innerText(),/DEN.*\d+:\d\d/);
  assert.match(await p.locator('[data-value=fatigue]').innerText(),/\d+ %/);
- assert.equal(await p.locator('#settlement-status [data-stat="safety"] b').innerText(),'N/A');
- assert.ok(await p.locator('#settlement-status [data-stat="safety"]').evaluate(e=>e.classList.contains('unavailable')),'nedostupná statistika je zašedlá');
+ assert.equal(await p.locator('#settlement-status [data-stat="safety"] b').innerText(),'0 / 2'); // obrana je odemčená od 5. dne (defense.js)
  const summaryValues=await p.evaluate(()=>{const a=Object.fromEntries([...document.querySelectorAll('#settlement-status [data-stat]')].map(e=>[e.dataset.stat,e.querySelector('b').textContent]));return {a,summary:document.querySelector('#d2ui [data-k=stocksum]').textContent};});
  assert.match(summaryValues.summary,new RegExp(`^${summaryValues.a.wood} klád · ${summaryValues.a.boards} prken · ${summaryValues.a.food} jídla$`));
  if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/osada-sbalena.png`});
