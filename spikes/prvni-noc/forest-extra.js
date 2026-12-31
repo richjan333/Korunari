@@ -11,20 +11,22 @@ window.makeForestExtra = function ({T, scene, col, art, cardMat, depthFor, nearF
 
  // ---------- hromada instancí ----------
  // variants: [{near, far, mat, depth}], items: {v, m: Matrix4, c?: Color, x, y, z, top, rad}. far = null → v dálce se kreslí near.
- function pool(variants, items, {split = 24, max = 200, cast = true, shadowOnly = 17, keep = [1, 1, 1, 1, 1], thin = false} = {}) {
-  const P = {split, max, cast, shadowOnly, keep, items, meshes: [], count: items.length}, per = variants.map((_, i) => items.filter(t => t.v === i)), colored = items.some(t => t.c);
+ function pool(variants, items, {split = 24, max = 200, cast = true, keep = [1, 1, 1, 1, 1], thin = false} = {}) {
+  const P = {split, max, keep, items, meshes: [], casters: [], count: items.length}, per = variants.map((_, i) => items.filter(t => t.v === i)), colored = items.some(t => t.c);
   P.sets = variants.map((V, i) => { const n = per[i].length; if (!n) return null;
    const mk = g => { if (!g) return null; const im = new T.InstancedMesh(g, V.mat, n); im.instanceMatrix.setUsage(T.DynamicDrawUsage); if (colored) { im.setColorAt(0, new T.Color(1, 1, 1)); im.instanceColor.setUsage(T.DynamicDrawUsage); }
-    im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (V.depth) im.customDepthMaterial = V.depth; group.add(im); P.meshes.push(im); return im; };
-   const near = mk(V.near), far = V.far ? mk(V.far) : near; if (far !== near) far.castShadow = false;
-   per[i].forEach((t, k) => { t.o = (k * 0.6180339887) % 1; }); return {near, far, items: per[i]}; }).filter(Boolean);
+    im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (V.depth) im.customDepthMaterial = V.depth; group.add(im); P.meshes.push(im); return im; };
+   const near = mk(V.near), far = V.far ? mk(V.far) : near;
+   per[i].forEach((t, k) => { t.o = (k * 0.6180339887) % 1; }); 
+   // Stín vrhá stálé zjednodušené dvojče se všemi kusy ve vrstvě 3 (atmosphere.js): hlavní kamera ho nekreslí a stínové mapy nezávisí na tom, kam se hráč dívá.
+   if (cast) { const list = per[i].filter(t => F.outDist(F.WORLD, t.x, t.z) < 26).sort((a, b) => a.o - b.o); if (list.length) { const im = new T.InstancedMesh(V.shade || V.far || V.near, V.mat, list.length); list.forEach((t, k) => im.setMatrixAt(k, t.m)); im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false; im.layers.set(3); if (V.depth) im.customDepthMaterial = V.depth; im.userData.all = list.length; group.add(im); P.casters.push(im); } }
+   return {near, far, items: per[i]}; }).filter(Boolean);
   for (const im of P.meshes) im.userData.pn = pools.length; pools.push(P); return P; }
  const fr = new T.Frustum(), pm = new T.Matrix4(), sph = new T.Sphere(), lastC = new T.Vector3(1e9), lastD = new T.Vector3(), dir = new T.Vector3(); let lod = 3, dirty = true, warp = 0;
  function fill(P, cam, focus) { const keep = P.keep[lod], max = P.max * [0, .55, .8, 1, 1][lod], split = P.split * [0, .5, .8, 1, 1.25][lod];
   for (const S of P.sets) { let a = 0, b = 0; const N = S.near, B = S.far;
    for (const t of S.items) { if (t.o >= keep) continue; const dx = t.x - cam.x, dz = t.z - cam.z, d2 = dx * dx + dz * dz; if (d2 > max * max) continue;
-    const fx = t.x - focus.x, fz = t.z - focus.z; let on = P.cast && fx * fx + fz * fz < P.shadowOnly * P.shadowOnly;
-    if (!on) for (let y = Math.min(t.rad, t.top); ; y += t.rad * 1.5) { sph.center.set(t.x, t.y + y, t.z); sph.radius = t.rad + 1; if (fr.intersectsSphere(sph)) { on = true; break; } if (y >= t.top) break; }
+    let on = false; for (let y = Math.min(t.rad, t.top); ; y += t.rad * 1.5) { sph.center.set(t.x, t.y + y, t.z); sph.radius = t.rad + 1; if (fr.intersectsSphere(sph)) { on = true; break; } if (y >= t.top) break; }
     if (!on) continue; const far = B !== N && d2 > split * split, im = far ? B : N, k = far ? b++ : a++; t.m.toArray(im.instanceMatrix.array, k * 16); if (t.c) t.c.toArray(im.instanceColor.array, k * 3); }
    for (const [im, n] of B === N ? [[N, a]] : [[N, a], [B, b]]) { im.count = n; im.visible = n > 0; im.instanceMatrix.updateRange.count = n * 16; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) { im.instanceColor.updateRange.count = n * 3; im.instanceColor.needsUpdate = true; } } } }
  function update(cam, focus) { cam.getWorldDirection(dir); if (!dirty && lastC.distanceToSquared(cam.position) < .5 && lastD.dot(dir) > .9998) return; dirty = false; lastC.copy(cam.position); lastD.copy(dir);
@@ -95,7 +97,7 @@ window.makeForestExtra = function ({T, scene, col, art, cardMat, depthFor, nearF
    tr.push({v: vs[t.v % vs.length], m: o.matrix.clone(), c: TONES[t.v % 5], x: t.x, y, z: t.z, top: 11, rad: 3});
    const set = crownIx[t.sp === 'smrk' && t.edge > 1 ? 'kraj' : t.sp], k = (t.sp === 'briza' ? .8 : .72) + t.r * .75; o.scale.set(k, .92 + (t.v % 7) * .03, k); o.updateMatrix(); const shade = .82 + (t.v % 9) * .035;
    cr.push({v: set[t.v % set.length], m: o.matrix.clone(), c: new T.Color(shade * (1 + (t.v % 3) * .05), shade, shade * .95), x: t.x, y, z: t.z, top: 13, rad: 3.6}); }
-  return [pool(tV, tr, {split: 26, shadowOnly: 15}), pool(cV, cr, {split: 30, shadowOnly: 15, keep: [1, .7, .9, 1, 1]})]; }
+  return [pool(tV, tr, {split: 26}), pool(cV, cr, {split: 30, keep: [1, .7, .9, 1, 1]})]; }
  const sV = [0, 1, 2, 3].map(k => ({near: sapling(k, true), far: sapling(k, false), mat: atlasM, depth: atlasD}));
  const young = list => pool(sV, list.map(t => { o.position.set(t.x, (t.y || 0) - .03, t.z); o.rotation.set(0, t.yaw, 0); const w = t.h * (.85 + (t.v % 5) * .08); o.scale.set(w, t.h, w); o.updateMatrix(); const s = .85 + (t.v % 6) * .05; return {v: t.pine ? 3 : t.h < 1.5 ? 2 : t.v % 2, m: o.matrix.clone(), c: new T.Color(s, s, s * .94), x: t.x, y: t.y || 0, z: t.z, top: t.h, rad: Math.max(.6, t.h * .45)}; }), {split: 20, max: 74, keep: [1, .45, .75, 1, 1]});
 
@@ -118,12 +120,12 @@ window.makeForestExtra = function ({T, scene, col, art, cardMat, depthFor, nearF
   for (let i = 0; i < n * .3; i++) { const [x, z] = spot(); if (F.wave(x * 1.5, z * 1.5, 2.9) > .05 && ok(x, z)) add(5 + (i & 1), x, z, .35 + R() * R() * 1.1, .05 + R() * .1, 1); }
   for (const t of trees) { const leaf = t.sp === 'briza' || t.sp === 'buk', put = (v, d0, d1, s, sy, flat) => { const a = R() * 6.283, d = d0 + R() * (d1 - d0), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (F.inRect(region, x, z) && ok(x, z)) add(v, x, z, s, sy, flat); };
    if (leaf) for (let i = 0; i < 9; i++) put(4, .4, 3.4, .8 + R() * .7, 1, 1); else if (R() < .25) put(4, .5, 2.5, .8, 1, 1); if (R() < .3) put(1 + Math.floor(R() * 3), .55, 1.3, .9 + R() * .9); if (R() < .5) put(5 + (t.v & 1), .5, .9, .3 + R() * .35, .07 + R() * .08, 1); if (R() < .3) put(0, .6, 1.4, .8 + R() * .5); }
-  if (special) special(add); pool(uV, it[0], {max: 42, shadowOnly: 9, keep: [1, .35, .65, 1, 1]}); pool(uV, it[1], {max: 40, cast: false, keep: [1, .4, .7, 1, 1]}); }
+  if (special) special(add); pool(uV, it[0], {max: 42, cast: false, keep: [1, .35, .65, 1, 1]}); pool(uV, it[1], {max: 40, cast: false, keep: [1, .4, .7, 1, 1]}); }
 
  // ---------- cizí instance (kapradí, větve, kameny z původní scény) přes stejnou hromadu ----------
  // Vrací objekt s count a userData.full, takže nastavení kvality s ním zachází jako s InstancedMesh.
  function instances(g, mat, list, {cast = true, depth = null} = {}) { g.computeBoundingSphere(); const s = g.boundingSphere, e = new V3(), items = list.map(m => { const k = e.setFromMatrixScale(m).x; return {v: 0, m, x: m.elements[12], y: m.elements[13], z: m.elements[14], top: s.center.y * k, rad: Math.max(.5, s.radius * k)}; });
-  const P = pool([{near: g, mat, depth}], items, {max: 60, cast, shadowOnly: 14}); let n = list.length; return {userData: {full: list.length}, get count() { return n; }, set count(v) { n = v; P.keep = Array(5).fill(v / Math.max(1, list.length)); dirty = true; }}; }
+  const P = pool([{near: g, mat, depth}], items, {max: 60, cast}); let n = list.length; return {userData: {full: list.length}, get count() { return n; }, set count(v) { n = v; P.keep = Array(5).fill(v / Math.max(1, list.length)); for (const im of P.casters) im.count = Math.round(im.userData.all * Math.min(1, P.keep[0])); dirty = true; }}; }
 
  // ---------- kameny, pařezy a kmeny na zemi ----------
  const prop = n => { let r = null; const x = props && props.getObjectByName(n); if (x) x.traverse(m => { if (!r && m.isMesh) r = m; }); return r; };
@@ -201,5 +203,5 @@ window.makeForestExtra = function ({T, scene, col, art, cardMat, depthFor, nearF
     const m = new T.Mesh(out, mt); m.castShadow = m.receiveShadow = true; g.add(m); } }
   return L; }
 
- return {F, pool, forest, young, under, instances, ground, floorGeometry, places, update, KINDS, setLod(v) { lod = v; dirty = true; }, touch() { dirty = true; }, stats: () => ({pools: pools.length, items: pools.reduce((a, p) => a + p.count, 0), drawn: pools.reduce((a, p) => a + p.meshes.reduce((b, m) => b + m.count, 0), 0), meshes: pools.reduce((a, p) => a + p.meshes.filter(m => m.count).length, 0)})};
+ return {F, pool, forest, young, under, instances, ground, floorGeometry, places, update, KINDS, setLod(v) { lod = v; dirty = true; for (const P of pools) for (const im of P.casters) im.count = Math.round(im.userData.all * Math.min(1, P.keep[v])); }, touch() { dirty = true; }, stats: () => ({pools: pools.length, items: pools.reduce((a, p) => a + p.count, 0), drawn: pools.reduce((a, p) => a + p.meshes.reduce((b, m) => b + m.count, 0), 0), meshes: pools.reduce((a, p) => a + p.meshes.filter(m => m.count).length, 0)})};
 };
