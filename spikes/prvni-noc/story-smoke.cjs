@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PW||'playwright');
 (async()=>{const browser=await require('./smoke-launch.cjs')(chromium);try{
  const p=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];p.on('pageerror',e=>errors.push(e.stack||e.message));
- await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();await r.fulfill({response:res,body:src.replace('window.secondDay=','window.__s=()=>s;window.secondDay=')});});
+ await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();await r.fulfill({response:res,body:src.replace('window.secondDay=',require('./smoke-world.js')+'window.secondDay=')});});
  const url=new URL(process.argv[2]||'http://127.0.0.1:19470/spikes/prvni-noc/');url.searchParams.set('den','5');await p.goto(url.href);
  await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
  const shot=async k=>{if(process.env.SHOTS){await p.waitForTimeout(900);await p.screenshot({path:`${process.env.SHOTS}/story-${k}.png`});}};
@@ -13,7 +13,7 @@ const {chromium}=require(process.env.PW||'playwright');
  const act=async name=>{const before=await p.evaluate(()=>JSON.stringify(__s().d2.story)),b=p.getByRole('button',{name,exact:true});
   try{await b.click({timeout:6000});}catch(e){if(await p.evaluate(()=>JSON.stringify(__s().d2.story))===before)throw new Error(`Chybí akce ${name}: `+await p.evaluate(()=>[...document.querySelectorAll('#commands button')].map(b=>b.textContent).join(' | ')));}};
  const close=async()=>{await p.getByRole('button',{name:'Zavřít',exact:true}).first().click();};
- const go=site=>p.evaluate(k=>{const s=__s(),[x,y,z]=Campaign.sites[k];Object.assign(s,{x,y,z:z-.1,level:y>1?1:0,climbing:0,down:0,upperClimb:null,bridgeWalk:null});s.d2.rats=[];},site);
+ const go=site=>p.evaluate(k=>{const s=__s(),[x,y,z]=Campaign.sites[k];Object.assign(s,{x,y,z:z-.1,level:y>1?1:0,climbing:0,down:0,wlink:null});s.d2.rats=[];},site);
  await p.evaluate(()=>{const s=__s(),d=s.d2;s.day=12;s.stage2='d12day';d.clock=0;s.sytost=s.zdravi=100;Object.assign(d,{wheel:true,shed:true,dynamo:true,barrel:true,collector:true,cans:true,job:null,queue:[]});
   Community.ensure(s).foodServed={marta:12};Beacon.ensure(s);Object.assign(d.beacon,{stage:4,doneDay:11,seen:true});Object.assign(s.inv,{soucastky:3,prkna:14,kabel:5,plachty:1,brambory:6,konzervy:0});});
  await go('storyRadio');assert.equal(await p.evaluate(()=>Campaign.next(__s()).key),'storyRadio');

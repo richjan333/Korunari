@@ -246,7 +246,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  obstacles.push({x:sites.wheel[0],z:sites.wheel[2],r:.38,lv:0,d2:true,need:'wheel'});
  // Obrana (defense.js) na zemi vedle nástupu k žebříku: kůly vlevo, poplach vpravo, zábrana jako dvě křídla s volným průchodem. Nic neblokuje pohyb; kabel od kola vede po zemi pod šňůrou s plechovkami (x ≈ 1).
  // Opotřebené kusy se kácejí, rozbitá zábrana zůstane ležet.
- const defG={},defPiece=(id,build)=>{const g=new T.Group();g.visible=false;(defG[id]||=[]).push(g);root.add(g);build(g);return g;};
+ const defG={},defPiece=(id,build)=>{const g=new T.Group();g.visible=false;(defG[id]||=[]).push(g);root.add(g);build(g);g.position.x+=.69;g.position.z-=1.38;return g;};
  const tipM=surf.wood(0xe2c79c),cans=[];
  for(let i=0;i<9;i++)defPiece('stakes',g=>{g.position.set(-4+i*.145,0,1.55+(i%2)*.16-Math.abs(i-4)*.03);
    const h=.85+(i*7%4)*.07,m=new T.Mesh(new T.CylinderGeometry(.05,.06,h,8),logMat),t=new T.Mesh(new T.ConeGeometry(.05,.2,8),tipM);m.position.y=h/2;t.position.y=h+.1;m.castShadow=t.castShadow=true;g.add(m,t);g.userData.lean=.42;});

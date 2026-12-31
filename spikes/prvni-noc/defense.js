@@ -7,9 +7,9 @@
  const UNLOCK_DAY=5,FIRST_RAID=7,NOTICE=2,EVERY=3,MAX_STRENGTH=6,MOOD_LOSS=8;
  // points = body nové zábrany; opotřebení ubírá po bodu, repair je cena jednoho bodu. Místa jsou na zemi vedle nástupu k žebříku.
  const PARTS={
-  stakes:{name:'Zaostřené kůly',points:3,cost:{klady:3},repair:{klady:1},pos:[-3.1,0,2.0]},
-  alarm:{name:'Plechovkový poplach',points:2,cost:{prkna:1,hrebiky:2},repair:{hrebiky:1},pos:[.7,0,1.7]},
-  barrier:{name:'Zábrana u žebříku',points:3,cost:{prkna:4,hrebiky:3},repair:{prkna:1},pos:[-1.42,0,2.35]}};
+  stakes:{name:'Zaostřené kůly',points:3,cost:{klady:3},repair:{klady:1},pos:[-2.41,0,.62]},
+  alarm:{name:'Plechovkový poplach',points:2,cost:{prkna:1,hrebiky:2},repair:{hrebiky:1},pos:[1.39,0,.32]},
+  barrier:{name:'Zábrana u žebříku',points:3,cost:{prkna:4,hrebiky:3},repair:{prkna:1},pos:[-.73,0,.97]}};
  const IDS=Object.keys(PARTS),MAX=IDS.reduce((n,id)=>n+PARTS[id].points,0);
  const FOODS=['brambory','korinky','pecene','maso','konzervy'];
  const FORMS={prkna:['prkno','prkna','prken'],klady:['kláda','klády','klád'],hrebiky:['hřebík','hřebíky','hřebíků'],jidlo:['porce jídla','porce jídla','porcí jídla']};

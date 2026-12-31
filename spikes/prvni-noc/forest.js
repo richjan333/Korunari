@@ -358,6 +358,8 @@ function glbTree(src, x, z, s, yaw) {
   homeTrees = farT.filter(t => !gone(t)).map(t => { const n = FL.makeTree(t.x, t.z, R), base = Math.hypot(t.x + 2, t.z + 2) < 17; if (base) { n.sp = 'smrk'; n.lean = 0; } // kolem plošin zůstávají rovné smrky
    n.base = base; n.r = (n.sp === 'briza' ? .24 : n.sp === 'smrk' ? .4 : .36) * t.s; if (t.o && n.sp === 'briza') t.o.r = n.r + .12; n.edge = FL.outDist(FL.WORLD, t.x, t.z); return n; });
   // Stromy, na které jde založit plošinu: rovné smrky na svých místech (číslo stromu je součástí savu a na pořadí ostatních nezávisí).
+  // Kolem kmenů pro plošiny musí zůstat místo na palubu 4 × 4 m; ostatní stromy se tím neposunou.
+  {const hubs = [{x: -2, z: -1.85}, ...window.TreeRegistry.fixed().filter(t => Math.hypot(t.x + 2, t.z + 2) < 11)]; homeTrees = homeTrees.filter(t => hubs.every(h => Math.hypot(t.x - h.x, t.z - h.z) > 3.4));}
   window.TreeRegistry.setGenerated(homeTrees.filter(t => t.sp === 'smrk' && Math.abs(t.lean || 0) < .02).map(t => ({id: `forest:${Math.round(t.x * 100)}_${Math.round(t.z * 100)}`, x: t.x, z: t.z, r: t.r, inside: inWorld(t.x, t.z, 1)})));
   eastForest = FL.east(); obstacles.push(...eastForest.solids.map(o => ({x: o.x, z: o.z, r: o.r, lv: 0}))); for (const t of eastForest.trees) trunks.push({x: t.x, z: t.z, r: t.r, kind: 'les'});
   const out = FL.outer([...homeTrees, ...eastForest.trees, ...trunks]);

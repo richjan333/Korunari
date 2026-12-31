@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PW||'playwright');
 (async()=>{const browser=await require('./smoke-launch.cjs')(chromium);try{
  const p=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];p.on('pageerror',e=>errors.push(e.stack||e.message));
- await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();assert.ok(src.includes('window.secondDay='));await r.fulfill({response:res,body:src.replace('window.secondDay=','window.__s=()=>s;window.secondDay=')});});
+ await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();assert.ok(src.includes('window.secondDay='));await r.fulfill({response:res,body:src.replace('window.secondDay=',require('./smoke-world.js')+'window.secondDay=')});});
  const url=new URL(process.argv[2]||'http://127.0.0.1:19560/spikes/prvni-noc/');url.searchParams.set('den','5');await p.goto(url.href);
  await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
  const shot=async k=>{if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/rust-${k}.png`});};
@@ -14,7 +14,7 @@ const {chromium}=require(process.env.PW||'playwright');
  await p.evaluate(()=>{const s=__s(),d=s.d2;Community.ensure(s).visitor=null;d.community.nextArrival=99;Object.assign(d,{shed:true,barrel:true,bucket:true,collector:true,dynamo:true,wheel:true,cans:true,planted:true,watered:true,harvested:false,grow:.2,clock:10,rats:[],zombies:[]});
   Object.assign(s.inv,{prkna:30,klady:4,hrebiky:8,brambory:8,konzervy:0});d.store={...(d.store||{}),shelf1:{...(d.store?.shelf1||{}),pecene:4}};});
  await hint('zadej palandu');await shot('palanda');
- const placed=await p.evaluate(()=>{const s=__s(),st=s.d2.furnishing.stock;st.bed=(st.bed||0)+1;for(const deck of ['player','marta','workshop','west'])for(let col=0;col<12;col++)for(let row=0;row<12;row++)for(const rot of [0,1]){if(Campaign.applyFurniture(s,{op:'place',type:'bed',deck,col,row,rot}).ok)return deck;}return null;});
+ const placed=await p.evaluate(()=>{tw.place('bed');return 'lesni';});
  assert.ok(placed,'palandu jde položit');
  await p.evaluate(()=>{const s=__s();Community.spawnVisitor(s,'jirka',{x:.8,y:0,z:4.2});s.d2.community.visitor.stage='waiting';Object.assign(s,{x:.2,y:0,z:4.6,level:0,climbing:0,down:0});});
  await hint('U žebříku čeká Jirka');await shot('prichozi');

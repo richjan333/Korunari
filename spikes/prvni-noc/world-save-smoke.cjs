@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),{chromium}=require(process.env.PW||'p
  try{
   await p.route(/\/platform\.js\?/,async route=>{const res=await route.fetch(),src=await res.text();
    await route.fulfill({response:res,body:src.replace('window.secondDay=',`window.ST=()=>s;window.CC=()=>C;window.WDBG=()=>art.worldDebug();window.secondDay=`)});});
-  const go=async params=>{const url=new URL(process.argv[2]);for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);await p.goto(url.href);await wait(()=>document.body.dataset.ready==='1',60000);};
+  const go=async params=>{const url=new URL(process.argv[2]);url.searchParams.set('menu','0');for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);await p.goto(url.href);await wait(()=>document.body.dataset.ready==='1',60000);};
   // 1) první den: dílna je návrh, stojí až po stavbě první noci
   await go({svet:'novy'});await wait(()=>!!ST().world);
   assert.equal(await p.evaluate(()=>ST().day),1);assert.equal(await p.evaluate(()=>Platforms.all(ST())[0].state),'planned');
