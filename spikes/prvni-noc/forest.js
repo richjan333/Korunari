@@ -117,7 +117,7 @@ const pp = plan.points, pathPts = [[pp.start[0], pp.start[2]], [pp.run1[0], pp.r
  // Meadow in the sunny foreground around the start, a smaller grassy clearing at the plank pile.
  const meadowBlobs = [[4.6, 7.2, 4.6], [-1.5, 10.5, 5.5], [8.5, 3.5, 3.2], [-4.6, 4.2, 1.7],
   // rozšířená mapa: paseky podél útěku, u plachty a u konzerv
-  [11, 30, 3.6], [14, 22, 2.6], [8.5, 15.5, 3], [13.2, 16.6, 3.2], [-13.4, 13.2, 3], [-8, 17, 4], [2, 18, 3.5], [-12, 0, 3], [11, -3, 2.8]];
+  [11, 30, 3.6], [14, 22, 2.6], [8.5, 15.5, 3], [13.2, 16.6, 3.2], [-13.4, 13.2, 3], [-8, 17, 4], [2, 18, 3.5], [-12, 0, 3], [11, -3, 2.8], ...(window.ForestLayout ? [[29, 11, 4.6], [38, 23.5, 2.6], [22, 9, 2.4], [40.5, 3, 2.6], [21, 26, 2.2], [36, 40, 2.8]] : [])];
  let groundMask = null;
  let groundMat;
  if (ph && window.makeGroundMask) {
@@ -287,9 +287,9 @@ function glbTree(src, x, z, s, yaw) {
   if (assets && assets.spruceB) glbTree(rand() < .5 ? assets.spruceB : assets.spruce, x, z, rr(.72, .95), rand() * 6.28);
   else tree(x, z, {r0: rr(.34, .5), r1: rr(.16, .24), crown: rr(3.6, 5.5), len: rr(2.3, 3.2)}); }
  // distant trunks fade into the warm haze
- const far = [];
+ const far = [], farT = [], youngT = [], farBough0 = bough.length, FL = ph && window.makeForestExtra && window.ForestLayout; // farT/youngT: totéž pro forest-extra.js
   // Místa, kde nesmí růst strom: stezka útěku, úkoly, potok, stromy pro lávky, jádro mýtiny.
-  const W = plan.world || [-7.1, -.3, 7.1, 8], CS = (window.Campaign && window.Campaign.sites) || {};
+  const W = FL ? FL.HOME : plan.world || [-7.1, -.3, 7.1, 8], CS = (window.Campaign && window.Campaign.sites) || {};
   const keySpots = [...['tarp', 'cans', 'brook', 'shed', 'soil', 'stones'].map(k => CS[k]).filter(Boolean).map(p => [p[0], p[2]]), ...plan.day2.logs.map(p => [p[0], p[2]]), ...bDecks.map(w => w.tree)];
   const inWorld = (x, z, m = 0) => x > W[0] - m && x < W[2] + m && z > W[1] - m && z < W[3] + m;
   // Plošiny na stromech a jejich lávky: žádný další kmen v obdélníku plošiny (+1 m) ani v pruhu 1,4 m od osy lávky
@@ -305,18 +305,18 @@ function glbTree(src, x, z, s, yaw) {
    return x > -9.5 && x < 10.5 && z > -6.5 && z < 11.5; };
  for (let i = 0; i < 190; i++) { let l, d; if (i < 130) { l = rr(-36, 36); d = rr(-46, -12); } else { l = rr(10, 32) * (rand() < .5 ? -1 : 1); d = rr(-12, 5); }
    const [x, z] = at(l, d), s = rr(.7, 1.25); if ((inWorld(x, z, 1) && blockedTree(x, z)) || nearDeck(x, z)) continue;
-   const o = new T.Object3D(); o.position.set(x, 13, z); o.scale.set(s, 1, s); o.rotation.y = rand() * 6; o.updateMatrix(); far.push(o.matrix.clone()); trunks.push({x, z, r: .4 * s, kind: 'far'});
-   if (inWorld(x, z, 1)) obstacles.push({x, z, r: .42 * s + .08, lv: 0});
+   const o = new T.Object3D(); o.position.set(x, 13, z); o.scale.set(s, 1, s); o.rotation.y = rand() * 6; o.updateMatrix(); far.push(o.matrix.clone()); trunks.push({x, z, r: .4 * s, kind: 'far'}); farT.push({x, z, s});
+   if (inWorld(x, z, 1)) obstacles.push(farT[farT.length - 1].o = {x, z, r: .42 * s + .08, lv: 0});
    for (let k = 0; k < 5; k++) { const a = rand() * 6.28; addBough(x, rr(4.5, 12), z, a, rr(.25, .5), rr(2, 3.4)); } }
   // Okolní les rozšířené mapy: řidší uvnitř pochozí plochy, hustá stěna za jejím okrajem.
   for (let gx = W[0] - 12; gx <= W[2] + 12; gx += 3.1) for (let gz = W[1] - 8; gz <= Math.max(44, W[3] + 10); gz += 3.1) {
    const x = gx + rr(-1.2, 1.2), z = gz + rr(-1.2, 1.2), inside = inWorld(x, z, -.5);
    if (.618 * (x - C[0]) + .786 * (z - C[1]) < -11) continue; // za mýtinou už stojí vzdálený les
    if (blockedTree(x, z) || rand() > (inside ? .42 : .82)) continue;
-   const s = rr(.75, 1.2), o = new T.Object3D(); o.position.set(x, 13, z); o.scale.set(s, 1, s); o.rotation.y = rand() * 6; o.updateMatrix(); far.push(o.matrix.clone()); trunks.push({x, z, r: .4 * s, kind: 'far'});
-   if (inWorld(x, z, 1)) obstacles.push({x, z, r: .42 * s + .08, lv: 0});
+   const s = rr(.75, 1.2), o = new T.Object3D(); o.position.set(x, 13, z); o.scale.set(s, 1, s); o.rotation.y = rand() * 6; o.updateMatrix(); far.push(o.matrix.clone()); trunks.push({x, z, r: .4 * s, kind: 'far'}); farT.push({x, z, s});
+   if (inWorld(x, z, 1)) obstacles.push(farT[farT.length - 1].o = {x, z, r: .42 * s + .08, lv: 0});
    for (let k = 0; k < 6; k++) { const a = rand() * 6.28; addBough(x, rr(5.2, 13), z, a, rr(.25, .5), rr(2, 3.3)); }
-   if (inside && rand() < .3) { const h = rr(.8, 1.7), yx = x + rr(-1.6, 1.6), yz = z + rr(-1.6, 1.6); if (!blockedTree(yx, yz)) for (let k = 0; k < 5; k++) for (let n = 0; n < 5; n++) addBough(yx, h * (.12 + k * .17), yz, n * 1.256 + k * .6, .18, h * (.62 - k * .1)); }
+   if (inside && rand() < .3) { const h = rr(.8, 1.7), yx = x + rr(-1.6, 1.6), yz = z + rr(-1.6, 1.6); if (!blockedTree(yx, yz)) youngT.push({x: yx, z: yz, h}); if (!blockedTree(yx, yz)) for (let k = 0; k < 5; k++) for (let n = 0; n < 5; n++) addBough(yx, h * (.12 + k * .17), yz, n * 1.256 + k * .6, .18, h * (.62 - k * .1)); }
   }
  // Vzdálené kmeny vrhají stín; vysoko položené části stíní jen skvrnitě (atmosphere.js), takže mýtinu nerozřežou tvrdé pruhy.
  // Kmeny a větve mezi kamerou a hráčem (a těsně u kamery) se rozpustí ditherem, aby les nezakryl postavu.
@@ -331,18 +331,34 @@ function glbTree(src, x, z, s, yaw) {
    if(nfH>keep) discard; }`); };
   m.customProgramCacheKey = () => 'nearFade3' + r0 + r1 + key0; return m; };
  nearFade(barkPlain); nearFade(glbNeedles); nearFade(barkGlb); nearFade(twigMat);
- const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), nearFade(bgBark()), far.length);
+ // ---------- rozšířený les: druhy stromů, mladé stromky, kulisa za okrajem a východní les s místy (forest-layout.js, forest-extra.js) ----------
+ const cPlanes = [], les = FL ? window.makeForestExtra({T, surf, scene, col, art, cardMat, depthFor, nearFade, clipPlanes: cPlanes, assets, boards, beam, iron}) : null;
+ let eastForest = null, homeTrees = [];
+ if (les) {
+  far.length = 0; bough.length = farBough0; floorMesh.geometry = les.floorGeometry();
+  // Původní kmeny stojí přesně na svých místech, jen dostanou druh a tvar; za hranicí nového světa je nahradí nové rozmístění.
+  const R = FL.rng(5150), gone = t => t.x > FL.EAST && t.z > W[1] - 1.5 && t.z < W[3] + 1.5; // na východě je nahradilo nové rozmístění
+  for (let i = trunks.length - 1; i >= 0; i--) if (trunks[i].kind === 'far' && gone(trunks[i])) trunks.splice(i, 1);
+  homeTrees = farT.filter(t => !gone(t)).map(t => { const n = FL.makeTree(t.x, t.z, R), base = Math.hypot(t.x + 2, t.z + 2) < 17; if (base) { n.sp = 'smrk'; n.lean = 0; } // kolem plošin zůstávají rovné smrky
+   n.r = (n.sp === 'briza' ? .24 : n.sp === 'smrk' ? .4 : .36) * t.s; if (t.o && n.sp === 'briza') t.o.r = n.r + .12; n.edge = FL.outDist(FL.WORLD, t.x, t.z); return n; });
+  eastForest = FL.east(); obstacles.push(...eastForest.solids.map(o => ({x: o.x, z: o.z, r: o.r, lv: 0}))); for (const t of eastForest.trees) trunks.push({x: t.x, z: t.z, r: t.r, kind: 'les'});
+  const out = FL.outer([...homeTrees, ...eastForest.trees, ...trunks]);
+  les.forest([...homeTrees, ...eastForest.trees, ...out.trees]);
+  les.young([...youngT.filter(t => !gone(t)).map((t, i) => ({...t, h: t.h * 1.15, yaw: i * 2.1, v: i, pine: FL.wave(t.x, t.z, 1.7) > .5})), ...[[4.6, .6, 1.6], [5.4, 3.2, 1.1], [-6.8, 2, 1.7], [-3.6, -3.2, 1.3], [6.8, -2.6, 1.9], [2.6, 6.6, .9], [-7.5, 6, 1.2], [3.4, -3.6, 1.2], [-2.6, 7.8, .8]].map(([l, d, h], i) => { const [x, z] = at(l, d); return {x, z, h, yaw: i * 1.7, v: i}; }), ...eastForest.saplings, ...out.saplings]);
+  les.ground(eastForest); les.places();
+ }
+ const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), nearFade(bgBark()), Math.max(1, far.length)); farMesh.count = far.length;
  const barkTones = [[1, 1, 1], [1.18, .98, .84], [.82, .86, .9], [1.02, 1.1, .92], [.86, .76, .68]].map(t => new T.Color(...t));
  far.forEach((m, i) => { farMesh.setMatrixAt(i, m); farMesh.setColorAt(i, barkTones[(i * 7 + (i >> 2)) % barkTones.length]); }); farMesh.castShadow = true; scene.add(farMesh); occluders.push(farMesh);
  // young spruces
- for (const [l, d, h] of [[4.6, .6, 1.6], [5.4, 3.2, 1.1], [-6.8, 2, 1.7], [-3.6, -3.2, 1.3], [6.8, -2.6, 1.9], [2.6, 6.6, .9], [-7.5, 6, 1.2], [3.4, -3.6, 1.2], [-2.6, 7.8, .8]]) {
+ if (!les) for (const [l, d, h] of [[4.6, .6, 1.6], [5.4, 3.2, 1.1], [-6.8, 2, 1.7], [-3.6, -3.2, 1.3], [6.8, -2.6, 1.9], [2.6, 6.6, .9], [-7.5, 6, 1.2], [3.4, -3.6, 1.2], [-2.6, 7.8, .8]]) {
   const [x, z] = at(l, d); for (let k = 0; k < 6; k++) { const y = h * (.12 + k * .16), n = 5, len = h * (.62 - k * .09);
    for (let i = 0; i < n; i++) addBough(x, y, z, i * 1.256 + k * .6, .18, len); } }
  const cardGeo = (() => { const g = new T.BufferGeometry(), v = [0, -.25, 0, 1, -.25, 0, 1, .25, 0, 0, .25, 0, 0, 0, -.25, 1, 0, -.25, 1, 0, .25, 0, 0, .25], uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
   g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); g.computeVertexNormals(); return g; })();
- const boughMesh = new T.InstancedMesh(cardGeo, nearFade(surf.leaf(cardMat(needleTex, 0xffffff, .34))), bough.length); bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));
+ const boughMesh = new T.InstancedMesh(cardGeo, nearFade(surf.leaf(cardMat(needleTex, 0xffffff, .34))), Math.max(1, bough.length)); boughMesh.count = bough.length; bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));
  // designér plošiny: jehličí a větve nad rovinou clipPlane se skryjí (výchozí rovina je v nekonečnu)
-const clipPlane = new T.Plane(new T.Vector3(0, -1, 0), 1e4); renderer.localClippingEnabled = true;
+const clipPlane = new T.Plane(new T.Vector3(0, -1, 0), 1e4); renderer.localClippingEnabled = true; cPlanes.push(clipPlane);
 for (const m of [glbNeedles, boughMesh.material, twigMat]) m.clippingPlanes = [clipPlane];
 boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDepthMaterial = depthFor(needleTex, .34); scene.add(boughMesh);
 
@@ -350,7 +366,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  const path = pathPts;
  let grass = null;
  if (ph && window.makeGroundMask) {
-  groundMask = window.makeGroundMask(T, {blobs: meadowBlobs, path: window.EscapeRun ? [...window.EscapeRun.polyline(pp), ...pathPts.slice(4)] : pathPts, trees: obstacles.filter(o => o.r > .5), origin: [-40, -24], size: 80, res: 320});
+  groundMask = window.makeGroundMask(T, {blobs: meadowBlobs, path: window.EscapeRun ? [...window.EscapeRun.polyline(pp), ...pathPts.slice(4)] : pathPts, trees: obstacles.filter(o => o.r > .5), ...(les ? {lines: [...FL.TRAILS.map(t => t[0]), [[37, -1.4], [35.4, 1.4]]], origin: [-44, -30], size: 104, res: 416} : {origin: [-40, -24], size: 80, res: 320})});
  }
  const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
  const clear = (x, z, r) => path.every((p, i) => Math.hypot(x - p[0], z - p[1]) > r + .6 && (i === 0 || segDist(x, z, path[i - 1], p) > r)) && Math.hypot(x - TX, z - TZ) > 1.3;
@@ -379,6 +395,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
    if (!byVar.has(mesh)) byVar.set(mesh, []); byVar.get(mesh).push(o.matrix.clone());
    if (obstacle) obstacles.push({x: p.x, z: p.z, r: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .5 * p.s * obstacle, lv: 0}); }
   const out = [];
+  if (les) return [...byVar].map(([mesh, list]) => les.instances(mesh.geometry, mesh.material, list, {cast: shadow, depth: mesh.material.alphaTest ? new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map: mesh.material.map, alphaTest: mesh.material.alphaTest}) : null}));
   for (const [mesh, list] of byVar) { const im = new T.InstancedMesh(mesh.geometry, mesh.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, m));
    im.castShadow = shadow; im.receiveShadow = true; if (mesh.material.alphaTest) im.customDepthMaterial = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map: mesh.material.map, alphaTest: mesh.material.alphaTest}); im.userData.full = list.length; scene.add(im); out.push(im); }
   return out;
@@ -433,6 +450,18 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(o); } }
   const blocked = (x, z) => inDay2Zone(x, z) || (cell.get(key(Math.floor(x / 2), Math.floor(z / 2))) || []).some(o => Math.hypot(x - o.x, z - o.z) < o.r * .85);
   grass = window.makeGrass(T, scene, {mask: groundMask, rand, blocked, bounds: [-22, -12, 22, 38], maxClumps: 26000, col: hex => col(hex), low: nearGoal});
+  if (les) { const R = FL.rng(808), g1 = grass, g2 = window.makeGrass(T, scene, {mask: groundMask, rand: R, blocked: (x, z) => x < 22 || blocked(x, z) || FL.lineD(x, z, FL.ROAD) < 2.2 || FL.lineD(x, z, FL.BED) < 2.2, bounds: [22, -9, 47, 46], maxClumps: 9000, col: hex => col(hex)});
+   grass = {setLod: v => { g1.setLod(v); g2.setLod(v); }, update: (t, p, n) => { g1.update(t, p, n); g2.update(t, p, n); }};
+   // podrost: borůvčí, houby, listí a mechové polštáře; jen tam, kde nepřekáží (mimo pěšiny, úkoly, plošiny a potok)
+   const line = (x, z, l, d) => FL.lineD(x, z, l) < d, runLine = window.EscapeRun ? window.EscapeRun.polyline(pp) : [], shedLine = SHED_ROUTE;
+   const okHome = (x, z) => !blocked(x, z) && !nearGoal(x, z) && clear(x, z, .8) && !line(x, z, runLine, 1) && (!shedLine.length || !line(x, z, shedLine, .8)) && groundMask.meadow(x, z) < .35 && !(x > left0 - .6 && x < plan.right + .6 && z > plan.back - .6 && z < plan.front + 2.4), left0 = plan.left;
+   les.under([W[0] - 6, W[1] - 6, FL.EAST, W[3] + 6], okHome, homeTrees.filter(t => t.edge < 8), 420);
+   const okEast = (x, z) => !blocked(x, z) && FL.TRAILS.every(t => !line(x, z, t[0], .8)) && !line(x, z, FL.ROAD, 2.6) && !line(x, z, FL.BED, 2.4) && !(CS.depotRoad && Math.hypot(x - CS.depotRoad[0], z - CS.depotRoad[2]) < 1.8);
+   les.under([FL.EAST, W[1] - 5, FL.WORLD[2] + 7, W[3] + 6], okEast, eastForest.trees, 330, add => { const [bx, , bz, br] = FL.PLACES.boruvky; for (let i = 0; i < 230; i++) { const a = R() * 6.283, d = 1.1 + Math.sqrt(R()) * (br - .6), x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d; if (okEast(x, z) && FL.wave(x * 2.4, z * 2.4, 1) > -.45) add(0, x, z, .8 + R() * .8); } });
+   const okOut = (x, z) => FL.outDist(FL.WORLD, x, z) > 5 && !line(x, z, FL.ROAD, 2.8) && !line(x, z, FL.BED, 2.6) && Math.hypot(x + 2, z + 2) > 19;
+   les.under([W[0] - 24, W[1] - 24, FL.WORLD[2] + 24, W[3] + 24], okOut, [], 520);
+   if (ph.fern) { const l = []; for (let i = 0; i < 2600 && l.length < 230; i++) { const x = FL.EAST + R() * (FL.WORLD[2] + 5 - FL.EAST), z = W[1] - 4 + R() * (W[3] - W[1] + 9), k = Math.min(FL.lineD(x, z, FL.BED), 9); if (okEast(x, z) && (FL.wave(x * 1.6, z * 1.6, 9) > .2 || k < 4.2 && R() < .5) && groundMask.meadow(x, z) < .4) l.push({x, z, s: 1.1 + R() * 1.1, yaw: R() * 6.28, v: Math.floor(R() * 8)}); } lodProps.push(...scatter(ph.fern, ['fern_02_a', 'fern_02_b', 'fern_02_c', 'fern_02_d'], l)); }
+  }
  }
 
  // ---------- the platform: boards around the trunk, beams, braces, ladder ----------
@@ -613,6 +642,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   // posun obrazu nahoru, aby plošina ležela ve volné ploše nad spodním panelem (~40 % výšky)
   { const vo=.2*dK; if(vo>.0005){cam.setViewOffset(mount.clientWidth,mount.clientHeight,0,Math.round(vo*mount.clientHeight),mount.clientWidth,mount.clientHeight);viewOff=true;}else if(viewOff){cam.clearViewOffset();viewOff=false;} }
   cam.updateMatrixWorld(); { const sy=s.y+.9, sub=dDeck||dK>0?tmp.set(s.x,sy,s.z).lerp(dSubj,dK):tmp.set(s.x,sy,s.z); fadeU.uPV.value.copy(sub).applyMatrix4(cam.matrixWorldInverse); }
+  if (les) les.update(cam, rf);
   clipPlane.constant=dDeck&&!dDeck.noClip?dDeck.y+2.4:1e4;
   grid.visible=!!dDeck&&!dDeck.noGrid&&dK>.5; if(!dDeck)preview.visible=false;
   scene.fog.near = rd + 3; scene.fog.far = rd + 42;
@@ -625,7 +655,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   else { let dh = s.heading - shownHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const h = Math.min(dt, .05); turnV += (dh * 170 - turnV * 24) * h; shownHeading += turnV * h; } // otočení se rozjede a dozní, neskočí
   player.rotation.y = shownHeading;
   contact.position.set(s.x, s.y + (s.level ? .01 : .004), s.z); contact.visible = !s.climbing || s.y < .3;
-  if (grass) grass.update(s.time, player.position); if (day2) day2.update(s, dt, cam.position); if (scene.userData.atmosphere) sunRig.place(scene.userData.atmosphere, dt, s.time, rf, rdir, rd, cam); surf.update(s.d2 ? s.d2.rain : 0, dt, hemi); const stride = s.moving ? Math.sin(s.time * 14) : 0;
+  if (grass) { const A = scene.userData.atmosphere, sm = T.MathUtils.smoothstep; grass.update(s.time, player.position, A && !A.moonlit && A.part !== undefined ? sm(A.part, .12, .36) * (1 - sm(A.part, .62, .86)) * A.light * (1 - .5 * A.clouds) : 0); } if (day2) day2.update(s, dt, cam.position); if (scene.userData.atmosphere) sunRig.place(scene.userData.atmosphere, dt, s.time, rf, rdir, rd, cam); surf.update(s.d2 ? s.d2.rain : 0, dt, hemi); const stride = s.moving ? Math.sin(s.time * 14) : 0;
   const dbg = window.__survivorDebug || null; // QA only: {zoom, pose: 'run'|'pick'|'work'|'climb'}
   // Nejdřív se posadí s pokrčenými koleny, potom se opře a položí.
   const sit = T.MathUtils.smoothstep(s.sleepTime || 0, 0, .75);
@@ -665,7 +695,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   pixel = quality.filtr ? pixelFx : null; // ?filtr= z adresy řeší platform.js jako výchozí hodnotu přepínače
   post = quality.efekty && quality.lod > 1 ? postFx : null; // na nejnižším detailu vždy vypnuto
   const lk = [0, .3, .6, .85, 1][quality.lod];
-  if (grass) grass.setLod(quality.lod);
+  if (grass) grass.setLod(quality.lod); if (les) les.setLod(quality.lod);
   for (const m of lodProps) m.count = Math.max(0, Math.round(m.userData.full * lk));
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [0, 1, mobile ? 1.25 : 1.35, mobile ? 1.5 : 1.75, 2][quality.lod])); resize();
   if (init || prev.shadows !== quality.shadows) {
@@ -703,7 +733,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  function designerPick(cx, cy) { if (!dDeck) return null; const r = renderer.domElement.getBoundingClientRect(); if (!r.width || !r.height) return null;
   vec.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); cam.updateMatrixWorld(); ray.setFromCamera(vec, cam); const pl = new T.Plane(new T.Vector3(0, 1, 0), -dDeck.y), h = new T.Vector3();
   return ray.ray.intersectPlane(pl, h) ? [h.x, h.z] : null; }
- return {setDesignerZones, designerZones: () => dZones.children.length, sceneStats: () => { const f = focus, st = {meshes: 0, instanced: 0, shadowCasters: 0, skinned: 0, lights: 0, near25: 0, far25: 0, far50: 0, byKind: {}}, v = new T.Vector3();
+ return {lesStats: () => les ? les.stats() : null, setDesignerZones, designerZones: () => dZones.children.length, sceneStats: () => { const f = focus, st = {meshes: 0, instanced: 0, shadowCasters: 0, skinned: 0, lights: 0, near25: 0, far25: 0, far50: 0, byKind: {}}, v = new T.Vector3();
   scene.traverse(o => { if (o.isLight) st.lights++; if (!o.isMesh || !o.visible) return; let up = o.parent, vis = true; while (up) { if (!up.visible) { vis = false; break; } up = up.parent; } if (!vis) return;
    st.meshes++; if (o.isInstancedMesh) st.instanced++; if (o.castShadow) st.shadowCasters++; if (o.isSkinnedMesh) st.skinned++;
    o.getWorldPosition(v); const d = Math.hypot(v.x - f.x, v.z - f.z); if (d < 25) st.near25++; else st.far25++; if (d > 50) st.far50++;

@@ -2,22 +2,29 @@
 // Meadow / forest-floor mask and instanced grass for the first-night forest.
 // One mask (DataTexture) drives both the ground shader and where grass and flowers grow:
 //   R = meadow (open grassy ground), G = trodden path (bare soil), B = sunlit grass tufts in the forest.
-window.makeGroundMask = function (T, {blobs, path, trees, origin = [-32, -32], size = 64, res = 256}) {
+window.makeGroundMask = function (T, {blobs, path, trees, lines = [], origin = [-32, -32], size = 64, res = 256}) {
  const data = new Uint8Array(res * res * 4), meadowA = new Float32Array(res * res), pathA = new Float32Array(res * res), tuftA = new Float32Array(res * res);
  const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
  const noise = (x, z) => Math.sin(x * 1.3 + Math.sin(z * .9) * 2) * .35 + Math.sin(z * 1.7 + x * .6) * .25 + Math.sin(x * 4.1 + z * 3.3) * .12;
  const big = (x, z) => Math.sin(x * .37 + Math.sin(z * .29) * 2.1) * .5 + Math.sin(z * .41 - x * .23 + 1.3) * .5;
+ // stromy ubírají louku jen ve svém okolí: předem do mřížky po 4 m (stovky kmenů × statisíce bodů by zdržely start)
+ const near = new Map(); for (const t of trees) { const R = t.r * 3.2; for (let i = Math.floor((t.x - R) / 4); i <= Math.floor((t.x + R) / 4); i++) for (let j = Math.floor((t.z - R) / 4); j <= Math.floor((t.z + R) / 4); j++) { const k = i * 4096 + j; if (!near.has(k)) near.set(k, []); near.get(k).push(t); } }
+ // totéž pěšiny a světliny: dál než pár metrů už masku neovlivní
+ const segs = new Map(), glades = new Map(), into = (m, x0, z0, x1, z1, v) => { for (let i = Math.floor(x0 / 4); i <= Math.floor(x1 / 4); i++) for (let j = Math.floor(z0 / 4); j <= Math.floor(z1 / 4); j++) { const k = i * 4096 + j; if (!m.has(k)) m.set(k, []); m.get(k).push(v); } }, none = [];
+ const line = (l, add) => { for (let k = 1; k < l.length; k++) { const [a, b] = [l[k - 1], l[k]]; into(segs, Math.min(a[0], b[0]) - 3, Math.min(a[1], b[1]) - 3, Math.max(a[0], b[0]) + 3, Math.max(a[1], b[1]) + 3, [a, b, add]); } };
+ line(path, 0); for (const l of lines) line(l, .25); for (const b of blobs) into(glades, b[0] - b[2] - 3.5, b[1] - b[2] - 3.5, b[0] + b[2] + 3.5, b[1] + b[2] + 3.5, b);
  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
   const x = origin[0] + (i + .5) / res * size, z = origin[1] + (j + .5) / res * size, n = noise(x, z);
-  let m = 0; for (const [bx, bz, r] of blobs) m = Math.max(m, (r - Math.hypot(x - bx, z - bz)) / 2.4 + n * .45 + big(x, z) * .25);
-  for (const t of trees) { const d = Math.hypot(x - t.x, z - t.z); m -= Math.max(0, 1 - d / (t.r * 3.2)) * .9; }
+  const cell = Math.floor(x / 4) * 4096 + Math.floor(z / 4); let m = 0; for (const [bx, bz, r] of glades.get(cell) || none) m = Math.max(m, (r - Math.hypot(x - bx, z - bz)) / 2.4 + n * .45 + big(x, z) * .25);
+  for (const t of m > 0 && near.get(cell) || none) { const d = Math.hypot(x - t.x, z - t.z); m -= Math.max(0, 1 - d / (t.r * 3.2)) * .9; }
   m = Math.max(0, Math.min(1, m));
-  let d = 1e3; for (let k = 1; k < path.length; k++) d = Math.min(d, segD(x, z, path[k - 1], path[k]));
+  let d = 1e3; for (const [a, b, add] of segs.get(cell) || none) d = Math.min(d, segD(x, z, a, b) + add); // nové pěšiny jsou o něco užší
   d = Math.min(d, Math.hypot(x - path[1][0], z - path[1][1]) - .9);
+  { const e = Math.min(1, Math.min(i, j, res - 1 - i, res - 1 - j) / 12); m *= e; d += (1 - e) * 9; } // maska se za okrajem opakuje, proto tam louka i pěšiny mizí
   const p = 1 - Math.min(1, Math.max(0, (d + n * .55 - .3) / .95));
   const tf = Math.max(0, Math.min(1, (big(x * 1.7 + 3, z * 1.7) + noise(z, x) * .6 - .35) * 2.2));
-  const k = j * res + i; meadowA[k] = m; pathA[k] = p * p * (3 - 2 * p); tuftA[k] = tf;
-  data[k * 4] = m * 255; data[k * 4 + 1] = pathA[k] * 255; data[k * 4 + 2] = tf * 255; data[k * 4 + 3] = 255;
+  const k = j * res + i; meadowA[k] = m; pathA[k] = p * p * (3 - 2 * p); tuftA[k] = tf * Math.min(1, Math.min(i, j, res - 1 - i, res - 1 - j) / 12);
+  data[k * 4] = m * 255; data[k * 4 + 1] = pathA[k] * 255; data[k * 4 + 2] = tuftA[k] * 255; data[k * 4 + 3] = 255;
  }
  const tex = new T.DataTexture(data, res, res, T.RGBAFormat); tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
  const sample = (a, x, z) => { const i = Math.floor((x - origin[0]) / size * res), j = Math.floor((z - origin[1]) / size * res); return i < 0 || j < 0 || i >= res || j >= res ? 0 : a[j * res + i]; };
@@ -28,7 +35,7 @@ window.makeGroundMask = function (T, {blobs, path, trees, origin = [-32, -32], s
 // LOD (1..4) only changes how many of the pre-shuffled instances are drawn.
 window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps = 14000, col, low = null}) {
  const rr = (a, b) => a + (b - a) * rand();
- const uni = {uTime: {value: 0}, uPlayer: {value: new T.Vector3(0, -99, 0)}, uWind: {value: 1}};
+ const uni = {uTime: {value: 0}, uPlayer: {value: new T.Vector3(0, -99, 0)}, uWind: {value: 1}, uNoon: {value: 0}};
  // Displacement in world space, converted back to instance space (instances are yaw + uniform scale).
  const VERT = `
   vec3 root = instanceMatrix[3].xyz;
@@ -46,6 +53,8 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
  // Grass lighting: keep up-ish normals on both faces (no dark back faces), add a warm translucent rim.
  const grassMat = new T.MeshStandardMaterial({vertexColors: true, side: T.DoubleSide, roughness: .85});
  grassMat.onBeforeCompile = sh => { hook(sh);
+  // polední slunce shora přepaluje stébla s normálou vzhůru: v poledne tmavší a méně syté, ráno, večer a v noci beze změny (uNoon = 0)
+  sh.fragmentShader = 'uniform float uNoon;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * vec3(1.1, 1., .6), .2) * vec3(.44, .46, .34), uNoon);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 1. - .85 * uNoon;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 geometryNormal = normal;'); };
  const depthMat = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking}); depthMat.onBeforeCompile = hook;
 
@@ -94,12 +103,19 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
    const s = scaleFn(x, z, p); o.position.set(x, 0, z); o.rotation.set(0, rand() * 6.283, 0); o.scale.set(s, s * rr(.85, 1.2), s); o.updateMatrix();
    per[Math.floor(rand() * geos.length)].push([o.matrix.clone(), tintFn(x, z, p)]);
   }
-  return geos.map((g, i) => { const list = per[i];
-   for (let k = list.length - 1; k > 0; k--) { const j = Math.floor(rand() * (k + 1)); [list[k], list[j]] = [list[j], list[k]]; }
-   const im = new T.InstancedMesh(g, g.userData.mat || grassMat, Math.max(1, list.length));
-   list.forEach(([m, t], k) => { im.setMatrixAt(k, m); im.setColorAt(k, t); }); im.count = list.length;
-   im.receiveShadow = true; im.customDepthMaterial = depthMat; im.frustumCulled = false; im.renderOrder = 3; // after the survivor's x-ray pass, so grass never triggers it
-   im.userData.full = list.length; scene.add(im); meshes.push(im); return im; });
+  // Dlaždice po TILE metrech: kreslí se jen ty, které jsou v záběru (celá louka naráz stála přes 2 miliony trojúhelníků na snímek).
+  const out = [], TILE = 26;
+  geos.forEach((g, i) => { const tiles = new Map();
+   for (const q of per[i]) { const e = q[0].elements, k = Math.floor(e[12] / TILE) * 4096 + Math.floor(e[14] / TILE); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(q); }
+   for (const list of tiles.values()) {
+    for (let k = list.length - 1; k > 0; k--) { const j = Math.floor(rand() * (k + 1)); [list[k], list[j]] = [list[j], list[k]]; }
+    const box = new T.Box3(), v = new T.Vector3(), tg = new T.BufferGeometry(); for (const n in g.attributes) tg.setAttribute(n, g.attributes[n]); tg.setIndex(g.index);
+    const im = new T.InstancedMesh(tg, g.userData.mat || grassMat, list.length);
+    list.forEach(([m, t], k) => { im.setMatrixAt(k, m); im.setColorAt(k, t); box.expandByPoint(v.setFromMatrixPosition(m)); });
+    tg.boundingSphere = box.getBoundingSphere(new T.Sphere()); tg.boundingSphere.radius += 1.2;
+    im.receiveShadow = true; im.customDepthMaterial = depthMat; im.frustumCulled = true; im.renderOrder = 3; // after the survivor's x-ray pass, so grass never triggers it
+    im.userData.full = list.length; scene.add(im); meshes.push(im); out.push(im); } });
+  return out;
  }
  const meadowP = (x, z) => { const m = mask.meadow(x, z), p = mask.path(x, z); return Math.min(1, (m * 1.05 + mask.tuft(x, z) * .32 * (1 - m) + .03)) * (1 - p * .97) * (1 - .35 * Math.min(1, mask.path(x, z) * 4)); };
  const grass = build([clumpGeo(11, .16, .36, .13, .14), clumpGeo(9, .22, .46, .16, .22), clumpGeo(13, .1, .24, .11, .08)], maxClumps, meadowP,
@@ -114,5 +130,5 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
  function setLod(v) { lod = v; const k = [0, .12, .35, .65, 1][v];
   for (const m of meshes) { m.count = Math.round(m.userData.full * k); m.castShadow = v >= 3 && !flowers.includes(m); } }
  setLod(lod);
- return {setLod, update(t, player) { uni.uTime.value = t; uni.uPlayer.value.copy(player); }, meshes, get lod() { return lod; }};
+ return {setLod, update(t, player, noon = 0) { uni.uTime.value = t; uni.uNoon.value = noon; uni.uPlayer.value.copy(player); }, meshes, get lod() { return lod; }};
 };

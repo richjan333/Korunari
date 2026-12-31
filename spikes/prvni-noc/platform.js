@@ -6,7 +6,7 @@
  const points={escape:[2,0,6],wood:[-4.2,0,3.8],build:[-2.6,0,.2],climb:[-1.42,0,1.66],sleep:[-1.42,2.96,-2.14],run1:[13,0,23],run2:[7.5,0,14],start:[10.5,0,32.5],...EscapeRun.points};
  const escapeStart=[points.utek0[0],points.utek0[2]], sprintSpeed=5.1, escapeRoute=EscapeRun.route; // trasa a události útěku: escape-run.js
  // Pochozí svět na zemi: [x0,z0,x1,z1]. Úvodní sprint smí dál na sever (z), kde začíná.
- const WORLD=(window.Campaign&&window.Campaign.WORLD)||[-16.5,-7.5,16.5,24], WORLD_ESCAPE_Z=EscapeRun.WORLD_Z;
+ const WORLD=(window.Campaign&&window.Campaign.WORLD)||[-16.5,-7.5,16.5,24], WORLD_ESCAPE_Z=EscapeRun.WORLD_Z, HOME=window.Campaign?.HOME_WORLD||WORLD; // HOME: tady chodí lidé z osady a vede úvodní útěk; východní les je jen pro hráče
  const plan={cost:6,height:2.96,left:-3.63,right:-.37,back:-3.22,front:-.48,points,world:WORLD,
   // Druhý den (A1, rozhraní dané v TASKS.md): souřadnice podle HANDOFF.md bod 4; scéna a UI je jen čtou.
   day2:{logs:[[5.2,0,3.0],[-5.2,0,7.3],[1.0,0,7.4]],perPile:4,
@@ -37,14 +37,14 @@
  // Blender models; if any fails to load in 15 s the procedural scene is used instead.
  // ---------- splash: průběh načítání (modely 0–70 %, textury 70–90 %, stavba a první snímek 90–100 %) ----------
  const splash={bar:$('spBar'),text:$('spText'),files:{},tex:[0,0],set(pct,txt){if(this.bar)this.bar.style.width=Math.round(pct)+'%';if(txt&&this.text)this.text.textContent=txt;},
-  models(){const v=Object.values(this.files);const f=v.length?v.reduce((a,b)=>a+b,0)/10:0;this.set(5+65*Math.min(1,f),'Načítám les a postavy… '+Math.round(100*Math.min(1,f))+' %');}};
+  models(){const v=Object.values(this.files);const f=v.length?v.reduce((a,b)=>a+b,0)/11:0;this.set(5+65*Math.min(1,f),'Načítám les a postavy… '+Math.round(100*Math.min(1,f))+' %');}};
  if(THREE.DefaultLoadingManager){const M=THREE.DefaultLoadingManager;M.onProgress=(u,l,t)=>{splash.tex=[l,t];};}
  const nextPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
  async function loadAssets(){
   if(old||!THREE.GLTFLoader)return null;
   const loader=new THREE.GLTFLoader(),get=f=>new Promise((ok,no)=>loader.load(`art/${f}.glb?v=6`,g=>{splash.files[f]=1;splash.models();ok(g.scene);},x=>{if(x&&x.total){splash.files[f]=Math.min(.99,x.loaded/x.total);splash.models();}},no));
   // Postavy: art/people/*.glb (skript mpfb_people.py), ?modely=v1 vrátí původní. ?modely=v2: hezčí plošina (platform_v2.py).
-  const modely=new URLSearchParams(location.search).get('modely'),v2=modely==='v2',v1=modely==='v1',files={spruce:'spruce',spruceB:'spruce_b',platform:v2?'platform_v2':'platform',survivor:'survivor_mh',survivorRig:v1?'survivor_rig':'people/hrdina',marta:v1?'marta_rig':'people/marta'},phFiles={fern:'ph_fern_02',rocks:'ph_rock_moss_set_01',stump:'ph_tree_stump_01',branches:'ph_dry_branches_medium_01'};
+  const modely=new URLSearchParams(location.search).get('modely'),v2=modely==='v2',v1=modely==='v1',files={spruce:'spruce',spruceB:'spruce_b',platform:v2?'platform_v2':'platform',survivor:'survivor_mh',survivorRig:v1?'survivor_rig':'people/hrdina',marta:v1?'marta_rig':'people/marta'},phFiles={fern:'ph_fern_02',rocks:'ph_rock_moss_set_01',stump:'ph_tree_stump_01',branches:'ph_dry_branches_medium_01',extra:'les_props'};
   try{const out={},ph={};await Promise.race([Promise.all([...Object.entries(files).map(async([k,f])=>{out[k]=await get(f);}),...Object.entries(phFiles).map(async([k,f])=>{ph[k]=await get(f);})]),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),20000))]);out.ph=ph;return out;}
   catch(e){console.warn('Modely se nenačetly, používám procedurální scénu',e);return null;}
  }
@@ -214,7 +214,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
  const sites={...C.sites,fire:P.fire,fuel:P.fire,logs:P.saw,deck:P.deck2.ladder[0],playerDeck:BL.decks.player.ladder[0],...Object.fromEntries(P.bridges.map(w=>[w.key,w.ladder[0]]))};
   sites.beaconPlan=C.sites.shed;
  if(window.Defense)for(const [id,q] of Object.entries(Defense.PARTS))sites['defense:'+id]=q.pos;
- if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;
+ if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;if(window.Scrap)for(const x of Scrap.FOREST)sites['les:'+x.id]=x.pos;
  Object.defineProperty(sites,'visitor',{enumerable:true,get:()=>{const v=s.d2?.community?.visitor;return v?.stage==='waiting'?[v.x,0,v.z]:null;}});
  if(window.Voice)Object.defineProperty(sites,'voiceMount',{enumerable:true,get:()=>s.d2&&Voice.nextMount(s)?.at||null});
  if(window.Depot){Depot.setFast(fast);Object.defineProperty(sites,'patient',{enumerable:true,get:()=>{const a=s.d2&&Depot.actor(s);return a?[a.x,a.y,a.z]:null;}});}
@@ -231,6 +231,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   if(atNight())return sites.sleep;
   if(focus==='wood')return nearestPile();
   if(focus==='tarpScrap'){const x=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done);if(x)return x.pos;focus=null;}
+  if(focus?.startsWith('les:')){const x=window.Scrap&&Scrap.forest(s).find(x=>'les:'+x.id===focus&&!x.wait);if(x)return x.pos;focus=null;}
   if(focus==='visitor'){const v=s.d2.community?.visitor;return v&&v.stage==='waiting'?[v.x,0,v.z]:null;}
   if(focus&&C.can(s,focus))return sites[focus];
   // Bez zvoleného cíle vede značka k dalšímu rozumnému kroku (campaign.js → next).
@@ -331,6 +332,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   });
   if(!d.job&&C.isDay(s)&&C.brookMoment(s)?.available&&near(sites.brook,1.5))add('Chvíli pozorovat potok (−2 % sytosti)',()=>{const r=C.watchBrook(s);say2('Ty',r.ok?r.text:r.reason,7000);});
   if(window.Scrap&&!d.job){for(const x of Scrap.status(s))if(!x.done&&!s.level&&near(x.pos,1.5))add(`Probrat šrot: ${x.name}`,()=>{const r=Scrap.apply(s,x.id);say2('Ty',r.ok?r.text:r.reason,r.ok?7000:5500);});
+   for(const x of Scrap.forest(s))if(!x.wait&&!s.level&&near(x.pos,1.7))add(x.verb,()=>{const r=Scrap.forestApply(s,x.id);say2('Ty',r.ok?r.text:r.reason,r.ok?7000:5500);});
    const gl=Scrap.glow(s);if(gl.available&&s.level===1&&near(gl.pos,1.7))add('Posadit se a dívat se na světlušky',()=>{const r=Scrap.watch(s);say2(d.marta.here?'Marta':'Ty',r.ok?(d.marta.here?'Marta si sedne vedle tebe a nic neříká. Světlušky se vznášejí nad mechem. Za chvíli se oběma dýchá lehčeji.':r.text):r.reason,7000);});}
   const m=d.marta;
   if(m.here&&m.level===s.level&&(m.level>0||d.deck2)&&!m.climbing&&!m.link&&!m.tour&&!m.carryBed&&near([m.x,m.y,m.z],1.2)&&!atNight()&&(!d.job||d.job.actor==='marta')){
@@ -783,7 +785,7 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   safe:(a,b,level)=>{const dk=BL.byLevel[level],N=window.NpcIdle;if(!dk||!N)return false;const p=v=>v.length===3?[v[0],v[2]]:v,[l,z,r,f]=dk.rect,boxes=memberObstacles(dk),trees=solid.filter(o=>(o.lv||0)===level&&(!o.need||s.d2[o.need])&&(!o.roof||s.d2.roofs?.[o.roof]));
    return N.safePath(p(a),p(b),[l-.13,z-.13,r+.13,f+.13],boxes,trees);}};}
  // ----- práce členů (member-work.js): kontext s plánováním cest po zemi a na palubě -----
- const WORK_ROUTE=new WeakMap(),groundTrees=()=>solid.filter(o=>(o.lv||0)===0&&(!o.need||s.d2[o.need])),groundRect=()=>[WORLD[0]+.3,WORLD[1]+.3,WORLD[2]-.3,WORLD[3]-.3];
+ const WORK_ROUTE=new WeakMap(),groundTrees=()=>solid.filter(o=>(o.lv||0)===0&&(!o.need||s.d2[o.need])),groundRect=()=>[HOME[0]+.3,HOME[1]+.3,HOME[2]-.3,HOME[3]-.3];
  const groundSafe=(a,b)=>!!window.NpcIdle&&NpcIdle.safePath(a,b,groundRect(),[],groundTrees());
  const ratNearXZ=(x,z,r)=>(s.d2.rats||[]).some(k=>k&&k.hp>0&&!k.gone&&Math.hypot(k.x-x,k.z-z)<r);
  function planWalk(m,tg,level,dt,sp,safe,rect){
@@ -1294,7 +1296,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
    const dx=jx+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
    const dz=jz+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
    const speed=(s.stage==='escape'?sprintSpeed:3.45)*dt/Math.max(1,Math.hypot(dx,dz)), [wx,wz]=art.cameraMovement?.(dx,dz)||[.786*dx+.618*dz,-.618*dx+.786*dz];
-   const nx=clamp(s.x+wx*speed,s.level?plan.left+.19:WORLD[0],s.level?plan.right-.19:WORLD[2]);
+   const nx=clamp(s.x+wx*speed,s.level?plan.left+.19:WORLD[0],s.level?plan.right-.19:HOME[2]);
    const nz=clamp(s.z+wz*speed,s.level?plan.back+.19:WORLD[1],s.level?plan.front-.10:s.stage==='escape'?WORLD_ESCAPE_Z:WORLD[3]);
    const over=s.stage==='escape'?EscapeRun.climb(s.intro,s.x,s.z,holding,dt):null;
    if(over){s.x=over.x;s.y=over.y;s.z=over.z;s.heading=0;s.moving=false;if(over.done)EscapeRun.fire({text:EscapeRun.lines.prelez});}else if(s.stage==='escape')s.y=0;
@@ -1386,7 +1388,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  objectiveMenu.addEventListener('change',()=>{focus=objectiveMenu.value||null;window.D2UI?.closeStocks();menu.open=false;menuSummary.focus();}); // po výběru cíle menu zmizí z výhledu
  let menuKey='';
  function updateObjectives(){
-  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]])];
+  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
   guide.hidden=!opts.length;const key=JSON.stringify(opts);if(key===menuKey)return;menuKey=key;
   objectiveMenu.replaceChildren(new Option('Ukázat cestu…',''),...opts.map(([k,label])=>new Option(label,k)));objectiveMenu.value=focus||'';
  }
