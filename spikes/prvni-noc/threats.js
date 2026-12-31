@@ -38,7 +38,7 @@ window.makeThreats = function ({T, scene, col, shadeTex, rand}) {
   const legs = [];
   for (const [x, z, front] of [[-.1, .17, 1], [.1, .17, 1], [-.14, -.27, 0], [.14, -.27, 0]]) {
    const hip = new T.Group(), knee = new T.Group(), paw = new T.Group(); hip.position.set(x, .27, z); knee.position.y = -.12; paw.position.y = -.115; const a = new T.Mesh(thighG, fur), c = new T.Mesh(shankG, fur); a.castShadow = c.castShadow = true; if (!front) a.scale.set(1.35, 1, 1.5);
-   hip.add(a, knee); knee.add(c, paw); part(paw, sph, skin, 0, -.008, .03, .03, .013, .05); b.add(hip); legs.push({hip, knee, paw, front, side: x < 0 ? -1 : 1});
+   hip.add(a, knee); knee.add(c, paw); part(hip, sph, fur, 0, -.035, 0, front ? .055 : .07, front ? .1 : .115, front ? .075 : .1); part(knee, sph, fur, 0, 0, 0, .031, .034, .034); // rameno/stehno a kloub, noha drží u těla i ve skoku part(paw, sph, skin, 0, -.008, .03, .03, .013, .05); b.add(hip); legs.push({hip, knee, paw, front, side: x < 0 ? -1 : 1});
   }
   const tail = []; let par = b; for (let k = 0; k < tailN; k++) { const q = new T.Group(); q.position.set(0, k ? 0 : .3, k ? -.092 : -.45); const m = new T.Mesh(tailSeg[k], skin); m.castShadow = true; q.add(m); par.add(q); par = q; tail.push(q); }
   const sh = new T.Mesh(new T.PlaneGeometry(.75, 1.2), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = .006; g.add(sh);
