@@ -109,9 +109,9 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   src.traverse(o => { if (o.isBone) sb[o.name] = o; if (o.isSkinnedMesh) sm.push(o); }); dst.traverse(o => { if (o.isBone) db[o.name] = o; if (o.isSkinnedMesh) dm.push(o); });
   dm.forEach((m, i) => { const sk = sm[i].skeleton; m.skeleton = new T.Skeleton(sk.bones.map(b => db[b.name] || b), sk.boneInverses); m.bind(m.skeleton, sm[i].bindMatrix); });
   return dst; }
- let personTmpl = null; try { if (assets && assets.marta && window.makeSurvivorAnimator) personTmpl = cloneSkinned(assets.marta); } catch (e) { console.warn('Šablona postav komunity selhala', e); personTmpl = null; }
+ const oldLook = new URLSearchParams(location.search).get('modely') === 'v1', tmplHead = 1.424; let personTmpl = null; try { if (assets && assets.marta && window.makeSurvivorAnimator) personTmpl = cloneSkinned(assets.marta); } catch (e) { console.warn('Šablona postav komunity selhala', e); personTmpl = null; }
  const marta = new T.Group(), mBody = new T.Group(); marta.add(mBody); root.add(marta); let mAnim = null;
- if (assets && assets.marta && window.makeSurvivorAnimator) { const g = assets.marta; g.scale.setScalar(.86); mBody.add(g); g.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } }); mAnim = window.makeSurvivorAnimator(T, g); }
+ if (assets && assets.marta && window.makeSurvivorAnimator) { const g = assets.marta; g.scale.setScalar(.86); mBody.add(g); g.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } }); if (window.PeopleLook) window.PeopleLook.dress(T, g, {}); mAnim = window.makeSurvivorAnimator(T, g, {seed: .21, slouch: .01, arms: .01}); }
  if (!mAnim) { const m = new T.Mesh(new T.CapsuleGeometry ? new T.CapsuleGeometry(.2, 1, 4, 8) : new T.CylinderGeometry(.2, .2, 1.4, 10), new T.MeshStandardMaterial({color: col(0x4c5a66)})); m.position.y = .75; mBody.add(m); }
  const mShadow = new T.Mesh(new T.PlaneGeometry(.9, .75), new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); mShadow.rotation.x = -Math.PI / 2; root.add(mShadow);
  // ---------- rain ----------
@@ -121,33 +121,49 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  // ---------- lidé z komunity: příchozí a členové (platform.js dodává seznam přes setPeople) ----------
  let peopleList = [], people = new Map(); const pShadowGeo = new T.PlaneGeometry(.9, .75);
  function makePerson(entry) { const look = entry.look || {}, g = new T.Group(), body = new T.Group(); g.add(body); root.add(g);
-  let anim = null;
-  if (personTmpl) { const m = cloneSkinned(personTmpl); m.scale.setScalar(.86 * (look.scale || 1)); body.add(m);
-   m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const nm = (o.material && o.material.name) || '';
+  const PL = window.PeopleLook, who = PL && PL.WHO[entry.id], trait = who && who.trait || {}, p = {g, body, anim: null, sh: null, heading: entry.heading || 0, scale: .86 * (look.scale || 1)};
+  const wear = (m, own) => { body.add(m); m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
+   if (own) { PL.dress(T, m, {who: entry.id}); p.scale = .86 * (look.scale || 1) * (who.head || tmplHead) / (own.userData.headY || tmplHead); } // celková výška podle look.scale, proporce podle modelu
+   else m.traverse(o => { if (!o.isMesh) return; const nm = (o.material && o.material.name) || '';
     if (/worksuit/i.test(nm) && look.tint != null) { o.material = o.material.clone(); o.material.color.set(look.tint); }
     if (/ponytail/i.test(nm)) { if (!look.ponytail) o.visible = false; else if (look.hair != null) { o.material = o.material.clone(); o.material.color.set(look.hair); } } });
-   anim = window.makeSurvivorAnimator(T, m); }
-  if (!anim) { const m = new T.Mesh(new T.CylinderGeometry(.2, .2, 1.4 * (look.scale || 1), 10), new T.MeshStandardMaterial({color: col(look.tint != null ? look.tint : 0x6a7a52)})); m.position.y = .7; body.add(m); }
-  const sh = new T.Mesh(pShadowGeo, new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); sh.rotation.x = -Math.PI / 2; root.add(sh);
-  return {g, body, anim, sh, heading: entry.heading || 0, scale: .86 * (look.scale || 1)}; }
+   m.scale.setScalar(p.scale); p.anim = window.makeSurvivorAnimator(T, m, trait); };
+  if (who && personTmpl && T.GLTFLoader && !oldLook) PL.load(T, who.model).then(src => wear(PL.cloneSkinned(T, src), src)).catch(e => { console.warn('Model postavy se nenačetl, používám náhradní', e); wear(cloneSkinned(personTmpl)); });
+  else if (personTmpl) wear(cloneSkinned(personTmpl));
+  else { const m = new T.Mesh(new T.CylinderGeometry(.2, .2, 1.4 * (look.scale || 1), 10), new T.MeshStandardMaterial({color: col(look.tint != null ? look.tint : 0x6a7a52)})); m.position.y = .7; body.add(m); }
+  const sh = new T.Mesh(pShadowGeo, new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); sh.rotation.x = -Math.PI / 2; root.add(sh); p.sh = sh;
+  return p; }
+ // Lezení: sklon žebříku, příčky a směr čelem k němu z dráhy pohybu (i při sestupu); hlavní žebřík zná přesně.
+ function ladderOf(p, x, y, z, climbing) {
+  if (!climbing) { p.lad = null; return null; }
+  const q = p.lad || (p.lad = {x, y, z, y0: y, slope: .3, face: null}), dy = y - q.y, dx = x - q.x, dz = z - q.z;
+  if (Math.abs(dy) > .004) { const u = Math.sign(dy); if (Math.hypot(dx, dz) > Math.abs(dy) * .05) q.face = Math.atan2(dx * u, dz * u); q.slope = Math.min(.95, Math.hypot(dx, dz) / Math.abs(dy)); } q.x = x; q.y = y; q.z = z;
+  const [cx, , cz] = plan.points.climb; if (Math.abs(x - cx) < .06 && y < 3 && z < cz + .1 && z > -1.2) { const h = plan.height + .45, z0 = cz - .08, z1 = plan.front + .06; return {y, face: Math.PI, slope: (z0 - z1) / h, rung: h / 12, base: h / 12, ahead: z - (z0 + (z1 - z0) * y / h)}; }
+  return {y: y - Math.min(q.y0, y), face: q.face, slope: q.slope, rung: .3, base: .15, ahead: .02}; }
+ const turn = (p, goal, dt) => { let dh = goal - p.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const h = Math.min(dt, .05); p.turnV = (p.turnV || 0) + (dh * 120 - (p.turnV || 0) * 20) * h; p.heading += p.turnV * h; return p.heading; };
+ // Co postava u práce opravdu dělá, podle místa: kácí u klád, zalévá u záhonu, vaří u ohně.
+ function actOf(s, e) { if (e.moving || e.climbing) return null; const d = (q, r) => q && Math.hypot(q[0] - e.x, q[2] - e.z) < r, gp = window.Campaign.gardenPlace(s);
+  if (e.pose === 'pick') return e.y < .5 && P.logs.some(l => d(l, 1.6)) ? 'chop' : e.level === gp.level && d(gp.at, 1.9) ? 'plant' : 'harvest';
+  if (e.pose === 'work' && e.id !== 'marta') return d([basket.getWorldPosition(vFire).x, 0, vFire.z], 1.6) ? 'cook' : e.level === gp.level && d(gp.at, 1.9) ? 'water' : 'hammer'; return null; }
+ const vFire = new T.Vector3();
  function updatePeople(s, dt) {
   const seen = new Set();
   for (const e of peopleList) { seen.add(e.key); let p = people.get(e.key); if (!p) { p = makePerson(e); people.set(e.key, p); }
    const on = e.level === s.level || Math.hypot(e.x - s.x, e.z - s.z) < 9; p.g.visible = on; p.sh.visible = on && !e.climbing && e.pose !== 'sleep'; p.visible = on; p.entry = e;
    if (!on) continue;
    if (e.pack && !p.packG) { const pg = new T.Group(), sack = new T.Mesh(new T.BoxGeometry(.42, .52, .24), new T.MeshStandardMaterial({color: col(0x6b5a34), roughness: .95})), roll = new T.Mesh(new T.CylinderGeometry(.1, .1, .5, 10), new T.MeshStandardMaterial({color: col(0x3f5a4a), roughness: .95})); sack.position.set(0, 1.02, -.24); roll.position.set(0, 1.36, -.24); roll.rotation.z = Math.PI / 2; sack.castShadow = roll.castShadow = true; pg.add(sack, roll); p.body.add(pg); p.packG = pg; }
-   p.g.position.set(e.x, e.y, e.z); let dh = e.heading - p.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); p.heading += dh * Math.min(1, dt * 8); p.g.rotation.y = p.heading;
-   if (p.anim) p.body.position.y = p.anim.update({x: e.x, z: e.z, dt, meal: e.meal, moving: !!e.moving, climbing: e.climbing ? .5 : 0, climbPhase: e.climbPhase || 0, harvesting: e.pose === 'pick', working: false, sawing: false, chore: e.chore || (e.pose === 'rest' ? 'rest' : null), chorePhase: e.chorePhase ?? .5, talking: !!e.talking, gesture: e.gesture, gestureTime: e.pose === 'idle' ? (e.gestureTime || 0) : 0}) * p.scale + .016;
+   p.g.position.set(e.x, e.y, e.z); const lad = ladderOf(p, e.x, e.y, e.z, e.climbing), asleep = e.pose === 'sleep', loads = asleep ? 0 : e.carry | 0, haul = !!e.haul && !asleep; p.g.rotation.y = turn(p, lad && lad.face != null ? lad.face : e.heading, dt);
+   if (p.anim) { p.body.position.y = p.anim.update({x: e.x, y: lad ? lad.y : e.y, z: e.z, dt, heading: p.heading, ladder: lad, meal: e.meal, moving: !!e.moving, climbing: e.climbing ? .5 : 0, climbPhase: e.climbPhase || 0, act: actOf(s, e), asleep, harvesting: e.pose === 'pick', working: false, sawing: false, chore: e.chore || (e.pose === 'rest' ? 'rest' : null), chorePhase: e.chorePhase ?? .5, talking: !!e.talking, shoulder: loads, carrying: haul, hold: haul ? HOLD : null, gesture: e.gesture, gestureTime: e.pose === 'idle' ? (e.gestureTime || 0) : 0}) * p.scale + .016; }
    // náklad klád na rameni (member-work.js: e.carry = 0..2 kusy v rukou)
-   if (!p.carryG) { const cg = new T.Group(); for (let k = 0; k < 2; k++) { const lg = new T.Mesh(new T.CylinderGeometry(.075, .085, .62, 8), barkMat); lg.rotation.z = Math.PI / 2; lg.position.set(0, 1.28 + k * .13, -.12 + k * .02); lg.castShadow = true; cg.add(lg); } p.body.add(cg); p.carryG = cg; }
+   if (!p.carryG) { const cg = new T.Group(), k = p.scale; for (let i = 0; i < 2; i++) { const lg = new T.Mesh(new T.CylinderGeometry(.075, .085, 1.15, 9), barkMat); lg.rotation.x = Math.PI / 2; lg.position.set(-.19 * k - i * .02, 1.545 * k + i * .15, .02 + i * .05); lg.castShadow = lg.receiveShadow = true; cg.add(lg); } p.body.add(cg); p.carryG = cg; }
    // hotový kus nábytku v náručí (member-work.js: e.haul = 1)
-   if (!p.haulG) { const hg = new T.Group(), bx = new T.Mesh(new T.BoxGeometry(.5, .34, .4), new T.MeshStandardMaterial({color: 0xa8763e, roughness: .85})); bx.position.set(0, 1.0, .34); bx.castShadow = true; const lid = new T.Mesh(new T.BoxGeometry(.54, .05, .44), barkMat); lid.position.set(0, 1.19, .34); hg.add(bx, lid); p.body.add(hg); p.haulG = hg; }
-   p.haulG.visible = !!e.haul && e.pose !== 'sleep';
-   p.carryG.visible = (e.carry | 0) > 0 && e.pose !== 'sleep'; if (p.carryG.visible) p.carryG.children.forEach((c, k) => { c.visible = k < (e.carry | 0); });
-   const sl = e.pose === 'sleep'; p.body.rotation.x = sl ? -Math.PI / 2 : 0; p.body.position.z = sl ? .73 : 0; if (sl) p.body.position.y = e.bedY != null ? e.bedY : .39;
+   if (!p.haulG) { const hg = new T.Group(), bx = new T.Mesh(new T.BoxGeometry(.5, .34, .4), new T.MeshStandardMaterial({color: 0xa8763e, roughness: .85})); bx.position.set(0, 1.0 * p.scale / .86, .34); bx.castShadow = true; const lid = new T.Mesh(new T.BoxGeometry(.54, .05, .44), barkMat); lid.position.set(0, 1.0 * p.scale / .86 + .19, .34); hg.add(bx, lid); p.body.add(hg); p.haulG = hg; }
+   p.haulG.visible = haul;
+   p.carryG.visible = loads > 0; if (loads) p.carryG.children.forEach((c, k) => { c.visible = k < loads; });
+   const sl = e.pose === 'sleep'; p.body.rotation.x = sl ? -Math.PI / 2 : 0; p.body.position.z = sl ? .73 : p.anim ? p.anim.offset || 0 : 0; if (sl) p.body.position.y = e.bedY != null ? e.bedY : .39;
    p.sh.position.set(e.x, e.y + .006, e.z); }
   for (const [k, p] of people) if (!seen.has(k)) { root.remove(p.g); root.remove(p.sh); people.delete(k); } }
- let mHeading = 0;
+ const HOLD = [.29, 1.08, .38, false], BED = [.3, 1.0, .4, false], mPose = {heading: 0};
  const animDebug = () => ({marta: mAnim ? mAnim.weights : null, people: [...people].map(([k, p]) => [k, p.anim ? p.anim.weights : null, p.entry && p.entry.pose])});
  function update(s, dt, camPos) {
   const d = s.d2; root.visible = !!d; rain.visible = !!d && d.rain > .01;
@@ -184,9 +200,9 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   const m = d.marta; marta.visible = !!m.here;
   if (m.here) {
    marta.position.set(m.x, m.y, m.z);
-   let dh = m.heading - mHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); mHeading += dh * Math.min(1, dt * 8); marta.rotation.y = mHeading;
-   if (mAnim) mBody.position.y = mAnim.update({x: m.x, z: m.z, dt, meal: m.meal, moving: m.moving, climbing: m.climbing ? .5 : 0, climbPhase: m.climbPhase || 0, harvesting: m.pose === 'pick', working: m.pose === 'work'||m.pose==='bedwork',sawing:m.pose==='saw',chore:m.chore,chorePhase:m.chorePhase,talking:!!d.talking&&!m.climbing&&m.level===s.level,carrying:!!m.carryBed,gesture:m.gesture,gestureTime:m.pose==='idle'?m.gestureTime:0}) * .86 + .016;
-   mBody.rotation.x=m.pose==='sleep'?-Math.PI/2:0;mBody.position.z=m.pose==='sleep'?.53:0;if(m.pose==='sleep')mBody.position.y=d.beds?.39:.18;
+   const lad = ladderOf(mPose, m.x, m.y, m.z, m.climbing); marta.rotation.y = turn(mPose, lad && lad.face != null ? lad.face : m.heading, dt);
+   if (mAnim) mBody.position.y = mAnim.update({x: m.x, y: lad ? lad.y : m.y, z: m.z, dt, heading: mPose.heading, ladder: lad, asleep: m.pose === 'sleep', act: m.pose === 'pick' ? actOf(s, {...m, id: 'marta'}) : null, sawT: t, hold: m.carryBed ? BED : null, meal: m.meal, moving: m.moving, climbing: m.climbing ? .5 : 0, climbPhase: m.climbPhase || 0, harvesting: m.pose === 'pick', working: m.pose === 'work'||m.pose==='bedwork',sawing:m.pose==='saw',chore:m.chore,chorePhase:m.chorePhase,talking:!!d.talking&&!m.climbing&&m.level===s.level,carrying:!!m.carryBed,gesture:m.gesture,gestureTime:m.pose==='idle'?m.gestureTime:0}) * .86 + .016;
+   mBody.rotation.x=m.pose==='sleep'?-Math.PI/2:0;mBody.position.z=m.pose==='sleep'?.53:mAnim?mAnim.offset||0:0;if(m.pose==='sleep')mBody.position.y=d.beds?.39:.18;
   mShadow.visible = !m.climbing; mShadow.position.set(m.x, m.y + .006, m.z);
   } else mShadow.visible = false;
   updatePeople(s, dt);

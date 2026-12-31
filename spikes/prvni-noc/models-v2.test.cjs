@@ -20,8 +20,8 @@ for (const [v1f, v2f] of [['survivor_rig.glb', 'survivor_rig_v2.glb'], ['marta_r
   a.ok(masked.length >= 3, 'vlasy + obočí + řasy'); for (const m of masked) { a.equal(m.alphaMode, 'MASK', m.name); a.equal(m.doubleSided, true, m.name); }
   for (const m of j2.materials) a.notEqual(m.alphaMode, 'BLEND', `${m.name}: BLEND rozbíjí řazení v three.js`);
  });
-test('platform.js: ?modely=v2 přepne jen plošinu a postavy, bez parametru původní soubory', () => {
+test('platform.js: ?modely=v2 přepne plošinu, ?modely=v1 vrátí původní postavy, výchozí jsou art/people', () => {
  const s = fs.readFileSync(path.join(__dirname, 'platform.js'), 'utf8');
- a.match(s, /get\('modely'\)==='v2'/); a.match(s, /platform:v2\?'platform_v2':'platform'/); a.match(s, /survivorRig:v2\?'survivor_rig_v2':'survivor_rig'/); a.match(s, /marta:v2\?'marta_rig_v2':'marta_rig'/);
+ a.match(s, /v2=modely==='v2',v1=modely==='v1'/); a.match(s, /platform:v2\?'platform_v2':'platform'/); a.match(s, /survivorRig:v1\?'survivor_rig':'people\/hrdina'/); a.match(s, /marta:v1\?'marta_rig':'people\/marta'/);
  a.match(s, /spruce:'spruce',spruceB:'spruce_b'/, 'stromy se nemění');
 });
