@@ -181,7 +181,9 @@
   if(window.Depot)Depot.migrate(st);
   if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
   if(window.Trader)Trader.migrate(st); // obchodník: jen denní limity výměn
+  if(window.Radio)Radio.migrate(st); // rádio: kdo má vysílačku z příběhu, má i přijímač
   if(window.Missions)Missions.migrate(st); // mise: ukládá se jen postup, zadání vzniká znovu ze stejného čísla
+  if(window.Minimap)Minimap.migrate(st);
   if(window.Defense)Defense.migrate(st); // obrana: starý save dostane rozvrh s předstihem, poškozený stav se vyčistí
   if(window.Roles)Roles.migrate(st); // role obyvatel: neznámé role pryč, dnešní ráno se nezopakuje
   if(window.Wires)Wires.migrate(st); // kabely: nic nepřepisuje, jen vyčistí osiřelé/poškozené spoje
@@ -202,7 +204,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
  if(window.Defense)for(const [id,q] of Object.entries(Defense.PARTS))sites['defense:'+id]=q.pos;
  if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;if(window.Scrap)for(const x of Scrap.FOREST)sites['les:'+x.id]=x.pos;
  Object.defineProperty(sites,'visitor',{enumerable:true,get:()=>{const v=s.d2?.community?.visitor;return v?.stage==='waiting'?[v.x,0,v.z]:null;}});
- if(window.Missions){Missions.setFast(fast);sites['mise:nastenka']=Missions.HOME;for(const id of Missions.IDS)sites['misto:'+id]=Missions.SITES[id].pos;}
+ if(window.Missions){Missions.setFast(fast);sites['mise:bedna']=Missions.HOME;for(const id of Missions.IDS)sites['misto:'+id]=Missions.SITES[id].pos;}
  if(window.Voice)Object.defineProperty(sites,'voiceMount',{enumerable:true,get:()=>s.d2&&Voice.nextMount(s)?.at||null});
  if(window.Depot){Depot.setFast(fast);Object.defineProperty(sites,'patient',{enumerable:true,get:()=>{const a=s.d2&&Depot.actor(s);return a?[a.x,a.y,a.z]:null;}});}
  for(const k of ['garden','plant','waterGarden'])Object.defineProperty(sites,k,{enumerable:true,get:()=>C.gardenPlace(s).site});
@@ -219,7 +221,8 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
   if(focus==='tarpScrap'){const x=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done);if(x)return x.pos;focus=null;}
   if(focus?.startsWith('les:')){const x=window.Scrap&&Scrap.forest(s).find(x=>'les:'+x.id===focus&&!x.wait);if(x)return x.pos;focus=null;}
   if(focus==='mise'){const t=window.Missions?.target(s);if(t)return sites[Missions.key(t)];focus=null;}
-  if(focus?.startsWith('misto:')||focus==='mise:nastenka')return sites[focus]||null;
+  if(focus?.startsWith('misto:'))return sites[focus]||null;
+  if(focus==='radio')return sites.storyRadio;
   if(focus==='visitor'){const v=s.d2.community?.visitor;return v&&v.stage==='waiting'?[v.x,0,v.z]:null;}
   if(focus&&C.can(s,focus))return sites[focus];
   // Bez zvoleného cíle vede značka k dalšímu rozumnému kroku (campaign.js → next).
@@ -278,7 +281,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    if(k==='waterGarden')say2(d.marta.here?'Marta':'Ty',d.marta.here?'Slyšíš to? Hlína pije. Teď to poroste rychleji.':'Hlína tmavne. Teď to poroste rychleji.',6500);
    if(k==='dynamo')say2('Ty','Dynamo! Zrezivělé, ale cívka drátu je celá. Třicet metrů kabelu. Kolo musí stát v proudu a ten teče tady.',8000);
    if(k==='salvage')say2('Ty','V rozbitém voze jsou plechové krabice s deskami, kabely a články. Osm kusů, co se hodí na panel, turbínu nebo baterii. Víc tu nezbylo.',9000);
-   if(k==='shed')say2('Vzkaz','Na dveřích kůlny: „U potoka jsme rozdělali oheň. Kdo to čte, přijďte. — L.“ Uvnitř osivo, krabička hřebíků a dvě složené plachty – stačí na dvě další střechy.',10000);
+   if(k==='shed')say2('Vzkaz','Na dveřích kůlny: „U potoka jsme rozdělali oheň. Kdo to čte, přijďte. — L.“ Uvnitř osivo, krabička hřebíků a dvě složené plachty – stačí na dvě další střechy. A na polici rozbité rádio. Na dílně by mohlo hrát, jen potřebuje proud.',10000);
    if(k==='findBook'||k==='findLantern'||k==='findBlanket')say2('Ty','Našel jsem něco pro útulnější plošinu. Kus čeká ve skladu nábytku v návrháři.',6000);
    if(k==='sleep'){clear();s.x=sites.sleep[0];s.z=sites.sleep[2];s.heading=d.ownBed?.rot?Math.PI/2:0;}
   });
@@ -326,8 +329,10 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    if(q.stage===1&&!s.level&&near(sites.depotRoad,1.6))add(q.trip?Depot.labels.resume:Depot.labels.road,()=>{clear();const r=Depot.check(s,'road');if(r.ok)openDialog({mode:'depot',pos:{x:s.x,z:s.z,level:s.level}});else say(r.reason);});
    const a=Depot.actor(s);if(a&&!s.climbing&&!s.down&&(a.level||0)===s.level&&Math.hypot(a.x-s.x,a.z-s.z)<1.6&&Depot.check(s,'treat').ok)add(Depot.treatLabel(s),()=>{clear();const r=Depot.treat(s);if(r.ok&&r.first)openDialog({mode:'result',title:'Horečka klesla',text:r.text});else say(r.ok?r.text:r.reason);});
    if(q.stage===3&&near(sites.infirmary,1)&&Depot.check(s,'build').ok)add(Depot.labels.build,()=>{clear();const r=Depot.build(s);if(!r.ok){say(r.reason);return;}const ep=Depot.epilogue(s);q.seen=true;d.depot.seen=true;openDialog({mode:'result',title:ep.title,text:r.text+'\n\n'+ep.text});});}
-  if(window.Missions&&!s.level&&!d.job&&!d.talking&&C.isDay(s)&&Missions.unlocked(s)){for(const x of Missions.actions(s))add(x.label,()=>{clear();const r=Missions.act(s,x.op,x.site);if(r.ok&&x.op==='search'&&!r.wrong&&focus?.startsWith('misto:'))focus=null;missionResult(r);});
-   if(near(Missions.HOME,1.5)&&!d.missions?.active?.run)add('Nástěnka s misemi',openMissions);}
+  if(window.Missions&&!s.level&&!d.job&&!d.talking&&C.isDay(s)&&Missions.unlocked(s)){for(const x of Missions.actions(s))add(x.label,()=>{clear();const r=Missions.act(s,x.op,x.site);if(r.ok&&x.op==='search'&&!r.wrong&&focus?.startsWith('misto:'))focus=null;missionResult(r);});}
+  if(window.Radio&&!d.job&&!d.talking&&C.isDay(s)){const R=Radio,go=op=>add(R.labels[op],()=>{clear();const r=R.apply(s,op);focus=null;if(r.ok&&r.title)openDialog({mode:'result',title:r.title,text:r.text,then:'missions'});else say2('Ty',r.ok?r.text:r.reason,9000);});
+   if(!s.level&&near(sites.radioFind,1.6)&&R.check(s,'find').ok)go('find');
+   if(near(sites.storyRadio,1)){if(R.check(s,'build').ok)go('build');else if(R.check(s,'tune').ok)go('tune');else if(R.live(s))add(R.labels.listen,()=>openMissions(true));else if(R.built(s))add(R.labels.dead,()=>say2('Ty',R.why(s),7000));}}
   if(window.Defense&&!s.level&&!d.job&&!d.talking)for(const [id,q] of Object.entries(Defense.PARTS))if(near(q.pos,1)&&Defense.check(s,id).ok)add(Defense.label(s,id),()=>{clear();const r=Defense.apply(s,id);say2('Ty',r.ok?r.text:r.reason,5000);});
   if(wiresUI&&(d.wheel||inv.kabel>0)&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&!s.wlink&&(s.level>0||near(sites.wheel,2.2)))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
@@ -455,8 +460,8 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
   disconnect:id=>Wires.apply(s,{op:'disconnect',id}),
   list:()=>{const lb=Object.fromEntries(termNames().map(t=>[t.id,t.label]));return (s.d2.wires||[]).map(w=>({id:w.id,text:`${lb[w.a]||w.a} ↔ ${lb[w.b]||w.b} (${w.len.toFixed(1)} m)`,cost:w.cost}));},
   stock:()=>s.inv.kabel||0,
-  status:()=>{const st=Wires.state(s),ls=Object.values(st.lamps),act=st.islands.filter(i=>i.demand>0||i.capacity>0);if(!ls.length&&!st.terminals.some(t=>t.kind==='battery'))return {line:'Vodní kolo točí dynamo, ale není co rozsvítit.',detail:'Vyrob lampu (Marta, výroba) a postav ji na plošinu. Solár, turbínu a baterii vyrobíš ze součástek z rozbité dodávky.'};
-   const lit=ls.filter(l=>l.level>0).length,sm=Wires.summary(s);return {line:`Svítí ${lit} z ${ls.length} lamp · ${sm.production} W výroba · ${sm.demand} W odběr${sm.capacity?` · baterie ${Math.round(sm.charge)}/${sm.capacity}`:''} (podrobnosti)`,detail:`${act.map((i,k)=>`Okruh ${k+1}: ${i.text}`).join(' ')} ${Wires.windText(s)} Zjednodušený herní model, ne návod na zapojení.`};},
+  status:()=>{const st=Wires.state(s),ls=Object.values(st.lamps),act=st.islands.filter(i=>i.demand>0||i.capacity>0);if(!ls.length&&!st.terminals.some(t=>t.kind==='battery'||t.id==='radio'))return {line:'Vodní kolo točí dynamo, ale není co rozsvítit.',detail:'Vyrob lampu (Marta, výroba) a postav ji na plošinu. Solár, turbínu a baterii vyrobíš ze součástek z rozbité dodávky.'};
+   const lit=ls.filter(l=>l.level>0).length,sm=Wires.summary(s);return {line:`Svítí ${lit} z ${ls.length} lamp${window.Radio?.built(s)?` · rádio ${Radio.on(s)?'hraje':'nemá proud'}`:''} · ${sm.production} W výroba · ${sm.demand} W odběr${sm.capacity?` · baterie ${Math.round(sm.charge)}/${sm.capacity}`:''} (podrobnosti)`,detail:`${act.map((i,k)=>`Okruh ${k+1}: ${i.text}`).join(' ')} ${Wires.windText(s)} Zjednodušený herní model, ne návod na zapojení.`};},
   markers:(m,pv)=>art.setWires?.(m.length?{markers:m,preview:pv}:null),
   frame:()=>{wireFrame=wireFrame==='all'?'near':'all';setWireView();return wireFrame;},
   onOpen:()=>{wireFrame=(s.d2.wires||[]).some(w=>w.a==='wheel'||w.b==='wheel')?'near':'all';setWireView();return wireFrame;},
@@ -816,23 +821,25 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    if(!s.d2.depot.trip)acts.append(btn('Ještě ne',closeDialog));}
   else if(st.mode==='missions'){const v=window.Missions?.status(s);if(!v){closeDialog();return;}missionView(st,v,kids,acts);}
   else if(st.mode==='trade'){kids.push(...tradeView(st));acts.append(btn('Zavřít',closeDialog));}
-  else{kids.push(el('h2',st.title||''));for(const para of String(st.text||'').split('\n\n'))kids.push(el('p',para,'cd-say'));kids.push(el('p',comLine(Com.status(s)),'cd-status'));acts.append(btn('Zavřít',closeDialog));}
-  dlg.setAttribute('aria-label',st.mode==='trade'?'Obchod s pocestným':st.mode==='missions'?'Nástěnka s misemi':'Rozhovor s přeživším');dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
- // ----- nástěnka s misemi (missions.js) v témže panelu -----
- function openMissions(){openDialog({mode:'missions',pos:{x:s.x,z:s.z,level:s.level}});dlg.scrollTop=0;}
+  else{kids.push(el('h2',st.title||''));for(const para of String(st.text||'').split('\n\n'))kids.push(el('p',para,'cd-say'));kids.push(el('p',comLine(Com.status(s)),'cd-status'));if(st.then==='missions')acts.append(btn('Poslouchat dál',()=>openMissions(true)));acts.append(btn('Zavřít',closeDialog));}
+  dlg.setAttribute('aria-label',st.mode==='trade'?'Obchod s pocestným':st.mode==='missions'?'Volání o pomoc':'Rozhovor s přeživším');dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
+ // ----- volání o pomoc z rádia (missions.js) v témže panelu -----
+ function openMissions(near){openDialog({mode:'missions',near:near===true,pos:{x:s.x,z:s.z,level:s.level}});dlg.scrollTop=0;}
  // Výsledek kroku mise: důležité věci v panelu, průběžné jako hláška.
  function missionResult(r){if(!r.ok){say2('Ty',r.reason||'Tohle teď nejde.',4500);return;}
   if(r.done!==undefined||r.clue){if(r.done!==undefined)focus=null;openDialog({mode:'result',title:r.title,text:r.text});}else say2('Ty',r.text,r.wrong?7500:3500);}
  function missionView(st,v,kids,acts){const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n),level={1:'lehká',2:'střední',3:'těžká'},a=v.active;
-  kids.push(el('h2','Mise pro sousedy'),el('p',`${v.name} · pověst ${v.rep}${v.next?` z ${v.next.at}`:''} · splněno ${v.done}${v.streak>1?` · ${v.streak} v řadě`:''}${v.best>1?` (nejvíc ${v.best})`:''}`,'cd-status'));
+  kids.push(el('h2','Volání o pomoc'),el('p',`${v.name} · pověst ${v.rep}${v.next?` z ${v.next.at}`:''} · splněno ${v.done}${v.streak>1?` · ${v.streak} v řadě`:''}${v.best>1?` (nejvíc ${v.best})`:''}`,'cd-status'));
+  if(v.friends.length)kids.push(el('p',v.friends.map(f=>`${f.name}: ${f.n>=f.need?`přátelé, dar každý ${Missions.GIFT_EVERY}. den (${f.gift})`:`pomoc ${f.n}/${f.need}`}`).join(' · '),'cd-trait'));
   if(v.perks.length)kids.push(el('p','Výhody: '+v.perks.join(' '),'cd-trait'));if(v.next)kids.push(el('p',`Další stupeň ${v.next.name}: ${v.next.perk}`,'cd-trait'));
   if(a){kids.push(el('h3',`${stars(a.stars)} ${a.title}`),el('p',a.progress,'cd-status'),el('p',a.when,'cd-why'),el('p',a.text,'cd-say'),el('p',`Odměna: ${Missions.rewardText(a.reward)} · pověst +${a.rep}`,'cd-trait'));
    const go=k=>{focus=k;closeDialog();menu.open=false;};
    if(a.kind==='patrani'){acts.classList.add('ms-places');kids.push(el('p','Kam to podle vzkazu vypadá? Vyber místo a značka tě tam dovede.','cd-trait'));for(const id of Missions.IDS)if(!a.tried.includes(id)&&!a.steps.slice(0,a.got).includes(id))acts.append(btn(Missions.SITES[id].name,()=>go('misto:'+id)));}
    else if(Missions.target(s))acts.append(btn('Ukázat cestu',()=>go('mise')));
    acts.append(btn(st.sure?'Opravdu vzdát (konec řady, pověst −1)':'Vzdát misi',()=>{if(!st.sure){dlgState={...st,sure:true};renderDialog();return;}missionResult(Missions.abandon(s));}));}
-  else{if(!v.offers.length)kids.push(el('p','Dnes už tu nic nevisí. Ráno přibudou nové prosby.','cd-trait'));else kids.push(el('p','Najednou zvládneš jednu misi. Zbylé lístky ráno nahradí nové.','cd-trait'));
-   for(const o of v.offers){const row=el('div',null,'tr-row ms-row'),text=el('div'),b=btn('Přijmout',()=>{const r=Missions.accept(s,o.idx);if(r.ok)focus=null;dlgState={...st,note:r.ok?'':r.reason};renderDialog();dlg.scrollTop=0;},!C.isDay(s));b.dataset.mission=o.idx;b.setAttribute('aria-label',`Přijmout misi: ${o.title}`);
+  else{if(!v.offers.length)kids.push(el('p',v.on?'Dnes už je na vlnách ticho. Zítra se ozvou další.':'Rádio nemá proud. Nová volání neuslyšíš, dokud ho nezapojíš.','cd-trait'));else kids.push(el('p',(v.twoWay?'Slyší tě. Řekni, komu pomůžeš.':'Slyšíš je, oni tebe ne. Vyber si, komu půjdeš pomoct.')+' Najednou zvládneš jen jednu výpravu.','cd-trait'));
+   if(v.offers.length&&!st.near){kids.push(el('p','Vydat se na pomoc můžeš od rádia na dílně.','cd-why'));acts.append(btn('Ukázat cestu k rádiu',()=>{focus='radio';closeDialog();menu.open=false;}));}
+   for(const o of v.offers){const row=el('div',null,'tr-row ms-row'),text=el('div'),b=btn(v.twoWay?'Slíbit pomoc':'Vydat se',()=>{const r=Missions.accept(s,o.idx);if(r.ok)focus=null;dlgState={...st,note:r.ok?'':r.reason};renderDialog();dlg.scrollTop=0;},!C.isDay(s)||!st.near);b.dataset.mission=o.idx;b.setAttribute('aria-label',`Přijmout misi: ${o.title}`);
     text.append(el('b',`${stars(o.stars)} ${o.title}`),el('small',`${level[o.stars]} · ${o.limit}`),el('p',o.text),el('small',`Odměna: ${o.rewardText} · pověst +${o.rep}`,'ms-reward'));row.append(text,b);kids.push(row);}}
   if(st.note)kids.push(el('p',st.note,'cd-why'));acts.append(btn('Zavřít',closeDialog));}
  // ----- pocestný obchodník (trader.js) v témže panelu -----
@@ -1027,6 +1034,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||editing(e)||!panel.hidden||designerDeck||wireEdit||!dlg.hidden)return;
   if(!e.repeat&&(e.code==='KeyQ'||e.code==='KeyR')){e.preventDefault();turnCamera(e.code==='KeyQ'?-1:1);}
+  if(e.code==='KeyM'&&!e.repeat&&s.day>=2){e.preventDefault();minimap?.toggle();}
   if(e.code==='KeyE'&&!e.repeat){holding=true;act();}if(movement.includes(e.code)){e.preventDefault();keys.add(e.code);}
  });
  addEventListener('keyup',e=>keys.delete(e.code));action.onclick=act;restart.onclick=()=>{clear();const old=s.stage==='caught'?s.intro:null;s=fresh();if(old&&old.trasa){const r=EscapeRun.retry(old);Object.assign(s,{x:r.x,z:r.z,heading:r.heading,intro:r.intro});}};
@@ -1119,12 +1127,13 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  const section=(id,title)=>{const e=document.createElement('section');e.id=id;e.hidden=true;const h=document.createElement('h3');h.className='menu-h';h.textContent=title;e.append(h);menuBody.append(e);return [e,h];};
  const [guide,guideTitle]=section('campaign-guide','Kompas');
  [comPanel,comTitle]=section('community-panel','Komunita');comBody=document.createElement('div');roleBox=document.createElement('div');roleBox.id='role-list';roleBox.hidden=true;comPanel.append(roleBox,comBody);
- // Mise: stav a tlačítko do nástěnky odkudkoli.
- const [missionPanel]=section('missions-panel','Mise pro sousedy'),missionLine=document.createElement('p'),missionOpen=document.createElement('button');missionOpen.type='button';missionOpen.textContent='Otevřít nástěnku';missionPanel.append(missionLine,missionOpen);
- missionOpen.onclick=()=>{menu.open=false;openMissions();};
+ // Volání o pomoc: přehled odkudkoli, vydat se jde jen od rádia.
+ const R0=()=>!!window.Radio?.live(s)&&near(sites.storyRadio,1);
+ const [missionPanel]=section('missions-panel','Volání o pomoc'),missionLine=document.createElement('p'),missionOpen=document.createElement('button');missionOpen.type='button';missionOpen.textContent='Přehled volání';missionPanel.append(missionLine,missionOpen);
+ missionOpen.onclick=()=>{menu.open=false;openMissions(R0());};
  const missionTimer=document.createElement('div');missionTimer.id='mission-timer';missionTimer.hidden=true;missionTimer.setAttribute('role','timer');document.body.append(missionTimer);
  function updateMissions(){const v=window.Missions?.status(s);missionPanel.hidden=!v;const left=window.Missions?.timer(s);missionTimer.hidden=left==null||!!s.d2dead;if(left!=null){const t=`Balíček: ${left} s`;if(missionTimer.textContent!==t)missionTimer.textContent=t;missionTimer.classList.toggle('low',left<=8);}
-  if(!v)return;const t=v.active?`${v.active.title}: ${v.active.progress} ${v.active.when}`:`${v.name}, pověst ${v.rep}. ${v.offers.length?`Čeká ${v.offers.length===1?'1 mise':v.offers.length<5?v.offers.length+' mise':v.offers.length+' misí'}.`:'Další mise přibudou ráno.'}`;if(missionLine.textContent!==t)missionLine.textContent=t;}
+  if(!v)return;const t=v.active?`${v.active.title}: ${v.active.progress} ${v.active.when}`:`${v.name}, pověst ${v.rep}. ${v.offers.length?`Volání: ${v.offers.length}.`:v.on?'Další volání zítra.':'Rádio nemá proud.'}`;if(missionLine.textContent!==t)missionLine.textContent=t;}
  const [opportunities,opportunitiesTitle0]=section('opportunities','Volitelné příležitosti');
  const opportunitiesTitle=opportunitiesTitle0,opportunitiesList=document.createElement('div'),opportunitiesHelp=document.createElement('small');opportunitiesHelp.textContent='Seznam lze posouvat ↓';opportunitiesHelp.style.cssText='color:#cabb97';opportunitiesList.style.cssText='max-height:24vh;overflow:auto;font-size:.86rem';opportunitiesList.setAttribute('aria-label','Seznam příležitostí, posuň pro další');opportunitiesList.tabIndex=0;opportunities.append(opportunitiesHelp,opportunitiesList);
  let opportunitiesSignature='';
@@ -1164,7 +1173,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   if(dialogueWorld.dataset.line!==line.speaker+'|'+line.text){const b=document.createElement('b');b.textContent=line.speaker+':';dialogueWorld.replaceChildren(b,document.createTextNode(line.text));dialogueWorld.dataset.line=line.speaker+'|'+line.text;}
   dialogueWorld.hidden=false;dialogueWorld.style.visibility='hidden';
   const canvas=art.canvas.getBoundingClientRect(),q=art.projectDialogue([pos[0],pos[1]+1.95,pos[2]]),rect=dialogueWorld.getBoundingClientRect();
-  const obstacles=[...document.querySelectorAll('header,.supply,#gear,#d2ui,#camera-controls,footer,#top-status,#left-hud,#campaign-nav,#build-need,#community-dialog,#settings')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect());
+  const obstacles=[...document.querySelectorAll('header,.supply,#gear,#d2ui,#camera-controls,footer,#top-status,#left-hud,#campaign-nav,#build-need,#community-dialog,#settings,#minimap')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect());
   const p=window.DialoguePlacement?.place?.({x:q.x+canvas.left,y:q.y+canvas.top,depth:q.depth},{width:rect.width,height:rect.height},{width:innerWidth,height:innerHeight},obstacles);
   dialogueWorld.hidden=!p;dialogueWorld.style.visibility='';if(p){dialogueWorld.style.left=p.left+'px';dialogueWorld.style.top=p.top+'px';}window.D2UI?.worldVisible?.(!!p);
   } catch (_) { dialogueWorld.hidden=true; dialogueWorld.style.visibility=''; try { window.D2UI?.worldVisible?.(false); } catch (_) {} }
@@ -1199,7 +1208,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  objectiveMenu.addEventListener('change',()=>{focus=objectiveMenu.value||null;window.D2UI?.closeStocks();menu.open=false;menuSummary.focus();}); // po výběru cíle menu zmizí z výhledu
  let menuKey='';
  function updateObjectives(){
-  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(window.Missions?.unlocked(s)?[...(Missions.target(s)?[['mise','Mise: '+Missions.active(s).title]]:[]),['mise:nastenka','Nástěnka s misemi']]:[]),...(focus?.startsWith('misto:')?[[focus,'Pátrání: '+Missions.SITES[focus.slice(6)].name]]:[]),...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(window.ForestJunk&&ForestJunk.list(s).length?[['junk','Šrot v lese']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
+  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(window.Missions?.unlocked(s)?[...(Missions.target(s)?[['mise','Mise: '+Missions.active(s).title]]:[]),['radio','Rádio na dílně']]:[]),...(focus?.startsWith('misto:')?[[focus,'Pátrání: '+Missions.SITES[focus.slice(6)].name]]:[]),...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(window.ForestJunk&&ForestJunk.list(s).length?[['junk','Šrot v lese']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
   guide.hidden=!opts.length;const key=JSON.stringify(opts);if(key===menuKey)return;menuKey=key;
   objectiveMenu.replaceChildren(new Option('Ukázat cestu…',''),...opts.map(([k,label])=>new Option(label,k)));objectiveMenu.value=focus||'';
  }
@@ -1246,6 +1255,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  window.firstNight=()=>({target:s.day===1?firstTarget()?.slice():null,x:s.x,y:s.y,z:s.z,built:s.built,health:s.zdravi,quiet:firstQuiet,sleeping:s.day===1&&s.stage==='done',escapeLeadGained:s.intro.escapeLeadGained,climbed:!!s.intro.climbed,threatMode:s.intro.mode,occluded:art.occluded?art.occluded():null,points:Object.fromEntries(Object.entries(points).map(([k,p])=>[k,p.slice()]))});
  window.secondDay=()=>({day:s.day,stage2:s.stage2,sytost:s.sytost,zdravi:s.zdravi,dead:s.d2dead,deathWhy:s.deathWhy,rats:s.d2?s.d2.rats.filter(r=>r.hp>0).map(r=>[+r.x.toFixed(2),+r.z.toFixed(2)]):[],ratsKilled:s.d2?s.d2.ratsKilled:0,zombies:s.d2?s.d2.zombies.map(z=>[+z.x.toFixed(2),+z.z.toFixed(2)]):[],inv:{...s.inv},d2:s.d2?{...s.d2,marta:{...s.d2.marta}}:null,x:s.x,y:s.y,z:s.z,level:s.level,bridgeWalk:s.bridgeWalk?{...s.bridgeWalk}:null,target:s.day>=2?target2():null,task:s.day>=2&&task2()?task2().label:null});
  // Hlavní menu a úvod (main-menu.js, intro.js): dokud jsou otevřené, hra stojí a jen se kreslí. ?den=N a ?menu=0 je přeskočí.
+ const minimap=window.Minimap&&art.cameraMovement?Minimap.init({state:()=>s,goal:()=>C.isRest(s)||s.d2dead?null:goal2(),move:(x,z)=>art.cameraMovement(x,z),trees:()=>art.trees?.()||null,blocked:()=>paused()||!!designerDeck||wireEdit}):null;
  let playing=startDay2;const paused=()=>MainMenu.isOpen()||Intro.isOpen(),begin=()=>{clear();playing=true;prev=performance.now();};
  const newGame=()=>{if(playing||s.day>1||startDay2){location.assign(MainMenu.newGameUrl(location.href));return;}clear();s=fresh();Intro.play(begin);};
  MainMenu.init({store,canResume:()=>playing,openSettings:()=>showSettings(true),newGame,
@@ -1254,7 +1264,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  const menuView=now=>!paused()?{}:playing||Intro.isOpen()?{time:s.time+now/1000}:{time:now/1000,x:points.wood[0]+.9,z:points.wood[2]+.5,heading:2.6+Math.sin(now/5200)*.35,moving:false,busy:true,target:[points.wood[0]-6+Math.sin(now/9000)*3,0,points.wood[2]+5],intro:{...s.intro,rats:[],zombies:[]}};
  let prev=performance.now();function frame(now){const elapsed=now-prev,dt=Math.min(.07,Math.max(0,elapsed/1000));prev=now;
  if(perfMeter&&document.body.dataset.ready==='1'&&!document.hidden){perfMeter.add(elapsed);if(now-perfLast>1000){const p=perfMeter.summary();perfPanel.textContent=`FPS (medián) ${p.fps} | snímek p50 ${p.p50.toFixed(1)} ms p95 ${p.p95.toFixed(1)} ms | ${p.count} sn.`;perfLast=now;}}
- if(document.body.dataset.ready==='1'&&!paused()&&panel.hidden&&!designerDeck&&!wireEdit)update(dt);autosaveTick();paintChat();art.render({...s,floorSit:(s.day===1&&s.stage==='sleep'&&firstQuiet==='sit'&&!s.moving)||!!s.fireSit,sleepTime:s.day===1?s.intro.sleepTime:C.isRest(s)?s.d2.rest:s.nap?Math.min(s.nap,(3-s.nap)*2):0,busy:!!s.climbing||!!s.working||!!s.down,target:s.day>=2?target2():firstQuiet?null:firstTarget(),cache:s.day===1&&['escape','wood'].includes(s.stage),...menuView(now)},dt);ui();paintDialogue();
+ if(document.body.dataset.ready==='1'&&!paused()&&panel.hidden&&!designerDeck&&!wireEdit)update(dt);autosaveTick();paintChat();art.render({...s,floorSit:(s.day===1&&s.stage==='sleep'&&firstQuiet==='sit'&&!s.moving)||!!s.fireSit,sleepTime:s.day===1?s.intro.sleepTime:C.isRest(s)?s.d2.rest:s.nap?Math.min(s.nap,(3-s.nap)*2):0,busy:!!s.climbing||!!s.working||!!s.down,target:s.day>=2?target2():firstQuiet?null:firstTarget(),cache:s.day===1&&['escape','wood'].includes(s.stage),...menuView(now)},dt);ui();minimap?.draw(now);paintDialogue();
  requestAnimationFrame(frame);}if(startDay2&&qs.get('noc')==='1')nightShortcut();if(startDayN>=3)laterDayShortcut(startDayN);requestAnimationFrame(frame);
  // splash zmizí, až jsou dotažené textury a proběhly první snímky (kompilace shaderů)
  {const t0=performance.now();let frames=0;const done=()=>{const el=$('splash');if(!el)return;el.classList.add('pryc');document.body.dataset.ready='1';setTimeout(()=>el.remove(),600);

@@ -582,7 +582,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  const mark = new T.Mesh(new T.RingGeometry(.42, .46, 48), new T.MeshBasicMaterial({color: col(0xffd890), transparent: true, opacity: .85, depthWrite: false, fog: false})); mark.rotation.x = -Math.PI / 2; scene.add(mark);
 
  // ---------- camera ----------
- const elev = 33 * Math.PI / 180, dir = new T.Vector3(.618 * Math.cos(elev), Math.sin(elev), .786 * Math.cos(elev)), focus = new T.Vector3(-2, 1, 2), want = new T.Vector3(), tmp = new T.Vector3();
+ const elev = 24 * Math.PI / 180, dir = new T.Vector3(.618 * Math.cos(elev), Math.sin(elev), .786 * Math.cos(elev)), focus = new T.Vector3(-2, 1, 2), want = new T.Vector3(), tmp = new T.Vector3();
  let aspect = 1, dist = 14, first = true;
  const cameraTurn = window.CameraTurn.create();
  // designér plošiny: dDeck = vybraná plošina (nebo null), dK = míra přechodu 0..1

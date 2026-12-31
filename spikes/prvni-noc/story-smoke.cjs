@@ -15,7 +15,7 @@ const {chromium}=require(process.env.PW||'playwright');
  const close=async()=>{await p.getByRole('button',{name:'Zavřít',exact:true}).first().click();};
  const go=site=>p.evaluate(k=>{const s=__s(),[x,y,z]=Campaign.sites[k];Object.assign(s,{x,y,z:z-.1,level:y>1?1:0,climbing:0,down:0,wlink:null});s.d2.rats=[];},site);
  await p.evaluate(()=>{const s=__s(),d=s.d2;s.day=12;s.stage2='d12day';d.clock=0;s.sytost=s.zdravi=100;Object.assign(d,{wheel:true,shed:true,dynamo:true,barrel:true,collector:true,cans:true,job:null,queue:[]});
-  Community.ensure(s).foodServed={marta:12};Beacon.ensure(s);Object.assign(d.beacon,{stage:4,doneDay:11,seen:true});Object.assign(s.inv,{soucastky:3,prkna:14,kabel:5,plachty:1,brambory:6,konzervy:0});});
+  d.radio={stage:2,heard:true};d.wires=[{id:'w1',a:'wheel',b:'radio',len:13,cost:13}];Community.ensure(s).foodServed={marta:12};Beacon.ensure(s);Object.assign(d.beacon,{stage:4,doneDay:11,seen:true});Object.assign(s.inv,{soucastky:3,prkna:14,kabel:5,plachty:1,brambory:6,konzervy:0});});
  await go('storyRadio');assert.equal(await p.evaluate(()=>Campaign.next(__s()).key),'storyRadio');
  await act(L.radio);assert.equal(await stage(),1);await close();await shot('vysilacka');
  await act(L.call);assert.equal(await stage(),2);await p.getByRole('heading',{name:'Hlas ve vysílačce'}).waitFor();await shot('hovor');await close();

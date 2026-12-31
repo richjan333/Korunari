@@ -302,3 +302,10 @@ body.wires-open .d2say{top:max(12px,env(safe-area-inset-top))!important;bottom:a
 #mission-timer{position:fixed;z-index:6;top:72px;left:50%;transform:translateX(-50%);padding:8px 18px;color:var(--gold);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius);font:700 1.25rem var(--serif);pointer-events:none}
 #mission-timer.low{color:var(--danger);border-color:var(--danger)}
 #community-dialog .cd-actions.ms-places{position:static}#community-dialog .cd-actions.ms-places button{min-height:36px;flex-basis:9rem;font-size:.9rem}
+/* Minimapa (minimap.js): kruh vpravo nahoře, M nebo klik zvětší */
+#minimap{position:fixed;z-index:5;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));padding:0;border:0;background:none;cursor:pointer;display:grid;justify-items:center;gap:3px}
+#minimap[hidden],body.menu-open #minimap,body.intro-open #minimap{display:none}
+#minimap canvas{display:block;border-radius:50%;border:2px solid var(--edge);box-shadow:var(--shadow)}
+#minimap:hover:not(:disabled){background:none}#minimap:hover canvas,#minimap:focus-visible canvas{border-color:var(--gold)}
+#minimap small{padding:1px 8px;color:var(--dim);background:var(--panel);border-radius:9px;font-size:.72rem}
+@media(max-width:900px){#minimap{display:none}}

@@ -1,6 +1,6 @@
 // Příběh „Pětka z autobusu“. node --test story.test.cjs
 const {test}=require('node:test'),a=require('node:assert/strict'),S=require('./story.js');
-const mk=(inv={},d2={})=>({day:12,stage2:'d12day',sytost:80,inv:{soucastky:3,prkna:12,kabel:5,plachty:1,brambory:6,konzervy:0,hrebiky:0,osivo:0,...inv},d2:{beacon:{doneDay:11},community:{members:[]},...d2}});
+const mk=(inv={},d2={})=>({day:12,stage2:'d12day',sytost:80,inv:{soucastky:3,prkna:12,kabel:5,plachty:1,brambory:6,konzervy:0,hrebiky:0,osivo:0,...inv},d2:{beacon:{doneDay:11},community:{members:[]},radio:{stage:2,heard:true},...d2}});
 const to=(s,stage)=>{for(const op of ['radio','call','parcel'].slice(0,stage))a.ok(S.apply(s,op).ok,op);return s;};
 const day=(s,n=1)=>{let m=null;for(let i=0;i<n;i++){s.day++;s.stage2=`d${s.day}day`;m=S.morning(s);}return m;};
 test('bez odpovědi na signál se nic neděje a rozbitý stav nespadne',()=>{

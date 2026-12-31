@@ -57,7 +57,7 @@
  const sites={stones:[1,0,3.8],tarp:[13.2,0,16.6],cans:[-13.4,0,13.2],soil:[3.8,0,5.8],deck:decks.marta.ladder[0],garden:decks.garden.planterSite,playerDeck:decks.player.ladder[0],shelf1:[-.65,2.96,-2.62],shelf2:[-4.4,4.55,-2.75],roof:[-2.8,2.96,-1]};
  const labels={stones:'Sebrat kameny',tarp:'Sebrat plachtu',fire:'Postavit a zapálit ohniště (kameny + kláda)',fuel:'Přiložit kládu',roof:'Postavit střechu (plachta + 2 klády)',logs:'Předat Martě klády',sleep:'Jít spát',cans:'Sebrat konzervy',soil:'Nabrat hlínu',deck:'Navrhnout Martinu plošinu',shelf1:'Postavit regál (2 prkna)',shelf2:'Postavit regál (2 prkna)',garden:'Postavit vyvýšený záhonek (2 prkna + hlína)'};
  const checks={stones:(d)=>!d.stones,tarp:d=>!d.tarp,fire:(d,i)=>d.stones&&!d.firePit&&i.klady>=1,fuel:(d,i,s)=>d.firePit&&d.fuel<.65&&i.klady>=1&&(!s?.world||!!WGx().fixture(s,'fire')),roof:(d,i)=>d.tarp&&!d.cover&&i.klady>=2,logs:(d,i)=>d.saw&&d.marta.level>0&&i.klady>0,sleep:(d,i,s)=>!d.carryOwnBed&&/night$/.test(s.stage2||''),cans:d=>!d.cans,soil:d=>!d.soil,deck:(d,i)=>!d.deck2&&i.prkna>=4,shelf1:(d,i)=>!d.shelf1&&i.prkna>=2,shelf2:(d,i)=>d.deck2&&!d.shelf2&&i.prkna>=2,garden:(d,i)=>gardenReady(d)&&d.soil&&!d.garden&&costOk(i,catalog.planter.cost)};
- Object.assign(sites,{beacon:[-2.4,3.2,-.75],storyRadio:[-2.4,3.2,-.75],storyDrop:[-14.6,0,25.2],depotRoad:[14.2,0,-2.6],infirmary:[-1.9,3.2,-.7]}); // nástup k signálnímu stožáru u předního okraje dílny
+ Object.assign(sites,{beacon:[-2.4,3.2,-.75],storyRadio:[-2.4,3.2,-.75],radioFind:[-24,0,37],storyDrop:[-14.6,0,25.2],depotRoad:[14.2,0,-2.6],infirmary:[-1.9,3.2,-.7]}); // nástup k signálnímu stožáru u předního okraje dílny
  labels.playerDeck='Postavit vlastní spací plošinu (4 prkna)';
  checks.playerDeck=(d,i)=>d.deck2&&!d.playerDeck&&i.prkna>=4;
  // Visuté lávky: místo stavby je nástup na rodičovské plošině.
@@ -185,7 +185,7 @@
    case 'waterGarden':i.voda--;d.watered=true;break;
    case 'seedFind':{const sn=seedNeeded(d,i),fn=foodNeeded(d,i,s);if(sn)i.osivo=(i.osivo||0)+1;if(fn)s.sytost=Math.min(100,(Number.isFinite(s.sytost)?s.sytost:0)+FORAGE_FOOD);d.seedFind={day:s.day,...(fn&&!d.garden?{early:true}:{})};break;}
    case 'plant':if(i.osivo>0)i.osivo--;else i.brambory--;Object.assign(d,{harvested:false,planted:true,grow:0,watered:false});break;
-   case 'shed':i.osivo=(i.osivo||0)+4;i.hrebiky=(i.hrebiky||0)+12;i.plachty=(i.plachty||0)+2;d.shed=d.shedCanvas=true;break;
+   case 'shed':i.osivo=(i.osivo||0)+4;i.hrebiky=(i.hrebiky||0)+12;i.plachty=(i.plachty||0)+2;d.shed=d.shedCanvas=true;d.radio={stage:1,heard:false};break;
    case 'cans':i.konzervy+=3;d.cans=true;break;
    case 'deck':break; // historická nedokončená zakázka nesmí obejít editor
    case 'playerDeck':i.prkna-=4;d.playerDeck=true;break;
@@ -846,6 +846,7 @@ function deckFor(s,id){
   if(s.day>=5&&!d.shed)return {key:'shed',text:'Daleko na jihozápadě, hluboko v lese, stojí kůlna s rudým hadrem na tyči. Cesta tam trvá dlouho: vyraz brzy a vrať se před setměním.'};
   if(s.day>=4&&d.barrel&&!d.dynamo&&d.cover)return {key:'dynamo',text:'U potoka leží naplavené dřevo a v něm se cosi leskne. Prohledej ho: mohlo by se hodit na světlo.'};
   if(s.day>=4&&d.dynamo&&!d.wheel&&d.cover&&i.prkna>=4&&(i.hrebiky||0)>=3)return {key:'wheel',text:'Postav u potoka vodní kolo s dynamem. Kabel už máš v batohu.'};
+  if(d.wheel){const r=radioRef()?.next(s);if(r)return r.need&&planks(r.need,'rádio')||r;} // rádio z kůlny (radio.js): najít, postavit, zapojit, zapnout
   // Finále má přednost před záhonkem, dokud je v zásobě aspoň pár porcí; jinak by rada hráče vracela z půli cesty.
   const larder=['brambory',...MEALS].reduce((n,k)=>n+countOf(i[k])+Object.values(d.store||{}).reduce((t,st)=>t+countOf(st?.[k]),0),0);
   const goal=()=>{const t=storyRef()?.next(s);if(t)return t;const v=voiceRef()?.next(s);if(v)return v.need&&planks(v.need,'anténu')||v;const w=depotRef()?.next(s);if(w)return w.need&&planks(w.need,'ošetřovnu')||w;const b=beaconRef()?.next(s);if(b?.planks)return planks(b.planks,'lampu a baterii')||b;if(!b||b.op!=='mast')return b;
@@ -888,7 +889,7 @@ function deckFor(s,id){
    }
   }
   if(!(d.firePit&&d.fuel<.25&&i.klady>0)){const b=goal();if(b)return b;const g=s.day>=4?Com?.growth(s,larder):null;if(g)return g;} // Světlo pro ostatní (beacon.js): cíl od 6. dne
-  {const m=!(d.firePit&&d.fuel<.25&&i.klady>0)&&missionRef()?.invite(s);if(m)return m;}
+  {const m=!(d.firePit&&d.fuel<.25&&i.klady>0)&&(radioRef()?.next(s,true)||missionRef()?.invite(s));if(m)return m;}
   if(d.freePlatforms&&d.deck2&&s.day>=3&&!(d.firePit&&d.fuel<.25&&i.klady>0))return {key:null,text:'Další plošinu založ v návrháři: lano, návrh, stavba a lávka.'};
   if(d.firePit&&d.fuel<.25&&i.klady>0)return {key:'fuel',text:'Oheň dohasíná. Přilož kládu.'};
   return {key:null,text:s.day===2?'Na noc je hotovo. Až se setmí, dojdi na místo ke spánku.':'Základna stojí. Nos klády na prkna a šetři jídlo na další dny.'};
@@ -929,6 +930,7 @@ function deckFor(s,id){
   builds[k]=2.05;sites[k]=[(l+r)/2,decks[id].y,(b+f)/2];projects[k]=martaNames[k]=`střechu nad ${deckNames[id]}`;labels[k]=`Střecha nad ${deckNames[id]}`;
   checks[k]=(d,i)=>!roofBuilt(d,id)&&!(id==='player'&&d.upperBuild?.ladder)&&(!decks[id].key||!!d[decks[id].key])&&costOk(i,roofCost(id));}
  function storyRef(){return typeof module!=='undefined'?require('./story.js'):window.Story;}
+ function radioRef(){return typeof module!=='undefined'?require('./radio.js'):window.Radio;}
  function missionRef(){return typeof module!=='undefined'?require('./missions.js'):window.Missions;}
  function voiceRef(){return typeof module!=='undefined'?require('./voice.js'):window.Voice;}
  function depotRef(){return typeof module!=='undefined'?require('./depot.js'):window.Depot;}
@@ -950,7 +952,8 @@ function deckFor(s,id){
   {const t=voiceRef()?.status(s);if(t)out.push({id:'voice',title:t.title,optional:true,done:t.done,detail:t.detail});}
   {const t=depotRef()?.status(s);if(t)out.push({id:'depot',title:t.title,optional:true,done:t.done,detail:t.detail});}
   {const H=beaconRef()?.haven(s);if(H)out.push({id:'haven',title:'Přístav v korunách',optional:true,done:H.done,detail:H.done?'Osada je domov, o kterém se v lese mluví.':H.rows.map(r=>`${r.ok?'✓':'✗'} ${r.label} ${r.have}/${r.need}`).join('; ')+'.'});}
-  {const t=missionRef()?.status(s);if(t)out.push({id:'missions',title:'Mise pro sousedy',optional:true,done:false,detail:t.active?`${t.active.title}: ${t.active.progress} ${t.active.when}`:`${t.name}, pověst ${t.rep}. Na nástěnce u žebříku ${t.offers.length?'čekají nové mise':'dnes už nic není, ráno přibudou další'}.`});}
+  {const t=radioRef()?.status(s);if(t)out.push({id:'radio',title:t.title,optional:true,done:t.done,detail:t.detail});}
+  {const t=missionRef()?.status(s);if(t)out.push({id:'missions',title:'Volání o pomoc',optional:true,done:false,detail:t.active?`${t.active.title}: ${t.active.progress} ${t.active.when}`:`${t.name}, pověst ${t.rep}. ${t.offers.length?'Rádio zachytilo volání, poslechni si je na dílně':t.on?'Dnes už je na vlnách ticho, zítra se ozvou další':'Rádio nemá proud, nová volání neuslyšíš'}.`});}
   {const t=defenseRef()?.status(s);if(t)out.push({id:'defense',title:'Obrana osady',optional:true,done:t.ok,detail:`Příští nájezd: noc ${t.next.day}. dne, síla ${t.need}. Obrana ${t.points}${t.guard?` (hlídka +${t.guard})`:''}. ${t.parts.map(p=>`${p.name} ${p.built?`${p.points}/${p.max}`:'nepostaveno'}`).join('; ')}. Staví a opravuje se ve dne na zemi u žebříku; nahoře jsi vždy v bezpečí.`});}
   if(s.day>=5)out.push({id:'explore',title:'Výprava ke kůlně',detail:'Daleko na jihozápadě, hluboko v lese, prohledej kůlnu s rudým hadrem. Vyraz brzy, cesta je dlouhá.',done:!!d.shed,optional:true});
  const moment=brookMoment(s);if(moment)out.push({id:'brookMoment',title:'Chvilka u potoka',optional:true,done:!moment.available,detail:(moment.available?'Dnes se můžeš zastavit':'Další zastavení nejdřív '+moment.nextDay+'. den')+' na břehu potoka východně od základny, přibližně naproti žebříku. Ve dne: −2 % sytosti, až −5 % únavy; bez surovin i místa v batohu. Samotná akce čas neposouvá, cesta trvá.'});

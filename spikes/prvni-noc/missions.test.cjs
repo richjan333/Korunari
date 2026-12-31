@@ -2,24 +2,24 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const M=require('./missions.js'),C=require('./campaign.js'),D=require('./defense.js'),T=require('./trader.js'),P=require('./platforms.js'),WG=require('./world-game.js');
 const state=(day=10,extra={})=>({day,stage2:`d${day}day`,time:12,x:0,y:0,z:0,level:0,sytost:90,zdravi:100,world:P.fresh(),inv:{klady:0,prkna:0,konzervy:0,brambory:0,voda:0,osivo:0,hrebiky:0,srot:0},
- d2:{...C.fresh(),clock:0,cover:true,beds:true,shelf1:true,store:{},rats:[],ratSeq:3,ratsKilled:2,marta:{here:true,level:1},community:{members:[],foodMood:{}},...extra}});
+ d2:{...C.fresh(),wheel:true,radio:{stage:2,heard:true},wires:[{id:'w1',a:'wheel',b:'radio',len:13,cost:13}],clock:0,cover:true,beds:true,shelf1:true,store:{},rats:[],ratSeq:3,ratsKilled:2,marta:{here:true,level:1},community:{members:[],foodMood:{}},...extra}});
 const go=(s,id)=>{const p=id==='home'?M.HOME:M.SITES[id].pos;[s.x,,s.z]=p;};
 // Stav s přijatou misí daného druhu a obtížnosti: hledá se přes semínka, ne podstrčením zadání.
-function withKind(kind,stars,ok=()=>true,rank=0){for(let seed=1;seed<5000;seed++)for(let idx=0;idx<M.slots(rank);idx++){const m=M.make(seed,10,rank,idx);if(m.kind===kind&&m.stars===stars&&ok(m)){const s=state();s.d2.missions={seed,rep:M.RANKS[rank].at};M.migrate(s);const r=M.accept(s,idx);assert.equal(r.ok,true,r.reason);return {s,m};}}throw Error('nenašel jsem '+kind);}
+function withKind(kind,stars,ok=()=>true,rank=0){for(let seed=1;seed<5000;seed++)for(let idx=0;idx<M.slots(rank,2);idx++){const m=M.make(seed,10,rank,idx,2);if(m.kind===kind&&m.stars===stars&&ok(m)){const s=state(10,{story:{stage:1}});s.d2.missions={seed,rep:M.RANKS[rank].at};M.migrate(s);const r=M.accept(s,idx);assert.equal(r.ok,true,r.reason);return {s,m};}}throw Error('nenašel jsem '+kind);}
 
-test('odemkne se až s hotovou základnou od 6. dne',()=>{
- assert.equal(M.unlocked(state(5)),false);assert.equal(M.unlocked(state(6)),true);
- assert.equal(M.unlocked(state(9,{beds:false})),false);assert.equal(M.unlocked(state(9,{marta:{here:false}})),false);
- assert.equal(M.status(state(5)),null);assert.equal(M.next(state(5)),null);assert.doesNotThrow(()=>{M.unlocked(null);M.unlocked({});M.migrate({});M.migrate(null);});
+test('volání jsou slyšet jen z puštěného rádia pod proudem; rozdělaná mise běží i bez něj',()=>{
+ assert.equal(M.unlocked(state(9,{radio:{stage:2,heard:false}})),false);assert.equal(M.unlocked(state(9,{radio:undefined})),false);assert.equal(M.status(state(4)),null);
+ const s=state();assert.equal(M.offers(s).length,3);M.accept(s,0);s.d2.wires=[];assert.ok(M.active(s));M.abandon(s);s.day=11;s.stage2='d11day';assert.match(M.morning(s).text,/nemá proud/);assert.equal(M.offers(s).length,0);assert.equal(M.invite(s),null);
+ s.d2.wires=[{id:'w1',a:'wheel',b:'radio',len:13,cost:13}];if(M.active(s))M.abandon(s);assert.equal(M.offers(s).length,3);assert.doesNotThrow(()=>{M.unlocked(null);M.unlocked({});M.migrate({});M.migrate(null);});
 });
-test('nabídka: tři různé mise, každá obtížnost jednou, načtení ji nepřelosuje, další den je jiná',()=>{
- const s=state(),o=M.offers(s);assert.equal(o.length,3);assert.deepEqual(o.map(x=>x.stars),[1,2,3]);assert.equal(new Set(o.map(x=>x.kind)).size,3);
+test('nabídka: tři různé mise, s vysílačem i těžká, načtení ji nepřelosuje, další den je jiná',()=>{
+ assert.deepEqual(M.offers(state()).map(x=>x.stars),[1,1,2]);const s=state(10,{story:{stage:1}}),o=M.offers(s);assert.equal(o.length,4);assert.deepEqual(o.map(x=>x.stars),[1,2,3,2]);assert.equal(new Set(o.map(x=>x.kind)).size,4);
  const l=JSON.parse(JSON.stringify(s));M.migrate(l);l.time=999;assert.deepEqual(M.offers(l),o);
  s.day=11;s.stage2='d11day';assert.notDeepEqual(M.offers(s),o);
 });
 test('generátor: každé zadání je platné, splnitelné a bez smyčky s obchodníkem',()=>{
  const gives=new Set(T.OFFERS.map(o=>o.give)),kinds=new Set(),texts=new Set();
- for(let seed=1;seed<60;seed++)for(let day=6;day<40;day++)for(const rank of [0,2,4])for(let i=0;i<M.slots(rank);i++){const m=M.make(seed,day,rank,i);kinds.add(m.kind);texts.add(m.text);
+ for(let seed=1;seed<60;seed++)for(let day=6;day<40;day++)for(const rank of [0,2,4])for(const two of [true,false,2])for(let i=0;i<M.slots(rank,two);i++){const m=M.make(seed,day,rank,i,two);if(two!==true)assert.ok(M.COMS.find(c=>c.id===m.com).asks.includes(m.item&&m.item!=='jidlo'?m.item:m.kind),m.text);kinds.add(m.kind);texts.add(m.text);
   assert.ok(!/undefined|NaN|null/.test(m.title+m.text+JSON.stringify(m.reward)),m.text);assert.ok(m.days>=1&&m.rep>0);
   for(const [k,n] of Object.entries(m.reward)){assert.ok(Number.isInteger(n)&&n>0);assert.ok(!gives.has(k));assert.notEqual(k,m.item);}
   if(m.steps){assert.equal(new Set(m.steps).size,m.stars+1);assert.ok(m.steps.every(x=>M.SITES[x]));}
@@ -76,8 +76,15 @@ test('poškozený save se vyčistí, platný postup zůstane',()=>{
 test('rada: přijatá mise vede hráče, volná osada je pozvaná k nástěnce',()=>{
  const {s,m}=withKind('zasoby',1,m=>m.item==='klady');Object.assign(s.d2,{stones:true,firePit:true,fuel:1,tarp:true,deck2:true,shed:true});s.inv.klady=m.need;const n=C.next(s);assert.equal(n.key,M.key(m.site));assert.match(n.text,/Mise/);
  s.inv.klady=0;s.d2.piles=[6,6,6];assert.equal(C.next(s).key,'wood');
- assert.equal(M.invite(state()).key,'mise:nastenka');assert.equal(M.invite(s),null);
+ assert.equal(M.invite(state()).key,'storyRadio');assert.equal(M.invite(s),null);
 });
 test('jeden průchod kampaní: ráno se mise ohlásí a stav přežije noc',()=>{
- const s=state(9);s.d2.piles=[0,0];s.stage2='d9rest';s.d2.rest=0;C.tick(s,3,false);assert.equal(s.day,10);assert.match(s.d2.community.morningMsg.join(' '),/nástěnka/);assert.equal(M.offers(s).length,3);
+ const s=state(9);s.d2.piles=[0,0];s.stage2='d9rest';s.d2.rest=0;C.tick(s,3,false);assert.equal(s.day,10);assert.match(s.d2.community.morningMsg.join(' '),/Rádio zachytilo/);assert.equal(M.offers(s).length,3);
+});
+test('mise ze starší verze (nástěnka) zůstane po načtení stejná',()=>{
+ const s=state();s.d2.missions={seed:77,rep:6,board:{day:10,rank:1,taken:[2]},active:{day:10,rank:1,idx:2,got:0}};const old=M.make(77,10,1,2);M.migrate(s);const m=M.active(s);assert.equal(m.title,old.title);assert.equal(m.stars,3);assert.equal(s.d2.missions.rep,6);
+});
+test('komunity: pomoc se počítá, třetí pomoc z nich udělá přátele a každý čtvrtý den přijde dar',()=>{
+ const {s,m}=withKind('vyroba',1);s.d2.missions.friends={[m.com]:2};go(s,'home');for(const [k,n] of Object.entries(m.goods))s.world.stock[k]=n;const r=M.act(s,'goods');assert.match(r.text,/přátelé/);assert.equal(M.status(s).friends.find(f=>f.id===m.com).n,3);
+ let gifts=0;for(let d=11;d<19;d++){s.day=d;s.stage2=`d${d}day`;if(/posílá dar/.test(M.morning(s).text))gifts++;}assert.equal(gifts,2);
 });

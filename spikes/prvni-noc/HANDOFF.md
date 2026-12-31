@@ -1,9 +1,12 @@
-## Generované mise (31. 12. 2026)
-- **`missions.js` (`s.d2.missions`):** od 6. dne, když stojí střecha a postele a Marta je v osadě. Nástěnka u žebříku nabízí každé ráno tři mise (lehká, střední, těžká), přijatá je jen jedna. Druhy: zásoby, hostina, výroba, pátrání, kurýr, krysí hnízdo, velký nájezd.
-- **Zadání se neukládá**, vzniká z `make(seed, den, stupeň, pořadí)`. Úprava generátoru proto změní i rozdělanou misi v savu.
-- **Pověst** má pět stupňů s trvalými výhodami: batoh (`Campaign.pack.cap` se nastavuje v `update2`), rychlost, obrana +1, větší odměny. Odměna nesmí být nic, co bere obchodník (hlídá test).
-- **Save** nově platí do 9999. dne (dřív 99).
-- **Testy:** `missions.test.cjs`, `missions-smoke.cjs` (přípravek: 9. den, přesuny; kurýr běží klávesami). Noc s velkým nájezdem je krytá jen unit testem.
+## Rádio, volání o pomoc a minimapa (31. 12. 2026)
+- **`radio.js` (`s.d2.radio` = {stage, heard}):** rozbité rádio je v lesní kůlně (kdo ji prohledal dřív, najde ho na polici, `sites.radioFind`), postaví se na dílnu a hraje jen pod proudem. Je to odběr `radio` ve `wires.js` (1 W jako lampa). Zatím jen přijímá; vysílač k němu přidá příběh (`story.stage ≥ 1`). Kdo ho má ze starší hry, má i rádio, jen ho musí zapojit. Příběhové hovory (story.js, voice.js) proud nevyžadují.
+- **`missions.js` (`s.d2.missions`):** nová volání přijdou v den, kdy rádio hraje; přijímá se u rádia, z panelu Osada je přehled jen ke čtení. Rozdělaná mise běží i bez proudu. Druhy: zásoby, hostina, výroba, pátrání, kurýr, krysí hnízdo, velký nájezd. Bez vysílače jsou jen lehčí.
+- **Zadání se neukládá**, vzniká z `make(seed, den, stupeň, pořadí, two)`. `two` = verze generátoru: `true` mise z doby nástěnky, `false` jen příjem, `2` s vysílačem. Úprava generátoru změní i rozdělanou misi v savu.
+- **Komunity (`COMS`):** šest stálých osad, `friends[id]` počítá pomoc, od třetí posílají každý čtvrtý den dar. Pořadí v `COMS` neměnit, nové přidávat na konec.
+- **Pověst** má pět stupňů s trvalými výhodami (`Campaign.pack.cap` se nastavuje v `update2`). Odměna ani dar nesmí být nic, co bere obchodník (hlídá test jen u odměn).
+- **`minimap.js`:** M nebo klik přepne výřez a celý les, natáčí se s kamerou. Nenavštívené místo je otazník (`s.d2.map.seen`), takže pátrání neprozradí.
+- **Kamera:** sklon `elev` ve `forest.js` je 24° (dřív 33°).
+- **Save** platí do 9999. dne. **Testy:** `radio.test.cjs`, `missions.test.cjs`, `missions-smoke.cjs` (přípravek: 9. den, přesuny; kurýr běží klávesami). Noc s velkým nájezdem je krytá jen unit testem.
 
 ## Výkon kreslení (31. 12. 2026)
 - **Kvádry po skupinách (`box-batch.js`):** prkna, trámy a nábytek z `box()` se pro hlavní kameru kreslí jako instance podle materiálu (u dílny 570 → 433 volání). Předměty zůstávají ve scéně samostatné kvůli logice, paprskům a stínům; vrstvu 0 opustí jen po dobu vykreslení. `?kvadry=0` to vypne pro srovnání obrazu.
