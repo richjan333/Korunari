@@ -2,11 +2,11 @@
 (async () => {
  const $=id=>document.getElementById(id),action=$('action'),restart=$('restart'),marker=$('marker'),arrow=Object.assign(document.body.appendChild(document.createElement('div')),{id:'arrow',hidden:true,innerHTML:'<i></i>'}),stick=$('stick'),knob=stick.firstElementChild;
  // run1/run2 = mezicíle úvodního útěku lesem, start = původní začátek stezky; ostatní body trasy přidává escape-run.js.
- const points={escape:[2,0,6],wood:[-4.2,0,3.8],build:[-2.6,0,.2],climb:[-1.42,0,1.66],sleep:[-1.42,2.96,-2.14],run1:[13,0,23],run2:[7.5,0,14],start:[10.5,0,32.5],...EscapeRun.points};
+ const points={escape:[2,0,6],wood:[-4.2,0,3.8],build:[-1.9,0,.9],climb:[-.73,0,.28],sleep:[-1.4,3.2,-1.7],run1:[13,0,23],run2:[7.5,0,14],start:[10.5,0,32.5],...EscapeRun.points};
  const escapeStart=[points.utek0[0],points.utek0[2]], sprintSpeed=5.1, escapeRoute=EscapeRun.route; // trasa a události útěku: escape-run.js
  // Pochozí svět na zemi: [x0,z0,x1,z1]. Úvodní sprint smí dál na sever (z), kde začíná.
  const WORLD=(window.Campaign&&window.Campaign.WORLD)||[-16.5,-7.5,16.5,24], WORLD_ESCAPE_Z=EscapeRun.WORLD_Z, HOME=window.Campaign?.HOME_WORLD||WORLD; // HOME: tady chodí lidé z osady a vede úvodní útěk; východní les je jen pro hráče
- const plan={cost:6,height:2.96,left:-3.63,right:-.37,back:-3.22,front:-.48,points,world:WORLD,
+ const plan={cost:6,height:3.2,left:-3.48,right:-.48,back:-3.32,front:-.32,points,world:WORLD,
   // Druhý den (A1, rozhraní dané v TASKS.md): souřadnice podle HANDOFF.md bod 4; scéna a UI je jen čtou.
   day2:{logs:window.Campaign.logPiles,perPile:6,
    // práce je nahoře na první plošině (y = 2.96): oheň v železném koši, kozlík, truhlík na brambory
@@ -860,7 +860,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    }
   }
   if(updateMeal(m,dt))return;
-  const home=d.martaHome,homeLevel=home?.level??2,homeBed=home?.bed||P.martaBed,bed=[-2.65,H1,-1.03];
+  const home=d.martaHome,homeLevel=home?.level??2,homeBed=home?.bed||P.martaBed,bed=[-1.4,H1,-1.1];
   if(s.world){const b=WorldGame.bedOf(s,'martaBed');if(atNight()&&!b){const sp=martaFloorSpot(m);if(sp&&martaGo(m,[sp.x,sp.y,sp.z],sp.level,dt)){m.heading=sp.heading;m.pose='sleep';}return;} // bez postele spí Marta na dílně
    if(atNight()&&b){if(m.inBed){m.pose='sleep';m.moving=false;return;}if(martaGo(m,b.site,b.level,dt)){m.inBed=true;m.x=b.at[0];m.z=b.at[2];m.y=b.y;m.heading=b.heading;m.pose='sleep';m.moving=false;}return;}
    if(m.inBed){m.inBed=false;if(b){m.x=b.site[0];m.z=b.site[2];m.y=b.y;m.level=b.level;}}}

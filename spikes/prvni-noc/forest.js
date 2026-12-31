@@ -106,13 +106,13 @@ window.makeForestScene = function (mount, plan, assets = null) {
  function decal(x, z, w, d, o = .8) { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2})); m.rotation.x = -Math.PI / 2; m.position.set(x, -.005, z); scene.add(m); }
 
  // Lateral/depth placement in camera space: R = screen right, F = towards camera.
- const C = [(plan.left + plan.right) / 2, (plan.back + plan.front) / 2], R = [.786, -.618], F = [.618, .786];
+ const C = [-2, -1.85] /* pevný střed: rozmístění lesa na něm závisí */, R = [.786, -.618], F = [.618, .786];
  const at = (lat, depth) => [C[0] + R[0] * lat + F[0] * depth, C[1] + R[1] * lat + F[1] * depth];
 
  // ---------- ground ----------
  const ph = assets && assets.ph;
  // vyšlapaná stezka: úvodní útěk lesem (start → run1 → run2 → mýtina) a dál k prknům a žebříku
-const pp = plan.points, pathPts = [[pp.start[0], pp.start[2]], [pp.run1[0], pp.run1[2]], [pp.run2[0], pp.run2[2]], [2, 6], [-4.2, 3.8], [pp.build[0], pp.build[2]], [pp.climb[0], pp.climb[2]]];
+const pp = plan.points, pathPts = [[pp.start[0], pp.start[2]], [pp.run1[0], pp.run1[2]], [pp.run2[0], pp.run2[2]], [2, 6], [-4.2, 3.8], [-2.6, .2], [-1.42, 1.66]] /* pevná čísla: podle nich se rozmisťuje les */;
  const soil = art('earth', true), mossT = art('moss', true);
  // Meadow in the sunny foreground around the start, a smaller grassy clearing at the plank pile.
  const meadowBlobs = [[4.6, 7.2, 4.6], [-1.5, 10.5, 5.5], [8.5, 3.5, 3.2], [-4.6, 4.2, 1.7],
@@ -220,7 +220,7 @@ float groundMask(){vec2 w=groundW();float d=1e3;for(int i=1;i<4;i++)d=min(d,segD
   decal(x, z, r0 * 6.5, r0 * 6.5, .75);
   return t;
  }
- const TX = plan.left + .9, TZ = plan.back + .65; // hero spruce goes through the back of the deck
+ const TX = -2.73, TZ = -2.57; // hero spruce goes through the back of the deck
  // Blender GLB spruces (spikes/prvni-noc/art/blender_assets.py); material names are the contract.
  const barkPlain = bark(0xc2b6a6, {rep: [1, 1]});
  const twigMat = bark(0x8a7864, {rep: [1, 2], trunk: 0});

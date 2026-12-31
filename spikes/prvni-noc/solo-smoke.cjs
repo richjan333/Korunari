@@ -11,6 +11,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  const p=await b.newPage({viewport:{width:1280,height:800}}),errors=[];
  p.on('pageerror',e=>errors.push(e.stack||e.message));p.on('console',m=>{if(m.type()==='error'&&!/favicon/.test(m.location().url||''))errors.push(m.text());});
  const u=new URL(process.argv[2]||'http://127.0.0.1:18130/spikes/prvni-noc/');u.searchParams.set('menu','0');if(process.env.RYCHLE)u.searchParams.set('rychle','1');
+ await p.route(/\/platform\.js\?/,async x=>{const res=await x.fetch(),src=await res.text();await x.fulfill({response:res,body:src.replace('window.secondDay=',require('./smoke-world.js')+'window.secondDay=')});}); // jen čtení stavu a položení postelí
  await p.goto(u.href);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
  // SAVE=soubor: běh naváže na uloženou hru z minulého běhu (tlačítky Uložit hru / Načíst hru) a průběžně ji ukládá.
  const fs=require('node:fs'),SAVE=process.env.SAVE,KEY='korunari.prvniNoc.save',prior=SAVE&&fs.existsSync(SAVE)?JSON.parse(fs.readFileSync(SAVE,'utf8')):null;
@@ -28,15 +29,14 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
   if(d1){const f=firstNight();return {...base,d1:true,x:f.x,z:f.z,points:f.points,target:f.target};}
   const s=secondDay();
   // lávky, které hráč vidí: konce v jeho patře a směr na druhou stranu
-  const bridges=BridgeWalk.bridges(s),ends=bridges.flatMap(b=>[[b.a,b.b],[b.b,b.a]]).filter(([e])=>e.level===s.level).map(([e,o])=>({at:e.pos,to:o.pos}));
-  const on=s.bridgeWalk&&bridges.find(b=>b.id===s.bridgeWalk.id);
-  return {...base,ends,span:on&&{a:on.a.pos,b:on.b.pos},x:s.x,z:s.z,level:s.level,day:s.day,stage2:s.stage2,target:s.target,bridgeWalk:s.bridgeWalk,sytost:s.sytost,zdravi:s.zdravi,dead:s.dead,inv:s.inv,
-   clock:Math.round(s.d2.clock||0),d2:{wheel:s.d2.wheel,furnishing:s.d2.furnishing,wires:s.d2.wires,queue:s.d2.queue,jobKey:s.d2.job?.key||null,beacon:s.d2.beacon,community:s.d2.community&&{members:s.d2.community.members.map(m=>m.id),free:Community.freeBeds(secondDay()).length},energy:s.d2.energy,firePit:s.d2.firePit,tarp:s.d2.tarp,cover:s.d2.cover,saw:s.d2.saw,beds:s.d2.beds,cans:s.d2.cans,deck2:s.d2.deck2,gardenDeck:s.d2.gardenDeck,garden:s.d2.garden,soil:s.d2.soil,shelf1:s.d2.shelf1,playerDeck:s.d2.playerDeck,
+  const w=__s(),links=w.world?WorldWalk.transits(w,s.level):[],ends=links.filter(t=>t.kind==='bridge').map(t=>({at:t.start,to:t.end})),on=w.wbridge&&w.wbridge.t;s.bridgeWalk=on?{id:'lavka',t:0}:null;
+  return {...base,home:(()=>{const pl=w.world&&WorldWalk.plan(w,{level:w.level,x:w.x,z:w.z},(q=>({level:q.level,x:q.x,z:q.z}))(tw.home())),t=pl&&pl.find(q=>q.transit);return t&&[t.transit.start[0],t.transit.start[2]];})(),cots:w.world?['martaCot','playerCot'].filter(k=>w.world.stock[k]>0):[],ends,span:on&&{a:on.start,b:on.end},x:s.x,z:s.z,level:s.level,day:s.day,stage2:s.stage2,target:s.target,bridgeWalk:s.bridgeWalk,sytost:s.sytost,zdravi:s.zdravi,dead:s.dead,inv:s.inv,
+   clock:Math.round(s.d2.clock||0),d2:{wheel:s.d2.wheel,furnishing:w.world?{items:WorldGame.items(w),stock:w.world.stock,orders:w.world.orders}:s.d2.furnishing,wires:s.d2.wires,queue:s.d2.queue,jobKey:s.d2.job?.key||null,beacon:s.d2.beacon,community:s.d2.community&&{members:s.d2.community.members.map(m=>m.id),free:Community.freeBeds(secondDay()).length},energy:s.d2.energy,firePit:s.d2.firePit,tarp:s.d2.tarp,cover:s.d2.cover,saw:s.d2.saw,beds:s.d2.beds,cans:s.d2.cans,deck2:s.d2.deck2,gardenDeck:s.d2.gardenDeck,garden:s.d2.garden,soil:s.d2.soil,shelf1:s.d2.shelf1,playerDeck:s.d2.playerDeck,
     barrel:s.d2.barrel,collector:s.d2.collector,shed:s.d2.shed,harvested:s.d2.harvested,grow:+(s.d2.grow||0).toFixed(1),stock:s.d2.stock,piles:s.d2.piles,marta:s.d2.marta.here,job:s.d2.job&&s.d2.job.key,bridgeWest:s.d2.bridgeWest,mb:s.d2.martaBuild&&{plan:!!s.d2.martaBuild.plan,built:!!s.d2.martaBuild.built},draft:s.d2.treeDeckDraft&&{plan:!!s.d2.treeDeckDraft.plan,pending:!!s.d2.treeDeckDraft.pending}}};});
- const clicks=[];
+ const clicks=[];let cotTry=false;
  const click=async label=>{await release();clicks.push(((Date.now()-t0)/1000|0)+' '+label);await p.getByRole('button',{name:label,exact:true}).first().click({timeout:3000}).catch(()=>{});};
  // Návrháře jsou volitelné panely a nepředstavují krok automatického průchodu úvodní kampaní.
- const skip=/^(?:Navrhnout\b.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Obchodovat|Cesta ke skladu na kraji města|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
+ const skip=/^(?:Navrhnout\b.*|Založit plošinu.*|Vstát|Posadit se|Přestat se rozhlížet|Rozhlédnout se.*|Přisednout.*|Dokončit přístup k Martině plošině|Založit plošinu na stromě|Upravit kabely a světla|Spravovat stávající trámy|Rozebrat\b.*|(?:Přenést|Přestěhovat|Vzít|Položit)\b.*postel.*|Zrušit\b.*|Promluvit s .*|Odpočinout si v posteli|Zadat Martě stavbu|Obchodovat|Cesta ke skladu na kraji města|Co umíš vyrobit\?|Sednout si na židli|Použít kotlík|Brambora čeká.*|.*: Potřebuješ .*)$/;
  const log=[],deaths=[];let wasDead=false,lastKey='',lastProgress=Date.now(),lastPos=null,stuckSince=0,side=0,t0=Date.now(),shotDay=0,tdOpened=0,tdClicks=0,crossing=null;
  const progressKey=v=>JSON.stringify([v.stage,v.day,v.stage2,v.inv,v.d2&&{...v.d2,energy:0,community:v.d2.community?.members,grow:Math.floor((v.d2.grow||0)*2)}]);
  // ---- finále: milníky, návrhář, kabely, příchozí, role – jen skutečnými tlačítky ----
@@ -53,7 +53,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
  async function design(kind,type){await click('Navrhnout plošinu');await p.waitForTimeout(900);
   if(!await visible('#designer'))return false;const card=p.locator(kind==='order'?`#designer .designer-card[data-order="${type}"]`:`#designer .designer-card[data-type="${type}"]`).first();
   let ok=false;if(await card.isVisible()&&await card.isEnabled()){await card.click({timeout:3000});await p.waitForTimeout(800);
-   const pts=await p.evaluate(()=>{const L=BaseLayout.decks[korunariDesigner().deck],[l,b,r,f]=L.rect,k=BaseLayout.cellSize,out=[];for(let row=Math.floor((f-b)/k)-1;row>=0;row--)for(let col=0;col<Math.floor((r-l)/k+1e-8);col++){const [x,y]=korunariProject([l+(col+.5)*k,L.y,b+(row+.5)*k]);if(!document.elementFromPoint(x,y)?.closest('#designer'))out.push([x,y]);}return out;});
+   const pts=await p.evaluate(()=>{const L=Platforms.all(__s()).find(q=>q.id===korunariDesigner().deck)||Platforms.all(__s())[0],[l,b,r,f]=L.rect,k=BaseLayout.cellSize,out=[];for(let row=Math.floor((f-b)/k)-1;row>=0;row--)for(let col=0;col<Math.floor((r-l)/k+1e-8);col++){const [x,y]=korunariProject([l+(col+.5)*k,L.y,b+(row+.5)*k]);if(!document.elementFromPoint(x,y)?.closest('#designer'))out.push([x,y]);}return out;});
    for(let rot=0;rot<2&&!ok;rot++){for(const [x,y] of pts){await p.mouse.click(x,y);await p.waitForTimeout(60);if(await p.locator('#designer [data-a=place]').isEnabled()){ok=true;break;}
       if(await card.getAttribute('aria-selected')!=='true')await card.click({timeout:2000}); /* klepnutí na položený kus ho vybralo */}
     if(!ok&&await p.locator('#designer [data-a=rotate]').isEnabled())await p.locator('#designer [data-a=rotate]').click();}
@@ -94,7 +94,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    await p.locator('#wires [data-wa=done]').click({timeout:3000});await p.waitForTimeout(1500);return true;}
   const t=(await terminals()).find(x=>x.id===(lamp?'lamp:'+lamp.id:'battery:'+bat.id));goTo={level:1,pos:[t.pos[0],t.pos[2]]};return false;}
  // návrat na hlavní plošinu (hráč ví, kde bydlí): po žebřících zpět
- function homeward(v){if(v.level===6&&v.ends[0])return {pos:[v.ends[0].at[0],v.ends[0].at[2]]}; /* ze zahrady zpět po lávce */const m={0:[[-1.42,1.66],/^Vylézt nahoru$/],2:[[-3.6,-1.75],/^Slézt na hlavní plošinu$/],4:[[-3.14,-3.56],/^Slézt na Martinu plošinu$/]}[v.level];return m&&{pos:m[0],button:v.buttons.find(x=>m[1].test(x))};}
+ function homeward(v){return v.home&&{pos:v.home,button:v.buttons.find(x=>/^(?:Vylézt|Slézt)/.test(x))};}
  const table=()=>{console.log('Milníky (milník | den | herní hodiny | fáze | s):');for(const k of ['kůlna','kolo','náčrt','stožár','lampa zapojená','baterie zapojená','reflektor','klidné ráno 1','klidné ráno 2','signál rozsvícen','odpověď (hotovo)']){const m=miles[k];console.log(' ',[k,...(m?[m.den,m.hodiny,m.faze,m.s]:['—'])].join(' | '));}};
  try{
   while(true){
@@ -110,7 +110,7 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    if(v.d1){
     if(v.stage==='caught'){deaths.push('den1');await click('Zkusit znovu').catch(()=>{});await p.locator('#restart').click().catch(()=>{});await p.waitForTimeout(300);continue;}
     if(v.buttons.some(x=>/^Podržet E/.test(x))){await release();clicks.push('držet E');await p.keyboard.down('e');await p.waitForFunction(()=>firstNight().climbed||document.body.dataset.stage!=='escape',null,{timeout:5000}).catch(()=>{});await p.keyboard.up('e');continue;}
-    if(v.buttons.length&&v.stage!=='search'&&v.stage!=='settling'){await click(v.buttons[0]);await p.waitForTimeout(250);continue;}
+    if(v.buttons.some(x=>!skip.test(x))&&v.stage!=='search'&&v.stage!=='settling'){await click(v.buttons.includes('Jít spát')?'Jít spát':v.buttons.find(x=>!skip.test(x)));await p.waitForTimeout(250);continue;}
     // jen podle toho, co hráč vidí: značka cíle a rada v panelu (počkat za kmenem)
     const g=v.target,near=g?Math.hypot(g[0]-v.x,g[2]-v.z):0;
     if(g&&near>(/počkej|nehni/i.test(v.hint)?.5:.35))await steer(g[0]-v.x,g[2]-v.z);else await release();
@@ -119,9 +119,13 @@ const DAYS=+(process.env.DAYS||6),STALL=+(process.env.STALL||120)*1000,LIMIT=+(p
    if(v.dead){if(!wasDead){wasDead=true;deaths.push(v.day+': '+v.objective);}await release();await p.waitForTimeout(500);continue;}
    wasDead=false;
    // Značka se při chůzi po lávce schová, ale hráč musí držet směr až na konec.
-   if(v.bridgeWalk&&v.span){if(crossing?.id!==v.bridgeWalk.id)crossing={id:v.bridgeWalk.id,to:v.bridgeWalk.t<.5?v.span.b:v.span.a};
+   if(v.bridgeWalk&&v.span){if(crossing?.id!==v.bridgeWalk.id)crossing={id:v.bridgeWalk.id,to:v.span.b};
     await steer(crossing.to[0]-v.x,crossing.to[2]-v.z);await p.waitForTimeout(80);continue;}
    crossing=null;
+   // Marta se u žebříku ptá, jestli smí nahoru
+   {const ask=v.buttons.find(x=>x==='Promluvit s Martou u žebříku'),up=p.getByRole('button',{name:'Pojď nahoru',exact:true});if(await up.isVisible().catch(()=>false)){if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/solo-marta-se-pta.png`});say('Marta se ptá, zvu ji nahoru, den',v.day);await up.click();continue;}if(ask){await click(ask);await p.waitForTimeout(300);continue;}}
+   // postele ze skladu: rozmístění v návrháři má vlastní test, robot je položí stejnými pravidly
+   if(v.cots.length&&v.d2.beds&&!cotTry){cotTry=true;say('postele',await p.evaluate(ks=>{const w=__s();return ks.map(k=>{for(const pl of Platforms.all(w))if(pl.state==='built')for(let rot=0;rot<2;rot++)for(let c=0;c<pl.cols;c++)for(let q=0;q<pl.rows;q++)if(Campaign.applyFurniture(w,{op:'place',type:k,deck:pl.id,col:c,row:q,rot}).ok)return k+' ok';return k+' nemá místo';}).join();},v.cots));continue;}
    const b=v.buttons;
    if(Date.now()-beat>20000){beat=Date.now();const d=v.d2,x=d.beacon||{};console.log('…',sec(),'den',v.day,v.stage2,v.clock,'L'+v.level,(v.x||0).toFixed(1)+','+(v.z||0).toFixed(1),'syt',v.sytost|0,'sig',x.stage,x.calm,JSON.stringify(v.inv),'stock',JSON.stringify(d.furnishing?.stock),'q',d.queue.join(),d.jobKey||'','|',v.hint.slice(0,170),'|',b.join(' / ').slice(0,200));await persist();}
    milestones(v);if(v.d2.beacon?.doneDay!=null)break;

@@ -87,7 +87,7 @@
   return 'Od západu se zatahuje, v noci bude pršet. '+(d.ownBed?'Tvoje postel stojí pod širým nebem: přenes ji na dnešek zpátky do dílny.':dry?(d.collector?'Pod střechou bude sucho a sběrač se naplní.':'Pod střechou bude sucho.'):'Nad postelí ti chybí střecha.');};
  // Den 4: voda u základny. Den 5: výprava ke kůlně.
  // shed = místo před dveřmi kůlny (stavení stojí o kus dál v lese), collector = přední pravý roh dílny u sloupku plachty
- Object.assign(sites,{brook:[6.45,0,4.6],fetchStream:[6.45,0,4.6],collector:[-.82,2.96,-.68],drawTank:[-.82,2.96,-.68],shed:[-24,0,37],dynamo:[6.1,0,9.2],wheel:[6.1,0,7.2],salvage:[12.2,0,-2.2]});
+ Object.assign(sites,{brook:[6.45,0,4.6],fetchStream:[6.45,0,4.6],collector:[-.82,3.2,-.68],drawTank:[-.82,3.2,-.68],shed:[-24,0,37],dynamo:[6.1,0,9.2],wheel:[6.1,0,7.2],salvage:[12.2,0,-2.2]});
  // Svět (hranice pochozí plochy) a trasa výpravy ke kůlně (koridor bez stromů, použije ho scéna, značka i testy). Kůlna je ~42 m od žebříku.
  /* pochozí svět; HOME_WORLD je jeho původní část, kde chodí lidé z osady; východní část viz forest-layout.js */ const HOME_WORLD=[-30,-7.5,16.5,44],WORLD=[-30,-7.5,44,44],routes={shed:[[-2.4,4.6],[-3.5,9],[-7.5,13],[-10,18],[-12.5,23.5],[-15.5,28.5],[-19.5,33],[-23,36.2]]};
  Object.defineProperty(sites,'waterGarden',{enumerable:true,get:()=>sites.garden});
