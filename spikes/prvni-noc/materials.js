@@ -10,7 +10,7 @@ window.makeSurfaces = function ({T, col, art}) {
  const F = v => Number(v).toFixed(4);
  // Krychle se sedmi čísly kusů; stejný kvádr má tak vždy stejný odstín, i když se hýbe.
  const cubes = Array.from({length: 7}, (_, i) => { const g = new T.BoxGeometry(1, 1, 1); g.setAttribute('aBox', new T.BufferAttribute(new Float32Array(24).fill(i + 1), 1)); return g; }); let next = 0;
- const cube = () => cubes[next++ % cubes.length];
+ const cube = () => cubes[next++ % cubes.length], isCube = g => cubes.includes(g);
 
  // o: tile [šířka, délka] textury v metrech na kvádrech, rep násobek UV jinde, tint rozptyl odstínu, edge síla hran, moss mech shora, fold záhyby látky,
  //    trunk mech na kmeni (pata a severní strana), paint nátěr s rzí (barvu nese color), ground kaluže, wet savost 0…1
@@ -91,5 +91,5 @@ window.makeSurfaces = function ({T, col, art}) {
  const cut = tint => dress(new T.MeshStandardMaterial({map: rings, color: col(tint), roughness: .9}), {wet: .4});
  // vlhkost dobíhá: rychle zmokne, pomalu schne
  function update(rain, dt, hemi) { const u = U.uWet, k = Math.max(0, Math.min(1, rain || 0)); u.value += (k - u.value) * Math.min(1, dt * (k > u.value ? .8 : .12)); if (hemi) { U.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity * .75); U.uGnd.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity * .5); } }
- return {dress, leaf, wood, cloth, paint, metal, earth, stone, bark, cut, cube, tex, uniforms: U, update};
+ return {dress, leaf, wood, cloth, paint, metal, earth, stone, bark, cut, cube, isCube, tex, uniforms: U, update};
 };

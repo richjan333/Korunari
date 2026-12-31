@@ -40,6 +40,8 @@ const WING_BASE = 20, MAX_LEN = 16, MIN_LEN = 2, MAX_SLOPE = .45, MAX_SPANS = 6,
   if (F) for (const sg of [-1, 1]) { const pos = F.world(F.L / 2, sg * (F.w / 2 - .1)), n = [F.n[0] * sg, F.n[1] * sg], id = `st:floor:${sg < 0 ? 'l' : 'r'}`;
    out.push({id, label: `Podlaha mezi stromy – ${n[1] > 0 ? 'jižní' : 'severní'} strana`, deck: 'floor', level: F.level, edge: sg < 0 ? 'l' : 'r', pos: [pos[0], F.y, pos[1]], out: n, blocked: null, used: used.has(id)}); }
   return out; }
+ // Levný dotaz pro nabídku akcí v každém snímku: je vůbec odkud lávku vést? (celý seznam stanic je drahý)
+ const anyStation = s => open(s) && (BL.list.some(d => built(s, d)) || !!(Fl && Fl.active && Fl.active(s)));
  const hz = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]);
  function arc(A, B, sag) { const g = BG.create(A, B, sag, WIDTH); const pts = Array.from({length: STEPS + 1}, (_, i) => g.point(i / STEPS)); pts[0] = A.slice(); pts[STEPS] = B.slice(); return pts; }
  const sagOf = len => Math.min(.5, .12 + .02 * len), costOf = len => ({prkna: Math.max(1, Math.ceil(len / 2)), hrebiky: 2 + Math.floor(len / 6)});
@@ -127,6 +129,6 @@ const WING_BASE = 20, MAX_LEN = 16, MIN_LEN = 2, MAX_SLOPE = .45, MAX_SPANS = 6,
    const dk = BL.byLevel[s.level]; if (dk && built(s, dk)) { [s.x, s.y, s.z] = dk.ladder[1].slice(); } else if (s.level !== (Fl ? Fl.LEVEL : 8)) { s.level = 1; [s.x, s.y, s.z] = BL.decks.workshop.ladder[1].slice(); } } }
  // Rezerva vstupu na stanici pro nábytek (hook v campaign.pinnedView)
  if (C && C.setPinExtra) C.setPinExtra((s, deckId) => { if (!s?.d2) return []; const out = []; for (const v of view(s)) for (const [lv, p] of [[v.parent, v.from], [v.level, v.to]]) { const dk = BL.byLevel[lv]; if (dk && dk.id === deckId) out.push({id: 'spanStation', at: [p[0], p[2]], size: [BOX, BOX], path: true}); } return out; });
- const api = {WING_BASE, MAX_LEN, MIN_LEN, MAX_SLOPE, MAX_SPANS, NOTE, POLICY, stations, check, apply, view, wingOf, migrate, plural: {pr, hr}};
+ const api = {WING_BASE, MAX_LEN, MIN_LEN, MAX_SLOPE, MAX_SPANS, NOTE, POLICY, stations, anyStation, check, apply, view, wingOf, migrate, plural: {pr, hr}};
  if (isNode) module.exports = api; else window.Spans = api;
 })();

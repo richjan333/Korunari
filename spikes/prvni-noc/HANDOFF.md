@@ -1,3 +1,8 @@
+## Výkon kreslení (31. 12. 2026)
+- **Kvádry po skupinách (`box-batch.js`):** prkna, trámy a nábytek z `box()` se pro hlavní kameru kreslí jako instance podle materiálu (u dílny 570 → 433 volání). Předměty zůstávají ve scéně samostatné kvůli logice, paprskům a stínům; vrstvu 0 opustí jen po dobu vykreslení. `?kvadry=0` to vypne pro srovnání obrazu.
+- **`Spans.anyStation`:** levný dotaz pro nabídku akcí; celý seznam stanic se v každém snímku počítat nesmí.
+- **Změřeno (1080p, RX 9060 XT, běžně zatížený stroj, load 5 až 12):** Vysoká 52 až 60 FPS, noc u základny 53. Brzdí procesor (počet volání a `updateMatrixWorld` pro asi 1 850 objektů), ne grafika. Další rezerva: válce, stíny, zmrazení matic stojících předmětů.
+
 ## Postavy: klipy, modely a vzhled (31. 12. 2026)
 - **Pohyb (`people-motion.js`):** 27 klipů CC0 (`art/people_anim.glb`, převod `art/anim_retarget.cjs`), prolínání stavů, krok podle skutečné rychlosti, stojná noha se nesmýká, ruce a nohy na příčkách, ohlížení, každý má vlastní tempo a držení. `survivor.js` drží rozhraní `makeSurvivorAnimator` a nástroje v ruce; dokud se klipy nenačtou, jede původní procedurální animace.
 - **Modely (`art/people/*.glb`, skript `art/mpfb_people.py`):** `env -i HOME=$HOME PATH=/usr/bin blender -b -P art/mpfb_people.py -- <jméno> [složka]`. Kdo má jaký model, barvu a doplňky, určuje `WHO` v `people-look.js`; tam je i obrysové světlo látek a kůže. Model obyvatele se stáhne, až když přijde. Po změně GLB zvedni `VER` v `people-look.js`.

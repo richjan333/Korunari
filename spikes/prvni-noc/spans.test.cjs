@@ -155,3 +155,6 @@ test('Střecha podlahy: opačné pořadí – lávka stojí první, střecha se 
  S.migrate(s);a.equal(JSON.stringify(s.d2.spans),before,'migrace starého savu lávky nemění');a.equal(F.active(s).roof,null);
  const ap=F.apply(s,{op:'roof'});a.ok(ap.ok,ap.reason);a.equal(JSON.stringify(s.d2.spans),before,'stavba střechy lávky nemění');
 });
+test('rychlý dotaz na stanice odpovídá celému seznamu',()=>{
+ const early=mk();early.day=3;for(const s of [null,{},{day:5},early,mk(),mk({bridgeFar:false}),mk({deck2:false})])a.equal(!!S.anyStation(s),S.stations(s).length>0);
+});

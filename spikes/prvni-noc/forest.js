@@ -682,11 +682,15 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   else body.position.z = anim ? anim.offset || 0 : 0;
   mark.visible = !!s.target && !s.busy; if (s.target) mark.position.set(s.target[0], s.target[1] + .03, s.target[2]);
   const po = {msaa: quality.lod >= 3 ? 4 : 1, quality: quality.lod >= 3 ? 2 : 1};
-  if (pixel) pixel.render(scene, cam, post, po); else if (post) post.render(scene, cam, po); else renderer.render(scene, cam);
+  if (boxes) boxes.begin(cam);
+  try { if (pixel) pixel.render(scene, cam, post, po); else if (post) post.render(scene, cam, po); else renderer.render(scene, cam); }
+  finally { if (boxes) boxes.end(); }
  }
  function project(p) { project3.set(...p).project(cam); return [(project3.x * .5 + .5) * mount.clientWidth, (-project3.y * .5 + .5) * mount.clientHeight]; }
  function ground(x, yy, level) { vec.set(x / mount.clientWidth * 2 - 1, -yy / mount.clientHeight * 2 + 1); ray.setFromCamera(vec, cam); plane.constant = -level; return ray.ray.intersectPlane(plane, hit) ? [hit.x, hit.z] : null; }
  // True when solid scenery sits between the camera and the survivor's chest.
+ // ?kvadry=0 vypne skupinové kreslení prken a trámů (srovnání obrazu)
+ const boxes = window.makeBoxBatch && new URLSearchParams(location.search).get('kvadry') !== '0' ? window.makeBoxBatch({T, scene, isBox: surf.isCube}) : null;
  function occluded() { tmp.set(last.x, (last.y || 0) + 1, last.z); const d = tmp.distanceTo(cam.position); ray.set(cam.position, tmp.clone().sub(cam.position).normalize()); ray.far = d - .35; const r = ray.intersectObjects(occluders, false).length > 0; ray.far = Infinity; return r; }
  // ---------- quality: LOD (grass, undergrowth, pixel ratio) and shadow levels ----------
  let quality = {lod: 3, shadows: 2, filtr: 1, efekty: 1};

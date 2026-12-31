@@ -376,7 +376,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
   if(beamsUI&&(d.beams||[]).length&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&Beams.anchors(s).some(a=>Math.hypot(s.x-a.tree[0],s.z-a.tree[1])<3.5))add('Spravovat stávající trámy',openBeams);
   if(floorsEl&&Floors.active&&(d.beams||[]).length&&s.level!==Floors.LEVEL&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&Beams.anchors(s).some(a=>Math.hypot(s.x-a.tree[0],s.z-a.tree[1])<3.5))add('Navrhnout podlahu mezi stromy',openFloors);
-  if(spansUI&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&!s.upperClimb&&BL.byLevel[s.level]&&Spans.stations(s).length)add('Navrhnout lávku mezi plošinami',openSpans);
+  if(spansUI&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&!s.upperClimb&&BL.byLevel[s.level]&&Spans.anyStation(s))add('Navrhnout lávku mezi plošinami',openSpans);
 
   {const FL=window.Floors&&Floors.active(s);if(FL){if(s.level!==FL.level&&s.level===FL.parent&&near(FL.ladder[0],.55))add('Vylézt na podlahu mezi stromy',()=>{clear();s.upperClimb={t:0,down:false,wing:FL.level};});
    if(s.level===FL.level&&near(FL.ladder[1],.6))add('Slézt z podlahy dolů',()=>{clear();s.upperClimb={t:0,down:true,wing:FL.level};});}}
