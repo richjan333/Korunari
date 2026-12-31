@@ -66,7 +66,7 @@
   const open = (x, z, m) => lineD(x, z, ROAD) > ROAD_W + m && lineD(x, z, BED) > BED_W + m && Math.hypot(x + 2, z + 2) > 21;
   for (let gx = WORLD[0] - 47; gx < WORLD[2] + 47; gx += 3.1) for (let gz = WORLD[1] - 47; gz < WORLD[3] + 47; gz += 3.1) { const x = gx + (R() - .5) * 2.8, z = gz + (R() - .5) * 2.8, d = outDist(WORLD, x, z), u = R(), t = makeTree(x, z, R, 1.1);
    if (d < .7 || u > .72 + .2 * wave(x, z) || !open(x, z, 0) || near(x, z, 1.7)) continue; t.edge = d; trees.push(t); put(t); }
-  for (let i = 0; i < 9000 && saplings.length < 1500; i++) { const x = WORLD[0] - 38 + R() * (WORLD[2] - WORLD[0] + 76), z = WORLD[1] - 38 + R() * (WORLD[3] - WORLD[1] + 76), d = outDist(WORLD, x, z); if (d < 1.6 || wave(x, z, 2) < -.25 && R() < .8 || !open(x, z, 1.2) || near(x, z, .8)) continue;
+  for (let i = 0; i < 14000 && saplings.length < 2300; i++) { const m = i % 3 ? 22 : 40, x = WORLD[0] - m + R() * (WORLD[2] - WORLD[0] + 2 * m), z = WORLD[1] - m + R() * (WORLD[3] - WORLD[1] + 2 * m), d = outDist(WORLD, x, z); if (d < 1.6 || wave(x, z, 2) < -.25 && R() < .8 || !open(x, z, 1.2) || near(x, z, .8)) continue;
    saplings.push({x, z, y: height(x, z), h: 1 + R() * (1.6 + Math.min(4.6, d * .3)), yaw: R() * 6.283, v: i, pine: wave(x, z, 1.7) > .5}); }
   return {trees, saplings}; }
  const api = {HOME, WORLD, EAST, PLACES, TRAILS, ROAD, ROAD_W, BED, BED_W, BUS, STAND, FLAT, GAP, segD, lineD, rng, wave, inRect, outDist, height, species, makeTree, east, outer, logSolids};

@@ -3,7 +3,7 @@
 // SHOTS=složka PW=… CHROME=… node forest-shots.cjs URL   (MISTA=zakladna,kulna  FILTR=0|1|oba  MERENI=1 jen čísla  LOD=1..4  FAZE=day|night)
 const {chromium}=require(process.env.PW||'playwright'),fs=require('node:fs'),path=require('node:path');
 const PLACES={zakladna:[1,0,4],plosina:[-2,2.96,-1.2,1],vysoko:[-1.6,6.35,-2,5],mytina:[2,0,14],kulna:[-23,0,35.8],zapad:[-28.5,0,18],sever:[-14,0,-6.8],vychod:[16,0,8],jih:[4,0,42.5]};
-try{for(const x of require('./scrap.js').FOREST||[])PLACES[x.id]=[x.pos[0],0,x.pos[2]+.9];}catch{}
+for(const [k,p] of [['boruvky',[29,0,12]],['posed',[37.6,0,23.4]],['koryto',[27.4,0,34]],['autobus',[35.4,0,-1]],['silnice',[20,0,-3.6]],['vychod2',[43,0,30]]])PLACES[k]=p;
 (async()=>{const out=process.env.SHOTS||'.';fs.mkdirSync(out,{recursive:true});const only=process.env.MISTA?.split(','),bench=process.env.MERENI==='1';
  const args=bench?{...process.env,CHROME_ARGS:'--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist --enable-webgl-draft-extensions --disable-gpu-vsync --disable-frame-rate-limit'}:process.env;
  const browser=await require('./smoke-launch.cjs')(chromium,args);let bad=0;

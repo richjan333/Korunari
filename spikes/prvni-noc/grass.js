@@ -9,14 +9,17 @@ window.makeGroundMask = function (T, {blobs, path, trees, lines = [], origin = [
  const big = (x, z) => Math.sin(x * .37 + Math.sin(z * .29) * 2.1) * .5 + Math.sin(z * .41 - x * .23 + 1.3) * .5;
  // stromy ubírají louku jen ve svém okolí: předem do mřížky po 4 m (stovky kmenů × statisíce bodů by zdržely start)
  const near = new Map(); for (const t of trees) { const R = t.r * 3.2; for (let i = Math.floor((t.x - R) / 4); i <= Math.floor((t.x + R) / 4); i++) for (let j = Math.floor((t.z - R) / 4); j <= Math.floor((t.z + R) / 4); j++) { const k = i * 4096 + j; if (!near.has(k)) near.set(k, []); near.get(k).push(t); } }
+ // totéž pěšiny a světliny: dál než pár metrů už masku neovlivní
+ const segs = new Map(), glades = new Map(), into = (m, x0, z0, x1, z1, v) => { for (let i = Math.floor(x0 / 4); i <= Math.floor(x1 / 4); i++) for (let j = Math.floor(z0 / 4); j <= Math.floor(z1 / 4); j++) { const k = i * 4096 + j; if (!m.has(k)) m.set(k, []); m.get(k).push(v); } }, none = [];
+ const line = (l, add) => { for (let k = 1; k < l.length; k++) { const [a, b] = [l[k - 1], l[k]]; into(segs, Math.min(a[0], b[0]) - 3, Math.min(a[1], b[1]) - 3, Math.max(a[0], b[0]) + 3, Math.max(a[1], b[1]) + 3, [a, b, add]); } };
+ line(path, 0); for (const l of lines) line(l, .25); for (const b of blobs) into(glades, b[0] - b[2] - 3.5, b[1] - b[2] - 3.5, b[0] + b[2] + 3.5, b[1] + b[2] + 3.5, b);
  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
   const x = origin[0] + (i + .5) / res * size, z = origin[1] + (j + .5) / res * size, n = noise(x, z);
-  let m = 0; for (const [bx, bz, r] of blobs) m = Math.max(m, (r - Math.hypot(x - bx, z - bz)) / 2.4 + n * .45 + big(x, z) * .25);
-  for (const t of near.get(Math.floor(x / 4) * 4096 + Math.floor(z / 4)) || []) { const d = Math.hypot(x - t.x, z - t.z); m -= Math.max(0, 1 - d / (t.r * 3.2)) * .9; }
+  const cell = Math.floor(x / 4) * 4096 + Math.floor(z / 4); let m = 0; for (const [bx, bz, r] of glades.get(cell) || none) m = Math.max(m, (r - Math.hypot(x - bx, z - bz)) / 2.4 + n * .45 + big(x, z) * .25);
+  for (const t of m > 0 && near.get(cell) || none) { const d = Math.hypot(x - t.x, z - t.z); m -= Math.max(0, 1 - d / (t.r * 3.2)) * .9; }
   m = Math.max(0, Math.min(1, m));
-  let d = 1e3; for (let k = 1; k < path.length; k++) d = Math.min(d, segD(x, z, path[k - 1], path[k]));
+  let d = 1e3; for (const [a, b, add] of segs.get(cell) || none) d = Math.min(d, segD(x, z, a, b) + add); // nové pěšiny jsou o něco užší
   d = Math.min(d, Math.hypot(x - path[1][0], z - path[1][1]) - .9);
-  for (const l of lines) for (let k = 1; k < l.length; k++) d = Math.min(d, segD(x, z, l[k - 1], l[k]) + .25); // pěšiny v novém lese, o něco užší
   { const e = Math.min(1, Math.min(i, j, res - 1 - i, res - 1 - j) / 12); m *= e; d += (1 - e) * 9; } // maska se za okrajem opakuje, proto tam louka i pěšiny mizí
   const p = 1 - Math.min(1, Math.max(0, (d + n * .55 - .3) / .95));
   const tf = Math.max(0, Math.min(1, (big(x * 1.7 + 3, z * 1.7) + noise(z, x) * .6 - .35) * 2.2));
