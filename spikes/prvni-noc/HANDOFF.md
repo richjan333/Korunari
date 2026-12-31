@@ -1,3 +1,9 @@
+## Rozšířený les (31. 12. 2026) — větev worktree-agent-a02b7d76cf7f60715, nenasazeno
+- **Rozmístění (`forest-layout.js`, čisté, testy `forest-layout.test.cjs`):** `HOME` = původní svět, beze změny polohy; lidé z osady a úvodní útěk zůstávají v něm (`Campaign.HOME_WORLD`). `WORLD` sahá na východ do x 44. Terén je v pochozím světě přesně 0, kopce začínají až za okrajem.
+- **Kreslení (`forest-extra.js`):** hromady instancí (`pool`) se při pohybu kamery plní jen tím, co je v záběru nebo vrhá stín; `setLod` ubírá. Listí do 9 až 15 m od kamery se rozpouští, jinak při otočené kameře zakryje záběr. Tráva (`grass.js`) je po dlaždicích 11 m.
+- **Východní les (`Scrap.FOREST`, `s.d2.les`):** borůvky, spadlý posed, vyschlé koryto, opuštěný autobus. Dobrovolné, od 3. dne, obnova po 2 až 4 dnech. Stromy tam nejsou pro stavbu (registr stromů se nemění).
+- **Ověření:** `forest-shots.cjs` (snímky a `MERENI=1`), `forest-walk-smoke.cjs` (klávesami na všechna místa a zpět).
+
 ## Finále „Světlo pro ostatní“ a průvodce 2. dne (30. 12. 2026) — jen lokálně, nenasazeno
 - **Finále (`beacon.js`, `s.d2.beacon`):** od 6. dne, když stojí vodní kolo a je prohledaná kůlna. Kroky: náčrt v kůlně → stožár u předního okraje dílny (8 prken, 4 klády, 6 hřebíků) → reflektor (2 součástky, 1 plachta, zapojená svítící lampa a baterie) → dvě klidná rána po sobě (všichni jedli, hráč ≥ 50 % sytosti) → signál (90 náboje z baterie, jen ve dne). Ráno: všichni jedli = epilog, jinak se dá pokus opakovat. Po epilogu hra pokračuje.
 - **Po epilogu „Přístav v korunách“ (`beacon.haven`):** 6 lidí včetně hráče a Marty, 3 svítící lampy a 3 klidná rána po sobě; světlo zkrátí čekání na další příchozí na 1 den. Pak druhý epilog a volná hra.
