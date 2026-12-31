@@ -18,7 +18,7 @@ window.makeForestExtra = function ({T, scene, col, art, cardMat, depthFor, nearF
     im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (V.depth) im.customDepthMaterial = V.depth; group.add(im); P.meshes.push(im); return im; };
    const near = mk(V.near), far = V.far ? mk(V.far) : near; if (far !== near) far.castShadow = false;
    per[i].forEach((t, k) => { t.o = (k * 0.6180339887) % 1; }); return {near, far, items: per[i]}; }).filter(Boolean);
-  pools.push(P); return P; }
+  for (const im of P.meshes) im.userData.pn = pools.length; pools.push(P); return P; }
  const fr = new T.Frustum(), pm = new T.Matrix4(), sph = new T.Sphere(), lastC = new T.Vector3(1e9), lastD = new T.Vector3(), dir = new T.Vector3(); let lod = 3, dirty = true, warp = 0;
  function fill(P, cam, focus) { const keep = P.keep[lod], max = P.max * [0, .55, .8, 1, 1][lod], split = P.split * [0, .5, .8, 1, 1.25][lod];
   for (const S of P.sets) { let a = 0, b = 0; const N = S.near, B = S.far;
