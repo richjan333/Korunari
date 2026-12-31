@@ -323,7 +323,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    const a=Depot.actor(s);if(a&&!s.climbing&&!s.down&&(a.level||0)===s.level&&Math.hypot(a.x-s.x,a.z-s.z)<1.6&&Depot.check(s,'treat').ok)add(Depot.treatLabel(s),()=>{clear();const r=Depot.treat(s);if(r.ok&&r.first)openDialog({mode:'result',title:'Horečka klesla',text:r.text});else say(r.ok?r.text:r.reason);});
    if(q.stage===3&&near(sites.infirmary,1)&&Depot.check(s,'build').ok)add(Depot.labels.build,()=>{clear();const r=Depot.build(s);if(!r.ok){say(r.reason);return;}const ep=Depot.epilogue(s);q.seen=true;d.depot.seen=true;openDialog({mode:'result',title:ep.title,text:r.text+'\n\n'+ep.text});});}
   if(window.Defense&&!s.level&&!d.job&&!d.talking)for(const [id,q] of Object.entries(Defense.PARTS))if(near(q.pos,1)&&Defense.check(s,id).ok)add(Defense.label(s,id),()=>{clear();const r=Defense.apply(s,id);say2('Ty',r.ok?r.text:r.reason,5000);});
-  if(wiresUI&&d.wheel&&!d.job&&!d.talking&&!C.isRest(s)&&(near(sites.wheel,2.2)||Wires.terminals(s).some(t=>t.id!=='wheel'&&near(t.pos,1.6))))add('Upravit kabely a světla',openWires);
+  if(wiresUI&&(d.wheel||inv.kabel>0)&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&!s.wlink&&(s.level>0||near(sites.wheel,2.2)))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
   const here=deckOf(s.level);
   if(designerUI&&here?.editable&&(!here.key||d[here.key])&&!d.job&&!d.talking&&s.day>=2)add('Navrhnout plošinu',()=>openDesigner(here));
@@ -439,24 +439,26 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
  let wireEdit=false;
  const wireDeckName=id=>(s.world&&Platforms.get(s,id)?.name||'').toLowerCase();
  const termLabel=t=>t.id==='wheel'?'Dynamo u vodního kola':t.kind==='junction'?'Mezikotva: '+t.label:`${t.label} (${wireDeckName(t.deck)})`;
+ // Stejné kusy na jedné plošině se číslují, aby šly v seznamu rozlišit.
+ const termNames=()=>{const ts=Wires.terminals(s),ls=ts.map(termLabel),n={};return ts.map((t,i)=>({...t,label:ls.filter(l=>l===ls[i]).length>1?`${ls[i]} ${n[ls[i]]=(n[ls[i]]||0)+1}`:ls[i]}));};
  const wiresUI=window.WiresUI&&window.Wires?WiresUI.init({root:document.body,host:{
-  terminals:()=>Wires.terminals(s).map(t=>({...t,label:termLabel(t)})),
+  terminals:termNames,
   project:p=>art.project?.(p)||null,
   check:(a,b)=>Wires.check(s,{op:'connect',a,b}),
   connect:(a,b)=>Wires.apply(s,{op:'connect',a,b}),
   disconnect:id=>Wires.apply(s,{op:'disconnect',id}),
-  list:()=>{const lb=Object.fromEntries(Wires.terminals(s).map(t=>[t.id,termLabel(t)]));return (s.d2.wires||[]).map(w=>({id:w.id,text:`${lb[w.a]||w.a} ↔ ${lb[w.b]||w.b} (${w.len.toFixed(1)} m)`,cost:w.cost}));},
+  list:()=>{const lb=Object.fromEntries(termNames().map(t=>[t.id,t.label]));return (s.d2.wires||[]).map(w=>({id:w.id,text:`${lb[w.a]||w.a} ↔ ${lb[w.b]||w.b} (${w.len.toFixed(1)} m)`,cost:w.cost}));},
   stock:()=>s.inv.kabel||0,
   status:()=>{const st=Wires.state(s),ls=Object.values(st.lamps),act=st.islands.filter(i=>i.demand>0||i.capacity>0);if(!ls.length&&!st.terminals.some(t=>t.kind==='battery'))return {line:'Vodní kolo točí dynamo, ale není co rozsvítit.',detail:'Vyrob lampu (Marta, výroba) a postav ji na plošinu. Solár, turbínu a baterii vyrobíš ze součástek z rozbité dodávky.'};
    const lit=ls.filter(l=>l.level>0).length,sm=Wires.summary(s);return {line:`Svítí ${lit} z ${ls.length} lamp · ${sm.production} W výroba · ${sm.demand} W odběr${sm.capacity?` · baterie ${Math.round(sm.charge)}/${sm.capacity}`:''} (podrobnosti)`,detail:`${act.map((i,k)=>`Okruh ${k+1}: ${i.text}`).join(' ')} ${Wires.windText(s)} Zjednodušený herní model, ne návod na zapojení.`};},
   markers:(m,pv)=>art.setWires?.(m.length?{markers:m,preview:pv}:null),
   frame:()=>{wireFrame=wireFrame==='all'?'near':'all';setWireView();return wireFrame;},
-  onOpen:()=>{wireFrame='near';setWireView();},
+  onOpen:()=>{wireFrame=(s.d2.wires||[]).some(w=>w.a==='wheel'||w.b==='wheel')?'near':'all';setWireView();return wireFrame;},
   onClose:()=>closeWires()}}):null;
  let wireFrame='near';
  function setWireView(){const all=Wires.terminals(s),near=all.filter(t=>t.id!=='wheel'),ts=wireFrame==='near'&&near.filter(t=>t.kind!=='junction').length>=2?near:all,xs=ts.map(t=>t.pos[0]),zs=ts.map(t=>t.pos[2]),pad=1.6;
   art.setDesignerView?.({deck:{id:'wire',rect:[Math.min(...xs)-pad,Math.min(...zs)-pad,Math.max(...xs)+pad,Math.max(...zs)+pad+(ts===all?3.5:2.2)],y:2.2,noClip:true,noGrid:true}});}
- function openWires(){if(!wiresUI||wireEdit||beamEdit)return;clear();s.d2.shelfOpen=null;s.d2.talking=s.d2.assigning=false;wireEdit=true;wiresUI.open();}
+ function openWires(){if(!wiresUI||wireEdit)return;clear();if(!s.d2.wheel){say2('Ty','Kabel mám, ale není kam ho zapojit. Nejdřív musí u potoka stát vodní kolo s dynamem.',6000);return;}s.d2.shelfOpen=null;s.d2.talking=s.d2.assigning=false;wireEdit=true;wiresUI.open();}
  function closeWires(){if(!wireEdit)return;wireEdit=false;art.setWires?.(null);art.setDesignerView?.(null);if(wiresUI.isOpen())wiresUI.close();signature2='';}
  // stálý ukazatel energie (jen když stojí kolo): výroba, odběr, nabití baterií; mizí, když nic nezapojeno
  const powerHud=document.createElement('div');powerHud.id='power-hud';powerHud.hidden=true;powerHud.setAttribute('aria-live','off');document.body.append(powerHud);let phT=0,phTxt='';

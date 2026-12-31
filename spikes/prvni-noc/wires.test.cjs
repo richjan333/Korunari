@@ -122,3 +122,11 @@ test('Vedení kabelu: po zemi leží, od plošiny visí, na podlaze je přichyce
  const before=W.curve(A.pos,B.pos).length;a.equal(W.check(s,{op:'connect',a:A.id,b:B.id}).length,before,'délka a cena se nemění');
  const J={id:'j',kind:'junction',pos:[8,5,-9]},hung=W.route(s,B,J).points,floor=B.pos[1]-.55+.045,k=hung.findLastIndex(q=>Math.abs(q[1]-floor)<1e-6),span=hung.slice(k);
  const mid=span[Math.floor(span.length/2)];a.ok(mid[1]<(span[0][1]+span.at(-1)[1])/2-.3,'mezi stromy se prověsí');});
+test('Nový svět: lampa a baterie na plošině jdou zapojit; zapojený kus nejde přesunout ani uklidit; nabití přežije načtení',()=>{
+ const P=require('./platforms.js'),s=withWheel(mk({},{kabel:60}));s.world=P.fresh();C.syncFixtures(s);const pl=P.all(s)[0].id;
+ const put=t=>{s.world.stock[t]=1;for(let c=0;c<9;c++)for(let r=0;r<9;r++){const x=C.applyFurniture(s,{op:'place',type:t,deck:pl,col:c,row:r,rot:0});if(x.ok)return t+':'+x.id;}throw new Error('nevejde se '+t);};
+ const lamp=put('lamp'),bat=put('battery');for(const b of [lamp,bat])a.ok(W.apply(s,{op:'connect',a:'wheel',b}).ok,b);a.ok(W.state(s).lamps[lamp].level>0);
+ const id=lamp.slice(5);a.match(C.checkFurniture(s,{op:'remove',id}).reason,/odpoj/);a.match(C.checkFurniture(s,{op:'move',id,deck:pl,col:0,row:0,rot:0}).reason,/odpoj/);
+ s.d2.energy={charge:{[bat.slice(8)]:70}};W.migrate(s);a.equal(s.d2.energy.charge[bat.slice(8)],70);a.equal(s.d2.wires.length,2);
+ const w=s.d2.wires.find(x=>x.b===lamp),k=s.inv.kabel;W.apply(s,{op:'disconnect',id:w.id});a.equal(s.inv.kabel,k+w.cost);a.ok(C.checkFurniture(s,{op:'remove',id}).ok);
+});

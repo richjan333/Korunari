@@ -113,7 +113,7 @@
  function summary(s){const st=state(s).islands.filter(i=>i.demand>0||i.capacity>0);return {production:st.reduce((n,i)=>n+i.production,0),demand:st.reduce((n,i)=>n+i.demand,0),charge:st.reduce((n,i)=>n+i.charge,0),capacity:st.reduce((n,i)=>n+i.capacity,0)};}
  // Migrace: bez kola žádná síť, osiřelé/duplicitní/poškozené spoje pryč; osiřelému se vrátí zaplacený kabel (jen jednou).
  function migrate(s){const d=s.d2;if(!d)return;
-  {const ids=new Set((d.furnishing?.items||[]).filter(i=>i.type==='battery').map(i=>i.id)),old=d.energy?.charge;if(old&&typeof old==='object'){const c={};for(const [k,v] of Object.entries(old))if(ids.has(k)){const n=+v;c[k]=Number.isFinite(n)?Math.min(BATTERY_CAPACITY,Math.max(0,n)):0;}d.energy={charge:c};}else if(d.energy)d.energy={charge:{}};}
+  {const ids=new Set(((s.world?s.world.items:d.furnishing?.items)||[]).filter(i=>i.type==='battery').map(i=>i.id)),old=d.energy?.charge;if(old&&typeof old==='object'){const c={};for(const [k,v] of Object.entries(old))if(ids.has(k)){const n=+v;c[k]=Number.isFinite(n)?Math.min(BATTERY_CAPACITY,Math.max(0,n)):0;}d.energy={charge:c};}else if(d.energy)d.energy={charge:{}};}
 s.inv&&(s.inv.kabel=Number.isFinite(s.inv.kabel)?s.inv.kabel:s.inv.kabel==null?s.inv.kabel:0);
   const raw=Array.isArray(d.wires)?d.wires:[];const ids=new Set(terminals(s).map(t=>t.id)),seen=new Set(),keep=[];let refund=0;
   for(const w of raw){if(!w||typeof w!=='object'||typeof w.id!=='string'||typeof w.a!=='string'||typeof w.b!=='string')continue;

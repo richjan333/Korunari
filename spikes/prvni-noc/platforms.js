@@ -303,6 +303,7 @@
  function checkRemovePlatform(s, id) {
   const w = world(s), rec = w?.platforms.find(p => p.id === id); if (!rec) return fail('Tato plošina neexistuje.');
   if (w.platforms.some(p => p.link.from === id)) return fail('Z této plošiny vede spojení na další plošinu. Nejdřív zbourej tu.');
+  if (w.items.some(i => i.pl === id && (s.d2?.wires || []).some(q => q.a === i.type + ':' + i.id || q.b === i.type + ':' + i.id))) return fail('Nejdřív odpoj kabely na plošině.');
   if (w.items.some(i => i.pl === id && i.store && Object.values(i.store).some(n => n > 0))) return fail('Nejdřív vyprázdni regály na plošině.');
   return {ok: true, id};
  }

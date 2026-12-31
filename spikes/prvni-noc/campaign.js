@@ -403,6 +403,7 @@ function deckFor(s,id){
    const need=makes['make:'+cmd.type].requires;if(need&&!d[need])return reject('Tenhle kus Marta vyrobí až po postavení vodního kola.');
    if(!Pl.get(s,pl)||!Pl.reachable(s,pl))return reject('Na tuto plošinu se Marta nedostane (chybí žebřík nebo lávka).');
    return Pl.checkItem(s,{op:'order',type:cmd.type,pl,col:cmd.col,row:cmd.row,rot:cmd.rot|0});}
+  if((op==='remove'||op==='move')&&it&&(d?.wires||[]).some(w=>w.a===it.type+':'+it.id||w.b===it.type+':'+it.id))return reject('Nejdřív odpoj kabel.');
   if(op==='remove'&&it){if(it.fix&&it.fix!=='fire')return reject(`${W.FIX_NAME[it.fix]} jde jen přesunout, ne uklidit do skladu.`);
    if(it.type==='shelf'&&shelfContents(s,it.id).total>0)return reject('Nejdřív regál vyprázdni.');}
   return Pl.checkItem(s,{op,type:cmd.type,id:cmd.id,pl,col:cmd.col,row:cmd.row,rot:cmd.rot??it?.rot??0,ignoreOrder:cmd.ignoreOrder});}
