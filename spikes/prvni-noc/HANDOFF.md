@@ -1,6 +1,6 @@
 ## Rozšířený les (31. 12. 2026) — větev worktree-agent-a02b7d76cf7f60715, nenasazeno
 - **Rozmístění (`forest-layout.js`, čisté, testy `forest-layout.test.cjs`):** `HOME` = původní svět, beze změny polohy; lidé z osady a úvodní útěk zůstávají v něm (`Campaign.HOME_WORLD`). `WORLD` sahá na východ do x 44. Terén je v pochozím světě přesně 0, kopce začínají až za okrajem.
-- **Kreslení (`forest-extra.js`):** hromady instancí (`pool`) se při pohybu kamery plní jen tím, co je v záběru nebo vrhá stín; `setLod` ubírá. Listí do 9 až 15 m od kamery se rozpouští, jinak při otočené kameře zakryje záběr. Tráva (`grass.js`) je po dlaždicích 11 m.
+- **Kreslení (`forest-extra.js`):** hromady instancí (`pool`) se při pohybu kamery plní jen tím, co je v záběru nebo vrhá stín; `setLod` ubírá. Listí do 9 až 15 m od kamery se rozpouští, jinak při otočené kameře zakryje záběr. Tráva (`grass.js`) je po dlaždicích 26 m.
 - **Východní les (`Scrap.FOREST`, `s.d2.les`):** borůvky, spadlý posed, vyschlé koryto, opuštěný autobus. Dobrovolné, od 3. dne, obnova po 2 až 4 dnech. Stromy tam nejsou pro stavbu (registr stromů se nemění).
 - **Ověření:** `forest-shots.cjs` (snímky a `MERENI=1`), `forest-walk-smoke.cjs` (klávesami na všechna místa a zpět).
 

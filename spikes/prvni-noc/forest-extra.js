@@ -13,22 +13,24 @@ window.makeForestExtra = function ({T, scene, col, art, cardMat, depthFor, nearF
  // variants: [{near, far, mat, depth}], items: {v, m: Matrix4, c?: Color, x, y, z, top, rad}. far = null → v dálce se kreslí near.
  function pool(variants, items, {split = 24, max = 200, cast = true, keep = [1, 1, 1, 1, 1], thin = false} = {}) {
   const P = {split, max, keep, items, meshes: [], casters: [], count: items.length}, per = variants.map((_, i) => items.filter(t => t.v === i)), colored = items.some(t => t.c);
+  const shared = new Map();
   P.sets = variants.map((V, i) => { const n = per[i].length; if (!n) return null;
-   const mk = g => { if (!g) return null; const im = new T.InstancedMesh(g, V.mat, n); im.instanceMatrix.setUsage(T.DynamicDrawUsage); if (colored) { im.setColorAt(0, new T.Color(1, 1, 1)); im.instanceColor.setUsage(T.DynamicDrawUsage); }
+   const mk = (g, size = n) => { if (!g) return null; const im = new T.InstancedMesh(g, V.mat, size); im.userData.n = 0; im.instanceMatrix.setUsage(T.DynamicDrawUsage); if (colored) { im.setColorAt(0, new T.Color(1, 1, 1)); im.instanceColor.setUsage(T.DynamicDrawUsage); }
     im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (V.depth) im.customDepthMaterial = V.depth; group.add(im); P.meshes.push(im); return im; };
-   const near = mk(V.near), far = V.far ? mk(V.far) : near;
+   const near = mk(V.near), fkey = V.far && variants.reduce((k, w, j) => k + (w.far === V.far ? per[j].length : 0), 0), far = V.far ? shared.get(V.far) || shared.set(V.far, mk(V.far, fkey)).get(V.far) : near; // stejná vzdálená podoba víc variant = jedna síť
    per[i].forEach((t, k) => { t.o = (k * 0.6180339887) % 1; }); 
    // Stín vrhá stálé zjednodušené dvojče se všemi kusy ve vrstvě 3 (atmosphere.js): hlavní kamera ho nekreslí a stínové mapy nezávisí na tom, kam se hráč dívá.
    if (cast) { const list = per[i].filter(t => F.outDist(F.WORLD, t.x, t.z) < 26).sort((a, b) => a.o - b.o); if (list.length) { const im = new T.InstancedMesh(V.shade || V.far || V.near, V.mat, list.length); list.forEach((t, k) => im.setMatrixAt(k, t.m)); im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false; im.layers.set(3); if (V.depth) im.customDepthMaterial = V.depth; im.userData.all = list.length; group.add(im); P.casters.push(im); } }
    return {near, far, items: per[i]}; }).filter(Boolean);
   for (const im of P.meshes) im.userData.pn = pools.length; pools.push(P); return P; }
  const fr = new T.Frustum(), pm = new T.Matrix4(), sph = new T.Sphere(), lastC = new T.Vector3(1e9), lastD = new T.Vector3(), dir = new T.Vector3(); let lod = 3, dirty = true, warp = 0;
- function fill(P, cam, focus) { const keep = P.keep[lod], max = P.max * [0, .55, .8, 1, 1][lod], split = P.split * [0, .5, .8, 1, 1.25][lod];
-  for (const S of P.sets) { let a = 0, b = 0; const N = S.near, B = S.far;
+ function fill(P, cam, focus) { const keep = P.keep[lod], max = P.max * [0, .55, .8, 1, 1][lod], split = P.split * [0, 0, .7, 1, 1.25][lod];
+  for (const im of P.meshes) im.userData.n = 0;
+  for (const S of P.sets) { const N = S.near, B = S.far;
    for (const t of S.items) { if (t.o >= keep) continue; const dx = t.x - cam.x, dz = t.z - cam.z, d2 = dx * dx + dz * dz; if (d2 > max * max) continue;
     let on = false; for (let y = Math.min(t.rad, t.top); ; y += t.rad * 1.5) { sph.center.set(t.x, t.y + y, t.z); sph.radius = t.rad + 1; if (fr.intersectsSphere(sph)) { on = true; break; } if (y >= t.top) break; }
-    if (!on) continue; const far = B !== N && d2 > split * split, im = far ? B : N, k = far ? b++ : a++; t.m.toArray(im.instanceMatrix.array, k * 16); if (t.c) t.c.toArray(im.instanceColor.array, k * 3); }
-   for (const [im, n] of B === N ? [[N, a]] : [[N, a], [B, b]]) { im.count = n; im.visible = n > 0; im.instanceMatrix.updateRange.count = n * 16; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) { im.instanceColor.updateRange.count = n * 3; im.instanceColor.needsUpdate = true; } } } }
+    if (!on) continue; const im = B !== N && d2 > split * split ? B : N, k = im.userData.n++; t.m.toArray(im.instanceMatrix.array, k * 16); if (t.c) t.c.toArray(im.instanceColor.array, k * 3); } }
+  for (const im of P.meshes) { const n = im.userData.n; im.count = n; im.visible = n > 0; im.instanceMatrix.updateRange.count = n * 16; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) { im.instanceColor.updateRange.count = n * 3; im.instanceColor.needsUpdate = true; } } }
  function update(cam, focus) { cam.getWorldDirection(dir); if (!dirty && lastC.distanceToSquared(cam.position) < .5 && lastD.dot(dir) > .9998) return; dirty = false; lastC.copy(cam.position); lastD.copy(dir);
   pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); for (const P of pools) fill(P, cam.position, focus); }
 
@@ -86,10 +88,10 @@ window.makeForestExtra = function ({T, scene, col, art, cardMat, depthFor, nearF
  function pineCrown(from, seed) { const r = F.rng(seed), b = bag(); for (let i = 0; i < 9; i++) { const y = from + i * .85, a = r() * 6.283, d = .5 + r() * 1.7; disc(b, 13 + (i & 1), y - .35, y + .35, 1.1 + r() * .7, r() * 6, .75 + .3 * r(), 7, Math.cos(a) * d, Math.sin(a) * d); } return done(b); }
 
  // ---------- stromy ----------
- const KINDS = ['smrk', 'borovice', 'briza', 'buk'], tV = [], cV = [], crownIx = {};
- for (const k of KINDS) for (let i = 0; i < (k === 'smrk' ? 3 : 2); i++) tV.push({kind: k, near: trunk(k, 1.7 * i + .6, 17, 12, k === 'smrk' ? 9 + i * 5 : k === 'borovice' ? 5 : 0), far: trunk(k, 1.7 * i + .6, 7, 5, 0), mat: M[k]});
+ const KINDS = ['smrk', 'borovice', 'briza', 'buk'], tV = [], cV = [], crownIx = {}, farTrunk = {}, farCrown = {smrk: flatCrown(6.6, 15, 4, 2.9, 200), kraj: flatCrown(3.6, 14, 5, 3.1, 400)}; for (const k of KINDS) farTrunk[k] = trunk(k, .6, 7, 5, 0);
+ for (const k of KINDS) for (let i = 0; i < (k === 'smrk' ? 3 : 2); i++) tV.push({kind: k, near: trunk(k, 1.7 * i + .6, 17, 12, k === 'smrk' ? 9 + i * 5 : k === 'borovice' ? 5 : 0), far: farTrunk[k], mat: M[k]});
  const crown = (name, v) => { crownIx[name] = crownIx[name] || []; crownIx[name].push(cV.length); cV.push(v); };
- for (let i = 0; i < 3; i++) { crown('smrk', {near: spruceCrown(6 + i * .8, 15, 6, 2.7, 100 + i), far: flatCrown(6 + i * .8, 15, 4, 2.9, 200 + i), mat: boughM, depth: boughD}); crown('kraj', {near: spruceCrown(3 + i * .7, 14.5, 8, 3, 300 + i), far: flatCrown(3 + i * .7, 14, 5, 3.1, 400 + i), mat: boughM, depth: boughD}); }
+ for (let i = 0; i < 3; i++) { crown('smrk', {near: spruceCrown(6 + i * .8, 15, 6, 2.7, 100 + i), far: farCrown.smrk, mat: boughM, depth: boughD}); crown('kraj', {near: spruceCrown(3 + i * .7, 14.5, 8, 3, 300 + i), far: farCrown.kraj, mat: boughM, depth: boughD}); }
  for (let i = 0; i < 2; i++) { crown('borovice', {near: pineCrown(9.5, 500 + i), far: null, mat: atlasM, depth: atlasD}); crown('briza', {near: leafCrown(6, 14, 15, 2, 2, 600 + i), far: null, mat: birchM, depth: birchD}); crown('buk', {near: leafCrown(5.5, 14, 20, 2.9, 2.5, 700 + i), far: null, mat: beechM, depth: beechD}); }
  const TONES = [[1, 1, 1], [1.1, 1, .9], [.86, .9, .92], [.95, 1.04, .9], [.8, .76, .72]].map(t => new T.Color(...t));
  function forest(list) { const tr = [], cr = []; for (const t of list) { const vs = tV.map((v, i) => i).filter(i => tV[i].kind === t.sp), y = (t.y || 0) - (t.y ? .3 : 0);

@@ -102,7 +102,7 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
    per[Math.floor(rand() * geos.length)].push([o.matrix.clone(), tintFn(x, z, p)]);
   }
   // Dlaždice po TILE metrech: kreslí se jen ty, které jsou v záběru (celá louka naráz stála přes 2 miliony trojúhelníků na snímek).
-  const out = [], TILE = 11;
+  const out = [], TILE = 26;
   geos.forEach((g, i) => { const tiles = new Map();
    for (const q of per[i]) { const e = q[0].elements, k = Math.floor(e[12] / TILE) * 4096 + Math.floor(e[14] / TILE); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(q); }
    for (const list of tiles.values()) {
