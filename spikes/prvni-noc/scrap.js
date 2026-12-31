@@ -4,7 +4,7 @@
 // tabulka lootFor je jediný zdroj, každé místo se dá probrat 1× za herní den, stav je v s.d2.scrap (ukládá se se hrou, reload nic nezdvojí).
 (() => {
  const isNode=typeof module!=='undefined',CM=()=>isNode?require('./campaign.js'):window.Campaign;
- const UNLOCK_DAY=5,TARP_DAY=3,HUNGER_COST=6,MIN_SYTOST=20,GLOW_HEAL=40,GLOW_POS=[-3.3,2.96,-1.0],NOTE='Šrot se obnovuje jednou za den; cesta stojí hlad a po zemi tě mohou najít krysy.';
+ const UNLOCK_DAY=5,TARP_DAY=3,HUNGER_COST=6,MIN_SYTOST=20,GLOW_HEAL=40,GLOW_POS=[-2.9,3.2,-.8],NOTE='Šrot se obnovuje jednou za den; cesta stojí hlad a po zemi tě mohou najít krysy.';
  // Místa jsou na koridoru výpravy ke kůlně (v okolí 2,3 m žádný strom), čím dál, tím lepší nález.
  const SITES=[{id:'near',name:'Rezavý plot u cesty',pos:[-7.5,0,13],text:'Za plotem se válí rezavé bedny a zbytky plachet. Ze spár trčí ohnuté hřebíky.'},
   {id:'mid',name:'Vrak vozíku v kapradí',pos:[-12.5,0,23.5],text:'Ve zbytcích vozíku zůstaly šrouby, matice a pár použitelných hřebíků.'},

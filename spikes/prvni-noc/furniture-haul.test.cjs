@@ -77,10 +77,11 @@ test('Zrušení objednávky během nošení: kus je okamžitě ve skladu, Jirka 
  const t=mk();order(t,'chair');sim(t,mkctx(),6000,x=>x.d2.furnishing.orders?.[0]?.haul===2);const id2=t.d2.furnishing.orders[0].id;
  C.applyFurniture(t,{op:'cancelOrder',id:id2});a.equal(t.d2.furnishing.stock.chair,1);a.equal(units(t,'chair'),1);});
 
-test('Místo se mezitím obsadí: instalace nic nespotřebuje, kus zůstane na místě (haul 2) a objednávka čeká',()=>{
+test('Místo se mezitím obsadí: objednávka se přesune na volné místo, kus se neztratí ani nezdvojí (haul 2)',()=>{
  const s=mk();order(s,'chair');sim(s,mkctx(),6000,x=>x.d2.furnishing.orders?.[0]?.haul===2);const o=s.d2.furnishing.orders[0],p=s.inv.prkna;
  s.d2.furnishing.items.push({id:'fx',type:'chair',deck:o.deck,col:o.col,row:o.row,rot:o.rot});
- sim(s,mkctx(),300);a.equal(items(s).length,1);a.equal(s.d2.furnishing.orders[0].haul,2);a.equal(s.inv.prkna,p);a.equal(s.d2.furnishing.stock.chair||0,0);a.match(C.orderStatus(s,o),/není volné/);});
+ const was=[o.col,o.row];sim(s,mkctx(),300);const f=s.d2.furnishing,left=(f.orders||[]).length;a.equal(s.inv.prkna,p);a.equal(f.stock.chair||0,0);
+ a.equal(items(s).length+left,2,'jeden kus: buď nainstalovaný, nebo pořád na cestě/na místě');if(left){a.ok(o.moved);a.notDeepEqual([o.col,o.row],was);a.doesNotMatch(C.orderStatus(s,o),/není volné/);}});
 
 test('Migrace: osiřelý nosič, osiřelá objednávka haul 1, duplicitní nosiči, zahozená objednávka – kus se vždy vrátí do skladu právě jednou',()=>{
  let s=mk();order(s,'chair');sim(s,mkctx(),6000,x=>x.d2.furnishing.orders?.[0]?.haul===1);const id=s.d2.furnishing.orders[0].id;

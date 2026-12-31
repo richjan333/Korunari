@@ -74,7 +74,7 @@ test('Plný batoh (3 kg konzerv): prkna se do něj z regálu stejně vrátí (ne
 });
 test('Cena v tabulce odpovídá skutečnému odečtu každého Martina projektu (žádný skrytý rozdíl)',()=>{
  for(const k of Object.keys(C.projects)){if(k==='install'||!C.projectCost)continue;
-  const s=mk({prkna:50,klady:50,hrebiky:50,soucastky:50,plachty:5},{wheel:true,shelf1:false,shelf2:false,bridgeEast:false,garden:false,cover:false,tarp:true,soil:true});s.d2.store={};if(k.startsWith('roofDeck:'))Object.assign(s.d2,{deck2:true,playerDeck:true,bridgeWest:true,bridgeFar:true}); // střecha jde jen na STOJÍCÍ plošinu (dřív se queued střecha nikdy nedokončila a nic neodečetla)
+  const s=mk({prkna:50,klady:50,hrebiky:50,soucastky:50,plachty:5,srot:50},{wheel:true,shelf1:false,shelf2:false,bridgeEast:false,garden:false,cover:false,tarp:true,soil:true});s.d2.store={};if(k.startsWith('roofDeck:'))Object.assign(s.d2,{deck2:true,playerDeck:true,bridgeWest:true,bridgeFar:true}); // střecha jde jen na STOJÍCÍ plošinu (dřív se queued střecha nikdy nedokončila a nic neodečetla)
   const i0=clone(s.inv);if(k.startsWith('make:'))a.deepEqual(C.projectCost(k),C.catalog[k.slice(5)].cost);
   s.d2.queue=[k];s.d2.job={key:k,time:0,duration:1,actor:'marta',personal:false};
   C.tick(s,2,true);const used={};for(const key of Object.keys(i0))if(s.inv[key]!==i0[key])used[key]=i0[key]-s.inv[key];
@@ -86,7 +86,7 @@ test('Staré savy: bez obsahu regálu nebo bez d2.store se chová jako dřív a 
  const u=mk({},{shelf1:false});delete u.d2.store;C.assign(u,'shelf1');a.equal(C.martaProject(u),null);a.equal(C.martaNeeds(u).ok,false);
 });
 test('Přehled zásob: prkna v regálu u Marty jsou označena jako použitelná pro Martu, ostatní ne',()=>{
- const s=mk({prkna:1},{store:{shelf1:{prkna:4},shelf2:{prkna:3,klady:2,konzervy:5}}});const o=S.overview(s),r=o.rows.find(x=>x.key==='prkna');
+ const s=mk({prkna:1},{store:{shelf1:{prkna:4},shelf2:{prkna:3,klady:2,konzervy:5}}});s.world=require('./platforms.js').fresh();C.syncFixtures(s);const o=S.overview(s),r=o.rows.find(x=>x.key==='prkna');
  a.equal(r.usable,1,'pro tvé stavby');a.equal(r.martaUsable,4,'pro Martu: batoh + regál u Marty');a.equal(r.total,8);a.match(o.note,/Marta/);a.match(o.note,/regál u Marty/i);
 });
 test('martaNeeds: bez zakázky null; s aktivní prací popisuje právě ji; fronta jen první položku; bez prken v ceně (instalace) nic nechybí',()=>{

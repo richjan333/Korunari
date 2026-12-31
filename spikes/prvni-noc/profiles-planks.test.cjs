@@ -15,8 +15,8 @@ test('Regál přijme i prkna a klády (nosí se v rukou), nic se neztratí a bat
   a.equal(C.unstash(s,id,'prkna'),7);a.equal(C.unstash(s,id,'klady'),3);a.equal(s.inv.prkna,7);a.equal(s.inv.klady,3);a.equal(C.shelfContents(s,id).total,0);}
 });
 test('Prkna a klády mají vlastní názvy a pack.w zůstává jen pro batoh',()=>{
- a.deepEqual(Object.keys(C.pack.w).sort(),['brambory','hrebiky','konzervy','korinky','maso','osivo','pecene']);
- a.deepEqual(C.shelfItems.slice().sort(),['brambory','hrebiky','klady','konzervy','korinky','maso','osivo','pecene','prkna']);
+ a.deepEqual(Object.keys(C.pack.w).sort(),['brambory','hrebiky','konzervy','korinky','maso','osivo','pecene','srot']);
+ a.deepEqual(C.shelfItems.slice().sort(),['brambory','hrebiky','klady','konzervy','korinky','maso','osivo','pecene','prkna','srot']);
  a.equal(C.shelfNames.prkna,'Prkna');a.equal(C.shelfNames.klady,'Klády');
 });
 test('Regál bez postavení neuloží prkna; neznámá věc (voda) se odmítne',()=>{

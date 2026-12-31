@@ -42,8 +42,12 @@
  }
  const TREES = raw.map(t => ({...t, name: NAMES[t.id] || t.name, layers: layersFor(t)}));
  const byId = Object.fromEntries(TREES.map(t => [t.id, t]));
- const tree = id => Object.hasOwn(byId, id) ? byId[id] : null;
- const list = () => TREES;
+ let generation=-1;
+ function sync(){if(generation===TR.version())return;generation=TR.version();TREES.splice(raw.length);for(const id of Object.keys(byId))if(id.startsWith('forest:'))delete byId[id];
+  for(const [i,t] of TR.generated().entries()){const v={id:t.id,name:`Smrk v lese ${i+1}`,x:t.x,z:t.z,r:t.r};v.layers=layersFor(v);TREES.push(v);byId[v.id]=v;}}
+ const tree = id => {sync();return Object.hasOwn(byId, id) ? byId[id] : null;};
+ const list = () => {sync();return TREES;};
+ const gridLayer = (t, y) => { if (typeof t === 'string') t = tree(t); const g = t && GRID.find(g => Math.abs(g - y) <= LAYER_TOL); return g == null ? null : {y: g, deck: null, legacy: false, id: `${t.id}@${cm(g)}`}; };
  const layerAt = (t, y) => { if (typeof t === 'string') t = tree(t); return t ? t.layers.find(l => Math.abs(l.y - y) <= LAYER_TOL) || null : null; };
  const DIR_NAMES = ['východ (+x)', 'jihovýchod', 'jih (+z)', 'jihozápad', 'západ (−x)', 'severozápad', 'sever (−z)', 'severovýchod'];
  function connectors(t, layer) {
@@ -86,9 +90,10 @@
  }
  const overlap = (p, q) => p[0] < q[2] - 1e-9 && p[2] > q[0] + 1e-9 && p[1] < q[3] - 1e-9 && p[3] > q[1] + 1e-9;
  // Stávající paluby jako překážky: base-layout (jen postavené, když je předán stav) + vlastní (extra: [{id, rect, y}]).
- function existingDecks(s, extra) {
+// noLegacy: jen předané plošiny (nový svět z platforms.js, bez pevných palub base-layout).
+ function existingDecks(s, extra, noLegacy) {
   const out = [];
-  for (const d of BL.list) if (!s || !d.key || (s.d2 && s.d2[d.key] && !(d.level===2&&s.d2.martaHome))) out.push({id: d.id, name: d.name, rect: d.rect, y: d.y});
+  if (!noLegacy) for (const d of BL.list) if (!s || !d.key || (s.d2 && s.d2[d.key] && !(d.level===2&&s.d2.martaHome))) out.push({id: d.id, name: d.name, rect: d.rect, y: d.y});
   for (const d of extra || []) if (d && Array.isArray(d.rect) && Number.isFinite(d.y)) out.push({id: d.id, name: d.name || d.id, rect: d.rect, y: d.y});
   return out;
  }
@@ -97,7 +102,9 @@
  function place(q, opts = {}) {
   const t = tree(q && q.tree); if (!t) return fail('Neznámý strom.');
   if (!MODES.includes(q.mode)) return fail('Vyber, kudy kmen prochází plošinou: uprostřed, na hraně, nebo v rohu.');
-  const layer = layerAt(t, +q.y); if (!layer) return fail(`${t.name} nemá v této výšce patro (patra: ${t.layers.map(l => l.y.toFixed(2).replace('.', ',')).join(', ')} m).`);
+  // gridOnly: jen společná patra lesa (GRID), bez výšek starých palub base-layout – nový svět platforms.js.
+  const layerOf = (o, y) => opts.gridOnly ? gridLayer(o, y) : layerAt(o, y);
+  const layer = layerOf(t, +q.y); if (!layer) return fail(`${t.name} nemá v této výšce patro (patra: ${(opts.gridOnly ? GRID : t.layers.map(l => l.y)).map(y => y.toFixed(2).replace('.', ',')).join(', ')} m).`);
   const w = +q.w, d = +q.d;
   if (!Number.isFinite(w) || !Number.isFinite(d) || Math.abs(snap(w) - w) > 1e-9 || Math.abs(snap(d) - d) > 1e-9) return fail(`Rozměry jdou po ${String(CELL).replace('.', ',')} m.`);
   if (w < MIN_SIDE || d < MIN_SIDE) return fail(`Plošina musí mít aspoň ${String(MIN_SIDE).replace('.', ',')} × ${String(MIN_SIDE).replace('.', ',')} m.`);
@@ -118,11 +125,11 @@
   }
   // Kmeny: každý, kterým plošina prochází, je opora a musí mít v té výšce patro; kmen nesmí ležet na hraně paluby.
   const supports = [];
-  for (const o of TREES) { const rel = trunkVsRect(o, rect, o === t ? HOLE - 2e-3 : HOLE);
+  for (const o of list()) { const rel = trunkVsRect(o, rect, o === t ? HOLE - 2e-3 : HOLE);
    if (rel === 'cut') return fail(`${o.name} by procházel hranou plošiny – posuň nebo zmenši plošinu.`, {rect, y});
-   if (rel === 'inside') { const ol = layerAt(o, y); if (!ol) return fail(`${o.name} prochází plošinou, ale v této výšce nemá patro.`, {rect, y}); supports.push({tree: o.id, layer: ol.id, x: o.x, z: o.z, r: o.r}); } }
+   if (rel === 'inside') { const ol = layerOf(o, y); if (!ol) return fail(`${o.name} prochází plošinou, ale v této výšce nemá patro.`, {rect, y}); supports.push({tree: o.id, layer: ol.id, x: o.x, z: o.z, r: o.r}); } }
   // Další paluby: ve svislém dosahu HEADROOM se obdélníky nesmí překrývat (nad sebou musí zůstat průchozí výška).
-  for (const e of existingDecks(opts.state, opts.decks)) if ((!opts.skipDeck || e.id !== opts.skipDeck) && Math.abs(e.y - y) < HEADROOM && overlap(rect, e.rect)) return fail(`Překážela by plošina „${e.name}“ (${Math.abs(e.y - y) < LAYER_TOL ? 've stejné výšce' : 'nad ní by nebyla průchozí výška'}).`, {rect, y});
+  for (const e of existingDecks(opts.state, opts.decks, opts.noLegacy)) if ((!opts.skipDeck || e.id !== opts.skipDeck) && Math.abs(e.y - y) < HEADROOM && overlap(rect, e.rect)) return fail(`Překážela by plošina „${e.name}“ (${Math.abs(e.y - y) < LAYER_TOL ? 've stejné výšce' : 'nad ní by nebyla průchozí výška'}).`, {rect, y});
   // Vyložení: nejvzdálenější roh od nejbližší opory (od osy kmene).
   const corners = [[rect[0], rect[1]], [rect[2], rect[1]], [rect[0], rect[3]], [rect[2], rect[3]]];
   const reach = r3(Math.max(...corners.map(([x, z]) => Math.min(...supports.map(p => Math.hypot(x - p.x, z - p.z))))));
@@ -135,7 +142,8 @@
   const used = [], free = [];
   for (const p of supports) for (const c of connectors(p.tree, y)) (exitDist(p, c.vec, rect) <= p.r + HOLE + EDGE_OUT + 1e-9 ? free : used).push(c.id);
   const area = w * d, holes = supports.reduce((a, p) => a + Math.PI * (p.r + HOLE) ** 2, 0);
-  const cost = {prkna: Math.max(2, Math.ceil(area - holes)), klady: 1 + supports.length + braces.length, hrebiky: 2 + braces.length * 2};
+  // cena (2026-12-29 doladěno): ~0,6 prkna na m² paluby (dílna 3 × 3 m = 6 prken jako v prologu), kláda na trám + jedna na každou vzpěru, hřebíky hlavně do vzpěr
+  const cost = {prkna: Math.max(2, Math.ceil((area - holes) * .6)), klady: 1 + braces.length, hrebiky: braces.length ? Math.ceil(braces.length / 2) : 1}; // hřebíky jsou vzácné (1 denně ze šrotu): vzpěry se hlavně vážou
   // Rezervy pro nábytek (stejný tvar jako base-layout pinned 'trunk'): čtverec kolem každé díry.
   const pinned = supports.map(p => ({id: p.tree === t.id ? 'trunk' : `trunk:${p.tree}`, at: [p.x, p.z], size: [r3(2 * (p.r + HOLE)), r3(2 * (p.r + HOLE))]}));
   return {ok: true, tree: t.id, layer: layer.id, mode: q.mode, side, w, d, y, rect, reach, braced: braces.length > 0, braces, supports, used, free, cost, pinned,
@@ -179,6 +187,6 @@
   return ANCHORS.filter(x => (!use || x.use === use) && (!s || ((!x.need || (d && d[x.need])) && (!x.and || (d && d[x.and]))))).map(x => ({...x, at: [...x.at], dir: [...x.dir], pos: [...x.pos]})); }
  const anchor = id => Object.hasOwn(anchorById, id) ? anchorById[id] : null;
  const api = {GRID, MERGE, LAYER_TOL, DIRS, CLAMP, HOLE, MIN_SIDE, MAX_SIDE, REACH, REACH_BRACED, HEADROOM, EDGE_OUT, MODES, MODE_NAME, DIR_NAMES,
-  list, tree, layerAt, connectors, connector, anchors, anchor, place, freeConnectors, rectFor, trunkVsRect};
+  list, tree, layerAt, gridLayer, connectors, connector, anchors, anchor, place, freeConnectors, rectFor, trunkVsRect};
  if (isNode) module.exports = api; else window.Trees = api;
 })();

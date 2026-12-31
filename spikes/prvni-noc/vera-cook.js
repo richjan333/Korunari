@@ -3,22 +3,23 @@
 (() => {
  const C=typeof module!=='undefined'?require('./campaign.js'):window.Campaign, DURATION=8, RETRY=4, STALL=8;
  const retries=new WeakMap();
- const list=(s,deck='workshop')=>C.shelves(s).filter(q=>q.deck===deck);
+ // nový svět (s.world): domovská plošina je první plošina světa, kotlík je kus nábytku světa (deck = id plošiny)
+ const homeDeck=s=>s?.world?(s.world.platforms[0]?.id):'workshop',pots=s=>s?.world?(s.world.items||[]).filter(i=>i.type==='cauldron').map(i=>({...i,deck:i.pl,hearth:true})):(s.d2?.furnishing?.items||[]).filter(i=>i.type==='cauldron');
+ const list=(s,deck)=>{deck=deck??homeDeck(s);return C.shelves(s).filter(q=>q.deck===deck);};
  const key=q=>JSON.stringify([q.id,q.kind,q.deck,q.at||null,q.col??null,q.row??null,q.rot??null]);
  const amount=(s,id)=>s.d2?.store?.[id]?.brambory;
  const good=n=>Number.isSafeInteger(n)&&n>=0;
  // Starší uložené hry bez zavedeného kotlíku používají původní dílenské ohniště.
- const cauldronReady=s=>!s.d2.cauldronIntroduced||(s.d2.furnishing?.items||[]).some(i=>i.type==='cauldron'&&i.deck==='workshop'&&i.hearth);
+ const cauldronReady=s=>!s.d2.cauldronIntroduced||pots(s).some(i=>i.deck===homeDeck(s)&&i.hearth);
  // Po odebrání musí zůstat sadba v batohu nebo na existujícím dostupném regálu.
  function keepsSeed(s){if(!s?.d2?.garden)return true;let total=0;const add=st=>{for(const k of ['brambory','osivo'])if(good(st?.[k]))total=Math.min(2,total+st[k]);};add(s.inv);
   for(const q of C.shelves(s))if(C.reachable(s,q.deck))add(s.d2.store?.[q.id]);
-  try{const F=typeof module!=='undefined'?require('./floors.js'):window.Floors;if(F?.active(s)?.shelf)add(s.d2.store?.annexShelf);}catch(_){/* poškozený/neaktivní regál není dostupná sadba */}
   return total>=2;}
  const stop=(m)=>{if(m.veraWork||m.pose==='work'){m.pose='idle';m.chore=null;m.moving=false;}delete m.veraWork;};
  const postpone=(m,reason)=>{stop(m);m.veraStatus=reason;retries.set(m,RETRY);return false;};
- function find(s,id,identity,deck='workshop'){return list(s,deck).find(q=>q.id===id&&key(q)===identity)||null;}
- function stationKey(s,station){if(!station)return 'legacy';const i=(s.d2?.furnishing?.items||[]).find(x=>x.id===station.id&&x.type==='cauldron'&&x.deck===station.deck);return i?JSON.stringify([i.id,i.deck,i.col,i.row,i.rot,!!i.hearth]):null;}
- function stationReady(s,station){if(!station)return !!s.d2.firePit&&s.d2.fuel>0&&cauldronReady(s);const k=stationKey(s,station),i=(s.d2.furnishing?.items||[]).find(x=>x.id===station.id);return !!k&&C.reachable(s,station.deck)&&(i.hearth?!!s.d2.firePit&&s.d2.fuel>0:s.d2.cauldronFuel>0);}
+ function find(s,id,identity,deck){return list(s,deck).find(q=>q.id===id&&key(q)===identity)||null;}
+ function stationKey(s,station){if(!station)return 'legacy';const i=pots(s).find(x=>x.id===station.id&&x.deck===station.deck);return i?JSON.stringify([i.id,i.deck,i.col,i.row,i.rot,!!i.hearth]):null;}
+ function stationReady(s,station){if(!station)return !!s.d2.firePit&&s.d2.fuel>0&&cauldronReady(s);const k=stationKey(s,station),i=pots(s).find(x=>x.id===station.id);return !!k&&C.reachable(s,station.deck)&&(i.hearth?!!s.d2.firePit&&s.d2.fuel>0:s.d2.cauldronFuel>0);}
  function finish(s,id,identity,station){const d=s?.d2,c=d?.community;if(!d||!c||!C.isDay(s)||!Number.isSafeInteger(s.day)||c.veraCookDay===s.day||!stationReady(s,station)||!find(s,id,identity,station?.deck))return false;
   const st=d.store?.[id],raw=st?.brambory,cooked=st?.pecene??0;if(!good(raw)||raw<1||!good(cooked)||!Number.isSafeInteger(cooked+1)||!keepsSeed(s))return false;
   st.brambory=raw-1;st.pecene=cooked+1;c.veraCookDay=s.day;return true;}

@@ -73,6 +73,9 @@
     const ob = $('.designer-orderable'), ol = $('.designer-orders'), oBox = $('.designer-order'); ob.textContent = ''; ol.textContent = '';
     const orderable = model.orderable || [], orders = model.orders || []; oBox.hidden = !orderable.length && !orders.length && !model.orderNote;
     if (model.orderNote && !orderable.length) ob.append(el('small', 'designer-empty', esc(model.orderNote)));
+    $('.designer-order-title').textContent = model.makers ? 'Objednat výrobu' : 'Objednat u Marty'; let mk = $('.designer-makers');
+    if (!mk) { mk = el('div', 'designer-makers', ''); mk.setAttribute('role', 'group'); mk.setAttribute('aria-label', 'Kdo kus vyrobí'); $('.designer-order-title').after(mk); }
+    mk.hidden = !model.makers; mk.innerHTML = model.makers ? '<span>Vyrobí:</span>' + model.makers.map(w => `<button type="button" data-a="maker" data-who="${esc(w.id)}" aria-pressed="${model.maker === w.id}">${esc(w.name)}</button>`).join('') : '';
     for (const o of orderable) {
      const b = el('button', 'designer-card order', `<b>${esc(o.name || o.type)}</b><span>${(cat(o.type).cells || [1, 1]).join('×')} · ${esc(o.costText || '')}</span>`);
      b.type = 'button'; b.dataset.order = o.type; b.setAttribute('role', 'option'); const on = selId == null && orderSel && selType === o.type; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.classList.toggle('on', on); ob.append(b);
@@ -86,12 +89,12 @@
     else { const [w, d] = cellsOf(type, rot); info = `${it ? 'Položeno' : 'Vybráno'}: ${tn} · ${w}×${d} · otočení ${(rot % 4) * 90}°${cell ? ` · buňka ${cell.col + 1}, ${cell.row + 1}` : ' · klepni na plošinu'}${cat(type).hugsTrunk ? ' · objímá kmen: kmen musí stát v oblouku, kus se přichytí k nejbližší platné poloze' : ''}`; }
     if (onSelect) onSelect({type: it ? (it.fixed ? null : it.type) : selType, id: selId, rot, fixed: !!(it && it.fixed), order: orderSel && selId == null});
     $('.designer-info').textContent = info; $('.designer-help').hidden = !!type || empty;
-    btn('place').disabled = !(cell && type && preview && preview.ok); btn('place').textContent = orderSel && selId == null ? 'Objednat u Marty' : 'Umístit';
+    btn('place').disabled = !(cell && type && preview && preview.ok); btn('place').textContent = orderSel && selId == null ? (selType !== 'planter' && model.maker === 'jirka' ? 'Objednat u Jirky' : 'Objednat u Marty') : 'Umístit';
     btn('rotate').disabled = !type || !!(it && it.fixed && !it.rotatable);
     btn('remove').disabled = selId == null || !!(it && it.fixed);
     // střecha: stav, důvod a tlačítko (pěstební plošina ji nemá a řekne proč)
     const rf = model.roof, rb = btn('roof'), rbox = $('.designer-roof'); rbox.hidden = !rf; rb.hidden = true;
-    if (rf) { $('.designer-roof-state').textContent = !rf.allowed ? rf.reason : rf.built ? 'Plátěná střecha stojí.' : (rf.canBuild ? 'Bez střechy. Plošinu a postel ochrání před deštěm.' : 'Bez střechy. ' + (rf.reason || ''));
+    if (rf) { $('.designer-roof-state').textContent = !rf.allowed ? rf.reason : rf.built ? (rf.part ? 'Plátěná střecha kryje část, nad kterou není patro; zbytek kryje plošina nad ní.' : 'Plátěná střecha stojí.') : (rf.canBuild ? (rf.part ? 'Bez střechy. Část kryje patro nad ní, plachta dokryje zbytek.' : 'Bez střechy. Plošinu a postel ochrání před deštěm.') : 'Bez střechy. ' + (rf.reason || ''));
      rb.hidden = !rf.allowed || rf.built; rb.textContent = rf.label || 'Postavit střechu'; rb.disabled = !rf.canBuild; rbox.dataset.state = !rf.allowed ? 'no' : rf.built ? 'built' : 'free'; }
    };
 
@@ -121,12 +124,13 @@
      const r = (onApply && onApply({op: 'roof', deck: model.deck.id})) || {ok: true};
      say(r.ok ? 'Střecha stojí. Plátno se ukáže průsvitně, ať vidíš, co je pod ním.' : (r.reason || 'Střechu tu postavit nejde.'), r.ok ? 'ok' : 'bad'); render(); return;
     }
+    if (a === 'maker') { const r = (onApply && onApply({op: 'maker', who: b.dataset.who})) || {ok: true}; say(r.maker === 'jirka' ? 'Nové objednávky vyrobí Jirka u kozlíku; nainstaluje je Marta.' : 'Nové objednávky vyrobí Marta.', 'ok'); render(); return; }
     if (a === 'rotate') { const fx = selId != null && (itemById(selId) || {}).fixed; rot = (rot + 1) % (fx ? 2 : 4); if (cell) runPreview(); render(); return; }
     if (a === 'place') {
      const cmd = cmdFor(); if (!cmd) return;
      const r = (onApply && onApply(cmd)) || {ok: true};
      if (!r.ok) { preview = r; say(r.reason || 'Tohle nejde.', 'bad'); render(); return; }
-     say(cmd.op === 'order' ? 'Objednáno. Marta kus vyrobí, dojde sem a nainstaluje ho; místo je zatím vyhrazené.' : 'Hotovo, kus stojí na plošině.', 'ok'); cell = null; preview = null; rot = 0; if (onPreview) onPreview(null);
+     say(cmd.op === 'order' && cmd.type === 'planter' ? (r.moved ? 'Záhonek je na novém místě.' : 'Místo pro záhonek je vybrané. Marta ho tu postaví, až bude hlína a 2 prkna, nebo ho postav sám.') : cmd.op === 'order' && cmd.maker === 'jirka' ? 'Objednáno. Jirka kus vyrobí u kozlíku, Marta ho sem pak nainstaluje; místo je zatím vyhrazené.' : cmd.op === 'order' ? 'Objednáno. Marta kus vyrobí, dojde sem a nainstaluje ho; místo je zatím vyhrazené.' : 'Hotovo, kus stojí na plošině.', 'ok'); cell = null; preview = null; rot = 0; if (onPreview) onPreview(null);
      render(); return;
     }
     if (a === 'cancel-order') { const r = (onApply && onApply({op: 'cancelOrder', id: b.dataset.id})) || {ok: true}; say(r.ok ? 'Objednávka zrušena.' : (r.reason || 'Zrušit to nejde.'), r.ok ? 'ok' : 'bad'); render(); return; }

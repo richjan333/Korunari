@@ -12,11 +12,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs');const {chromium
   const step=()=>{const s=__t.s(),ax=gx-s.x,az=gz-s.z,n=Math.hypot(ax,az),end=n<r?'ok':performance.now()-t0>ms?'timeout':0;const dx=end?0:(.786*ax-.618*az)/n,dz=end?0:(.618*ax+.786*az)/n;set('KeyD',dx>.38);set('KeyA',dx<-.38);set('KeyS',dz>.38);set('KeyW',dz<-.38);if(end)done([end,+s.x.toFixed(2),+s.z.toFixed(2)]);else requestAnimationFrame(step);};step();}),[x,z,r,ms]);
  const path=async(pts,name)=>{for(const [x,z] of pts){const r=await walk(x,z);assert.equal(r[0],'ok',`${name}: zasekl jsem se u ${r[1]},${r[2]} cestou na ${x},${z}`);}};
  const btn=n=>p.getByRole('button',{name:n,exact:true}),F=await p.evaluate(()=>({forest:Scrap.FOREST,trails:ForestLayout.TRAILS.map(t=>t[0]),world:ForestLayout.WORLD})),pos=Object.fromEntries(F.forest.map(x=>[x.id,[x.pos[0],x.pos[2]]]));
- if((await read()).level===1){await walk(-1.42,-.95,.4);await btn('Slézt dolů').click();await p.waitForFunction(()=>__t.s().level===0&&!__t.s().climbing,null,{timeout:15000});}
+ if((await read()).level===1){await btn('Slézt dolů').click();await p.waitForFunction(()=>__t.s().level===0&&!__t.s().climbing,null,{timeout:15000});}
  // nabídka cesty míří na nové místo
  const opts=await p.evaluate(()=>[...document.querySelectorAll('#campaign-goal option')].map(o=>o.textContent).filter(t=>/Východní les/.test(t)));assert.equal(opts.length,4);
  await p.evaluate(()=>{__t.s().sytost=80;});
- const START=[[-1.4,3],[2.5,8],[6,13],[10,16],...F.trails[0].slice(0,5)],back=a=>[...a].reverse();
+ const START=[[-.7,2.4],[2.5,8],[6,13],[10,16],...F.trails[0].slice(0,5)],back=a=>[...a].reverse();
  const use=async(id)=>{const x=F.forest.find(q=>q.id===id),b=await read();await btn(x.verb).click({timeout:8000});await p.waitForFunction(i=>__t.s().d2.les?.[i]===5,id,{timeout:5000});const n=await read();for(const [k,v] of Object.entries(x.loot))assert.equal((n.inv[k]||0)-(b.inv[k]||0),v,`${id} ${k}`);assert.ok(n.syt-b.syt<=(x.eat||0)-x.hunger+.01&&n.syt-b.syt>(x.eat||0)-x.hunger-2,`${id} sytost ${n.syt-b.syt}`);await p.waitForTimeout(300);assert.equal(await btn(x.verb).count(),0,id+': podruhé nic');if(SHOTS)await p.screenshot({path:`${SHOTS}/les-${id}.png`});console.log('místo',id,'hotovo',JSON.stringify([n.x.toFixed(1),n.z.toFixed(1)]));};
  const t0=Date.now();
  await path(START,'na mýtinu');await path([pos.boruvky],'boruvky');await use('boruvky');
@@ -27,7 +27,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');const {chromium
  // východní hranice světa
  const edge=await walk(60,24,.5,5000);assert.equal(edge[0],'timeout');assert.ok(edge[1]<=F.world[2]+.001,'hranice '+edge);
  await path([pos.posed,...F.trails[1].slice(1,5),pos.koryto],'koryto');await use('koryto');
- await path([...F.trails[1].slice(4)],'zpět k potoku');await path([...back(F.trails[1]).slice(3,-1),F.trails[1][0],...back(F.trails[0]).slice(1),[10,16],[6,13],[2.5,8],[-1.42,1.9]],'domů');
+ await path([...F.trails[1].slice(4)],'zpět k potoku');await path([...back(F.trails[1]).slice(3,-1),F.trails[1][0],...back(F.trails[0]).slice(1),[10,16],[6,13],[2.5,8],[-.73,1]],'domů');
  const inv=(await read()).inv;await p.locator('#gear').click();await p.locator('#saveGame').click();await open();await p.locator('#gear').click();await p.locator('#loadGame').click();await p.waitForFunction(()=>__t.s().d2.les?.koryto===5,null,{timeout:8000});const l=await read();assert.deepEqual(Object.keys(l.les).sort(),['autobus','boruvky','koryto','posed']);assert.equal(l.inv.klady,inv.klady);
  assert.deepEqual(errors,[]);console.log('OK čtyři místa klávesami tam a zpět, hranice, autobus, uložení;',Math.round((Date.now()-t0)/1000),'s');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

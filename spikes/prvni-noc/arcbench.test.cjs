@@ -8,10 +8,10 @@ const give=(s,t,n=1)=>{const st=s.d2.furnishing.stock;st[t]=(st[t]||0)+n;};
 const place=(s,deck,col,row,rot=0)=>C.applyFurniture(s,{op:'place',type:'arcbench',deck,col,row,rot});
 const check=(s,deck,col,row,rot=0)=>C.checkFurniture(s,{op:'place',type:'arcbench',deck,col,row,rot});
 const valid=(s,deck)=>{const dk=B.decks[deck],cols=Math.floor((dk.rect[2]-dk.rect[0])/.5),rows=Math.floor((dk.rect[3]-dk.rect[1])/.5),o=[];for(let r=0;r<4;r++)for(let c=0;c<cols;c++)for(let w=0;w<rows;w++)if(check(s,deck,c,w,r).ok)o.push([c,w,r]);return o;};
-test('Katalog a výroba: lavice je v katalogu, má cenu, popisek a projekt pro Martu; patří jen na boční smrky',()=>{
- a.ok(C.catalog.arcbench);a.match(C.catalog.arcbench.name,/Lavice/);a.deepEqual(C.catalog.arcbench.allowed,['west','far']);a.ok(C.labels['make:arcbench']&&C.projects['make:arcbench']&&C.martaNames['make:arcbench']);
+test('Katalog a výroba: lavice je v katalogu, má cenu, popisek a projekt pro Martu; jde na každou plošinu, ale jen kolem kmene',()=>{
+ a.ok(C.catalog.arcbench);a.match(C.catalog.arcbench.name,/Lavice/);a.ok(['west','far','player','workshop','marta','garden'].every(d=>C.fitsDeck('arcbench',d)));a.ok(C.labels['make:arcbench']&&C.projects['make:arcbench']&&C.martaNames['make:arcbench']);
  const s=mk();a.ok(C.assign(s,'make:arcbench'));a.ok(C.can(s,'make:arcbench'));
- give(s,'arcbench',3);for(const deck of ['garden','player','workshop','marta'])a.match(check(s,deck,0,0).reason,/nepatří|nelze/,deck);
+ give(s,'arcbench',3);for(const deck of ['garden','player','workshop','marta'])a.doesNotMatch(check(s,deck,0,0).reason||'',/nepatří/,deck);
 });
 test('Tvar: 5 buněk, každé otočení jiné, výřez 2×2 vždy v jednom rohu rámečku 3×3',()=>{
  const seen=new Set();for(let r=0;r<4;r++){const sc=C.shapeCells('arcbench',r);a.equal(sc.length,5);a.equal(new Set(sc.map(String)).size,5);seen.add(sc.map(String).sort().join('|'));

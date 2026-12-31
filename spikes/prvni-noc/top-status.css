@@ -36,6 +36,7 @@ body.designer-open #top-status,body.wires-open #top-status,body.beams-open #top-
  .settlement-row b,#left-hud .top-status-item b{font:700 13px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums}
  .settlement-row.unavailable{color:#a5aa9a}
  #left-hud .mission,#left-hud #build-need,#left-hud #power-hud{position:static;width:auto;transform:none;margin-top:16px;padding:12px 0 0;border:0;border-top:1px solid var(--hud-rule);border-radius:0;background:none;box-shadow:none;white-space:normal}
+ #left-hud .mission{margin-top:0;padding-top:0;border-top:0;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--hud-rule)}
  #left-hud #objective{font-size:19px;margin:6px 0}
  #left-hud .mission .d2say{margin:0 0 10px;padding-left:8px;border-left:2px solid var(--gold);color:var(--ink)}
  #left-hud .mission .d2say b{margin-right:5px;color:var(--gold)}
@@ -46,7 +47,8 @@ body.designer-open #top-status,body.wires-open #top-status,body.beams-open #top-
  #left-hud #camera-controls small{align-self:center;text-shadow:none}
  body.status-bar-ready #left-hud #top-status{position:static;display:block;padding-block:11px max(11px,env(safe-area-inset-bottom));background:none;border:0;border-top:1px solid var(--hud-rule);pointer-events:auto}
  #left-hud .top-status-label{letter-spacing:0;text-transform:none;font-size:13px}
- #left-hud #campaign-nav{position:absolute;display:block;visibility:visible;left:calc(100% - 1px);right:auto;top:auto;bottom:0;width:var(--hud-menu);max-width:none}
+ #left-hud #campaign-nav{position:absolute;display:block;visibility:visible;left:calc(100% - 1px);right:auto;top:auto;bottom:0;width:var(--hud-width);max-width:none}
+ #left-hud #campaign-nav:has(#campaign-menu[open]){width:var(--hud-menu)}
  #left-hud #campaign-menu{position:relative;width:100%;background:var(--hud-face);border:1px solid var(--hud-key);border-left:0;border-radius:0;color:#f2e9d3}
  #left-hud #campaign-menu>summary{min-height:44px;border:0;padding:0 16px}
  #left-hud #campaign-menu[open]>summary{color:#f4bd60}

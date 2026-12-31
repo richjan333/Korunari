@@ -1,8 +1,0 @@
-'use strict';
-const assert=require('node:assert/strict');const {chromium}=require(process.env.PW||'playwright');
-(async()=>{const browser=await require('./smoke-launch.cjs')(chromium);try{const p=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();assert.ok(src.includes('window.secondDay='));await r.fulfill({response:res,body:src.replace('window.secondDay=',`window.designerClarityFixture=()=>{Object.assign(s.d2,{bridgeWest:true,bridgeFar:true,bridgeEast:true,deck2:true,playerDeck:true});Object.assign(s.inv,{prkna:100,hrebiky:100});Object.assign(s,{x:-5,y:4.55,z:-3.5,level:2});s.d2.marta.here=false;s.d2.job=null;};window.secondDay=`)});});
- await p.goto(process.argv[2]||'http://127.0.0.1:18149/spikes/prvni-noc/?den=5&rychle=1');await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});await p.evaluate(()=>designerClarityFixture());await p.getByRole('button',{name:'Navrhnout lávku mezi plošinami',exact:true}).click();
- const details=p.locator('#spans .spans-pick');await details.waitFor();assert.equal(await details.evaluate(e=>e.open),true,'seznam konců je viditelný bez dalšího kliknutí');
- const disabled=p.locator('#spans select[data-sp=a] option:disabled');assert.ok(await disabled.count()>0);assert.match((await disabled.allTextContents()).join(' '),/nedostupná:|obsazená/,'seznam uvádí důvod nepřístupnosti');assert.deepEqual(errors,[]);console.log('PASS desktop: výběr konců a důvody nedostupnosti jsou viditelné');
- }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1;});

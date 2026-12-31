@@ -12,7 +12,7 @@
  const NAMES={prkna:'prkna',hrebiky:'hřebíky',plachty:'plachta'};
  const SOURCE={prkna:'prkna řeže Marta z klád',hrebiky:'hřebíky jsou na šrotu u rezavého plotu',plachty:'plachta je na šrotu u rezavého plotu'};
  // Cesta do města začíná na východním okraji mapy za potokem, ošetřovna visí na předním okraji dílny.
- const SITES={depotRoad:[14.2,0,-2.6],infirmary:[-2.02,2.96,-.8]};
+ const SITES={depotRoad:[14.2,0,-2.6],infirmary:[-1.9,3.2,-.7]};
  const labels={road:'Cesta ke skladu na kraji města',resume:'Pokračovat ve výpravě do skladu',build:'Postavit ošetřovnu (6 prken, 4 hřebíky, 1 plachta)'};
  const GEAR=['food','light','bag'],STEPS=['gate','hall','past'];
  const DOORS=[{id:'office',text:'Kancelář u oken: světlo a teplo',miss:'V kanceláři jsou jen vybledlé kalendáře a sluncem rozpraskané lahvičky.'},

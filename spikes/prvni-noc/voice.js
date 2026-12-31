@@ -42,14 +42,13 @@
  const broadcast=(q,day)=>q.start!==null&&q.stage<3&&day>=q.start&&(day-q.start)%EVERY===0;
 
  // Kam se dá anténa upevnit: kmen u každé postavené paluby a ze země i volné smrky na mýtině. at = místo, kde má hráč stát.
- function mounts(s){const d=s?.d2,out=[];if(!obj(d))return out;const T=TREES(),BL=req('./base-layout.js','BaseLayout'),TD=req('./tree-decks.js','TreeDecks');
+ function mounts(s){const d=s?.d2,out=[];if(!obj(d))return out;const T=TREES();
   const add=(id,level,y,rect,tree)=>{const t=typeof tree==='string'?T.tree(tree):T.list().find(q=>Math.hypot(q.x-tree[0],q.z-tree[1])<.05);if(!t)return;
    const cx=(rect[0]+rect[2])/2,cz=(rect[1]+rect[3])/2,L=Math.hypot(cx-t.x,cz-t.z),ux=L>.05?(cx-t.x)/L:0,uz=L>.05?(cz-t.z)/L:1,k=t.r+.6,fit=(v,a,b)=>Math.max(a+.3,Math.min(b-.3,v));
    out.push({id,tree:t.id,name:t.name,level,y,x:t.x,z:t.z,signal:signalAt(y),at:[fit(t.x+ux*k,rect[0],rect[2]),y,fit(t.z+uz*k,rect[1],rect[3])]});};
-  for(const b of BL.list){if(b.key&&!d[b.key]||b.level===2&&d.martaHome)continue;
-   const v=b.level===2?TD.martaView?.(s):null;add(b.id,b.level,b.y,v?.ok?v.rect:b.rect,v?.ok?'mid:2':b.tree);}
-  for(const v of TD.view(s))if(!v.span||v.span==='ready')add(v.id,v.level,v.y,v.rect,v.tree);
-  try{for(const v of req('./tree-expedition.js','TreeExpedition').viewAll(s))if(v.built)add(v.id,v.level,3.3,v.rect,v.tree.id);}catch(_){/* neúplný save */}
+  const PL=req('./platforms.js','Platforms');
+  if(!s.world){const b=req('./base-layout.js','BaseLayout').decks.workshop;add(b.id,1,b.y,b.rect,b.tree);} // stav bez světa plošin (jen testy pravidel)
+  else for(const v of PL.all(s))if(v.state==='built')for(const q of v.supports)add(v.id+(q===v.supports[0]?'':':'+q.tree),v.n,v.y,v.rect,q.tree);
   for(const t of T.list())if(t.id!=='main'&&t.z>-6.5)out.push({id:'zem:'+t.id,tree:t.id,name:t.name,level:0,y:0,x:t.x,z:t.z,signal:1,at:[t.x,0,t.z+t.r+.7]});
   return out;}
  // Nejbližší kmen, na který hráč právě dosáhne.

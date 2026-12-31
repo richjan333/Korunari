@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const C=require('./campaign.js');
+assert.deepEqual(C.logPiles.slice(0,3),[[5.2,0,3],[-5.2,0,7.3],[1,0,7.4]]);
+assert.ok(C.logPiles.length>=6);
+const s={day:3,inv:{},d2:{...C.fresh(),piles:[0,2,6],marta:{}}};
+C.migrate(s);
+assert.deepEqual(s.d2.piles,[0,2,6,6,6,6]);
+C.migrate(s);
+assert.deepEqual(s.d2.piles,[0,2,6,6,6,6]);
+for(const bad of [[null,2,6],[-1,2,6],[1.5,2,6],[7,2,6],{},[1,2,3,4,5,6,0]]) assert.equal(C.validPiles(bad),false);
+const short={day:3,inv:{},d2:{...C.fresh(),piles:[0],marta:{}}};C.migrate(short);assert.deepEqual(short.d2.piles,[0,0,0,6,6,6]);
+const current={day:3,inv:{},d2:{...C.fresh(),piles:[0,1,2,0,3,4],marta:{}}};C.migrate(current);assert.deepEqual(current.d2.piles,[0,1,2,0,3,4]);
+const overnight={day:3,stage2:'d3day',zdravi:100,sytost:75,inv:{klady:7,prkna:2},d2:{...C.fresh(),piles:[0,2,6],marta:{here:false,level:0}}};
+C.migrate(overnight);assert.deepEqual(overnight.d2.piles,[0,2,6,6,6,6]);
+assert.equal(C.endDayEarly(overnight,true),true);C.tick(overnight,.01,true);assert.equal(overnight.stage2,'d3night');assert.ok(C.use(overnight,'sleep'));C.tick(overnight,3,true);
+assert.equal(overnight.day,4);assert.deepEqual(overnight.d2.piles,[6,6,6,6,6,6]);assert.deepEqual(overnight.inv,{klady:7,prkna:2},'nightly replenishment must not alter carried inventory');
+console.log('log pile migration and overnight refill ok');

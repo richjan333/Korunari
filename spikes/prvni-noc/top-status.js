@@ -58,7 +58,7 @@
   function layout(){
    if(desktop.matches){
     frame.querySelector('.hud-brand').append(gear);
-    scroll.append(mission,need,power);tools.append(camera);frame.append(nav);rail.append(bar);
+    scroll.prepend(mission);scroll.append(need,power);tools.append(camera);frame.append(nav);rail.append(bar);
    }else{
     for(const [node,anchor] of origins)anchor.after(node);
     document.body.append(bar);

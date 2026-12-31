@@ -8,9 +8,9 @@ const place=(s,type,deck='workshop',skip=0)=>{const st=s.d2.furnishing.stock;st[
  for(let r=0;r<Math.floor((dk.rect[3]-dk.rect[1])/.5);r++)for(let c=0;c<Math.floor((dk.rect[2]-dk.rect[0])/.5);c++)for(const rot of [0,1]){const cmd={op:'place',type,deck,col:c,row:r,rot};if(C.checkFurniture(s,cmd).ok&&k--<=0)return C.applyFurniture(s,cmd).id;}throw new Error('nevešlo se '+type);};
 const conn=(s,x,y)=>{const r=W.apply(s,{op:'connect',a:x,b:y});if(!r.ok)throw new Error(r.reason);return r;};
 const night=s=>{s.stage2='d5night';return s;},day=s=>{s.stage2='d5day';return s;};
-test('Katalog a výroba: solární panel, větrná turbína a baterie mají ceny, patří jen na obytné plošiny a jdou vyrobit až po vodním kole',()=>{
+test('Katalog a výroba: solární panel, větrná turbína a baterie mají ceny, patří na kteroukoli plošinu a jdou vyrobit až po vodním kole',()=>{
  for(const [t,cost] of [['solar',{prkna:1,soucastky:2}],['turbine',{prkna:2,hrebiky:3,soucastky:3}],['battery',{prkna:1,hrebiky:2,soucastky:2}]]){
-  a.ok(C.catalog[t],t);a.deepEqual(C.catalog[t].cost,cost);a.ok(!C.catalog[t].allowed.includes('garden'));a.equal(C.catalog[t].requires,'wheel');a.ok(C.labels['make:'+t]);
+  a.ok(C.catalog[t],t);a.deepEqual(C.catalog[t].cost,cost);a.ok(C.fitsDeck(t,'garden'));a.equal(C.catalog[t].requires,'wheel');a.ok(C.labels['make:'+t]);
   const s=mk({},{soucastky:9});a.equal(C.can(s,'make:'+t),true);s.d2.wheel=false;a.equal(C.can(s,'make:'+t),false,'bez kola ne');const p=mk({},{soucastky:1});a.equal(C.can(p,'make:'+t),false,'chybí součástky');}
  a.match(C.labels['make:solar'],/součástk/i);
 });

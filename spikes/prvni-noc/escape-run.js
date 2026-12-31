@@ -3,48 +3,49 @@
 // Čistá pravidla bez DOM; kresbu rekvizit dělá props(), titulek say(). Rozmístění lesa (a tím staré savy) se nemění:
 // trasa vede mezerami mezi stávajícími stromy, závora z padlých kmenů existuje jen první den.
 (() => {
- const VERSION = 3;
- // Body trasy [x, y, z]; start, run1, run2 a escape jsou body z platform.js.
- const points = {utek0: [-27, 0, 23], u1: [-16, 0, 24.4], zavora: [-14.9, 0, 26.3], u2: [-14.4, 0, 30], u3: [-13.4, 0, 33.2], u4: [-5.5, 0, 34.1], u5: [-3.3, 0, 38.3], ukryt: [2.1, 0, 39.65], u6: [3.6, 0, 41.6], u7: [8.5, 0, 40.6],
-  k1: [14.4, 0, 40.4], k2: [13.7, 0, 36.7], z1: [-7.9, 0, 27.3], z2: [-11.3, 0, 24.2], z3: [-10.6, 0, 20.7], z4: [-7.5, 0, 20.5], z5: [-6.1, 0, 22.4],
-  u8: [3.5, 0, 32.5], y1: [-1.9, 0, 33.9], y2: [-3.3, 0, 31.4], u9: [-3.9, 0, 26.7], u10: [-4.2, 0, 22.4], u11: [1.9, 0, 19.1], u12: [6, 0, 21], u13: [13.5, 0, 20.4]};
- const route = ['u1', 'zavora', 'u2', 'u3', 'u4', 'u5', 'ukryt', 'u6', 'u7', 'k1', 'k2', 'start', 'u8', 'y1', 'y2', 'u9', 'z1', 'z2', 'z3', 'z4', 'z5', 'u10', 'u11', 'u12', 'run1', 'u13', 'run2', 'escape'];
+ const VERSION = 4;
+ // Body trasy [x, y, z]; start, run1, run2 a escape jsou body z platform.js. Jeden velký oblouk bez prudkých otoček:
+ // na severovýchod přes závoru, kolem úkrytu a obloukem zpět k mýtině. Pravidla plynulosti hlídá escape-menu.test.cjs.
+ const points = {utek0: [-27, 0, 23], u1: [-21.5, 0, 25], zavora: [-17.9, 0, 27], u2: [-15.3, 0, 29.4], u3: [-12, 0, 32.2], u4: [-8, 0, 35], u5: [-3.2, 0, 37.9], ukryt: [2.6, 0, 40.5],
+  u6: [4.8, 0, 40.9], u7: [7.2, 0, 40.1], k1: [8.9, 0, 38.2], k2: [9.9, 0, 35.6], u8: [12.3, 0, 20], u9: [10.3, 0, 17]};
+ const route = ['u1', 'zavora', 'u2', 'u3', 'u4', 'u5', 'ukryt', 'u6', 'u7', 'k1', 'k2', 'start', 'run1', 'u8', 'u9', 'run2', 'escape'];
  const base = {start: [10.5, 0, 32.5], run1: [13, 0, 23], run2: [7.5, 0, 14], escape: [2, 0, 6]}, WORLD_Z = 43, REACH = 1.6;
  const at = k => route.indexOf(k), allPoints = pts => ({...base, ...points, ...pts});
  // Závora: dva kmeny mezi dvěma stromy. Kratší a nebezpečnější je přelézt (držet akci), delší je oběhnout.
- const BAR = {a: [-19.7, 28.5], m: [-15.2, 27.7], b: [-11.3, 27.35], r: .36, climb: 1.4, reach: 1.7};
+ const BAR = {a: [-19.7, 28.5], m: [-15.2, 27.7], b: [-11.3, 27.35], r: .36, climb: 1.4, reach: 1.7, along: .8};
  const barZ = x => { const [p, q] = x < BAR.m[0] ? [BAR.a, BAR.m] : [BAR.m, BAR.b]; return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]); };
- // Hlídka: projde kolem úkrytu a zmizí na západ. safe = kde tě za kmenem nevidí, sight = na kolik metrů vidí mimo úkryt.
- const HIDE = {trigger: 6.5, safe: 1.15, grace: 2.8, sight: 7.5, max: 9}, PATROL = [[10.6, 38.8], [4, 36.2], [.6, 35], [-3.4, 33.2], [-9.5, 31.4], [-16, 31]], PATROL_SPEED = 1.9;
- const BAG = [-8.6, 0, 35.2];
+ // Hlídka: projde uvnitř oblouku kolem úkrytu a zmizí na západ, směr dalšího běhu nechává volný. safe = kde tě za kmenem nevidí, sight = na kolik metrů vidí mimo úkryt.
+ const HIDE = {trigger: 8, safe: 1.15, grace: 3.2, sight: 9, max: 9}, PATROL = [[8.2, 32.6], [4, 32.8], [-.6, 35.1], [-3.4, 34.2], [-10, 33.4], [-16, 31]], PATROL_SPEED = 1.9;
+ const BAG = [-8.7, 0, 32.4];
  const events = [
   {id: 'start', near: [-27, 23, 9], text: 'Včera mi ten člověk od vedle ještě mával.'},
-  {id: 'zavora', near: [-14.9, 26.3, 3.4], text: 'Padlé kmeny! Přelézt, nebo oběhnout?'},
-  {id: 'batoh', near: [-8.8, 33.7, 2.6], text: 'Něčí batoh. Nikdo se pro něj nevrátil.', look: 1.3},
+  {id: 'zavora', near: [-17.9, 27, 2.4], text: 'Padlé kmeny! Přelézt, nebo oběhnout?'},
+  {id: 'batoh', near: [-10.4, 33.4, 1.9], text: 'Něčí batoh. Nikdo se pro něj nevrátil.', look: 1.3},
+  {id: 'ticho', near: [2.6, 40.5, .9], text: 'Ticho. Ani jeden pták.'},
   {id: 'krysy', wake: -3, text: 'Někdo tam křičí… Krysy! S nimi ta horečka přišla.', sound: 'howl', look: .7},
-  {id: 'ticho', near: [-4.2, 22.4, 2.6], text: 'Ticho. Ani jeden pták.'},
-  {id: 'stromy', near: [4, 20, 2.4], text: 'Špatně lezou. Nahoře mám šanci.'},
+  {id: 'stromy', near: [10.8, 31.3, 1.6], text: 'Špatně lezou. Nahoře mám šanci.'},
   {id: 'kapradi', wake: -2, text: 'Další, v kapradí!', sound: 'bark'},
-  {id: 'svetlo', near: [7.5, 14, 3.4], text: 'Mezi stromy je světlo. Tam!'}];
+  {id: 'svetlo', near: [6.1, 12, 1.8], text: 'Mezi stromy je světlo. Tam!'}];
  const say1 = {prelez: 'Zůstali za kmeny. Neumí lézt!', hlidka: 'Jdou naproti! Za kmen a ani se nehnout.', pryc: 'Přešli. Teď!', videli: 'Vidí mě! Běž!'};
  // Úseky, od kterých se po dopadení pokračuje; from = směr, odkud běží pronásledovatelé.
- const sections = [{leg: 0, p: 'utek0', from: [-1, .05]}, {leg: at('u3'), p: 'u2', from: [-.1, -1]}, {leg: at('u7'), p: 'u6', from: [-.75, -.65]}, {leg: at('u9'), p: 'u8', from: [1, .1]}, {leg: at('u12'), p: 'u11', from: [-.8, .6]}, {leg: at('run2'), p: 'run1', from: [-1, .1]}];
+ const sections = [{leg: 0, p: 'utek0', from: [-1, .05]}, {leg: at('u3'), p: 'u2', from: [-.6, -.8]}, {leg: at('u7'), p: 'u6', from: [-1, -.2]}, {leg: at('run1'), p: 'start', from: [-.2, 1]}, {leg: at('u8'), p: 'run1', from: [-.2, 1]}];
  const mob = (id, x, z, extra) => ({id, x, z, heading: 1.5, bite: .6, ...extra});
  const intro = () => ({mode: 'chase', trasa: VERSION, leg: 0, check: 0, atClearing: false, escapeLeadGained: false, searchTime: 0, sleepTime: 0, seen: [], look: 0, crouch: 0,
   climb: 0, climbed: false, hide: {state: 'idle', t: 0}, trail: [], trail0: 0,
-  // −2 a −3 čekají stranou a vyrazí, až hráč proběhne kolem (wait)
-  rats: [mob(-1, -30.2, 22.4, {hp: 2}), mob(-2, 16, 18.6, {hp: 2, wait: true}), mob(-3, 9.3, 35.4, {hp: 2, wait: true})],
+  // −2 a −3 čekají na vnější straně oblouku a vyrazí, až hráč probíhá kolem (wait) – skončí mu za zády, ne v cestě
+  rats: [mob(-1, -30.2, 22.4, {hp: 2}), mob(-2, 18, 19.5, {hp: 2, wait: true}), mob(-3, 15.4, 37.2, {hp: 2, wait: true})],
   zombies: [mob(0, -29.8, 24.2), mob(1, -30.6, 23.4)]});
- // Další úsek: přeskočí pár vynechaných bodů (klikatá trasa se místy vrací blízko sebe, proto jen AHEAD napřed) a konec trasy
- // pustí vždy; za úkryt až po hlídce – nebo když hráč opravdu doběhl dál.
- const AHEAD = 5;
- function advance(leg, x, z, pts, i) { const P = allPoints(pts), last = route.length - 1, hide = at('ukryt'), n = Math.max(0, Math.min(last, leg | 0));
-  for (let k = last - 1; k >= n; k--) { const p = P[route[k]]; if (Math.hypot(x - p[0], z - p[2]) >= REACH || (k > n + AHEAD && k < at('run1'))) continue;
-   if (i && i.hide.state === 'go' && n <= hide && k > hide && Math.hypot(x - points.ukryt[0], z - points.ukryt[2]) < 3) continue;
-   if (k === hide && i && i.hide.state !== 'done') return hide; return k + 1; } return n; }
+ // Další úsek: trasa se nikde nevrací k sobě, takže stačí nejbližší úsek k hráči (nebo dosažený bod) a nikdy zpět. Kdo závoru oběhne
+ // nebo si oblouk zkrátí, toho značka neposílá nazpátek. Za úkryt až po hlídce – nebo když hráč opravdu doběhl dál.
+ function advance(leg, x, z, pts, i) { const P = allPoints(pts), last = route.length - 1, hide = at('ukryt'), n = Math.max(0, Math.min(last, leg | 0)); let best = n, bd = 1e9;
+  for (let k = n; k <= last; k++) { const a = P[k ? route[k - 1] : 'utek0'], b = P[route[k]], ux = b[0] - a[0], uz = b[2] - a[2], f = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[2]) * uz) / (ux * ux + uz * uz))), d = Math.hypot(a[0] + ux * f - x, a[2] + uz * f - z);
+   if (d < bd - 1e-6) { bd = d; best = k; } }
+  while (best < last && Math.hypot(x - P[route[best]][0], z - P[route[best]][2]) < REACH) best++;
+  if (i && i.hide.state !== 'done' && n <= hide && best > hide && Math.hypot(x - points.ukryt[0], z - points.ukryt[2]) < 3) return hide;
+  return best; }
  const speed = (rat, id, dist) => dist > 15 ? 4.5 : rat ? (id < -1 ? 3.3 : 2.45) : id > 1 ? 2.4 : 1.55;
  const ratSide = r => r.id < -1;
- // Stopa hráče: pronásledovatelé běží po ní, nezkracují si klikatou trasu lesem napříč.
+ // Stopa hráče: pronásledovatelé běží po ní, nenadbíhají mu napříč obloukem.
  function track(i, x, z) { const t = i.trail, e = t[t.length - 1]; if (e && Math.hypot(x - e[0], z - e[1]) < 1.1) return; t.push([+x.toFixed(2), +z.toFixed(2)]); if (t.length > 60) { t.shift(); i.trail0++; } }
  // Kam a jak rychle se nakažený nebo krysa právě pohne; null = stojí.
  function pursue(i, m, rat, x, z) { const dist = Math.hypot(x - m.x, z - m.z);
@@ -58,7 +59,7 @@
  const active = m => !m.wait && !m.stuck && !m.patrol;
  // Závora: hold = hráč drží akci. Vrací polohu při přelézání, jinak null.
  const nearBar = (i, x, z) => !i.climbed && x > BAR.a[0] + 1.2 && x < BAR.b[0] - 1.2 && barZ(x) - z > 0 && barZ(x) - z < BAR.reach;
- function climb(i, x, z, hold, dt) { if (!i.climb && !(hold && nearBar(i, x, z))) return null;
+ function climb(i, x, z, hold, dt) { if (!i.climb && !(hold && nearBar(i, x, z))) return null; if (hold) x += BAR.along * dt / BAR.climb; // šikmo ve směru běhu
   if (!i.climb) i.climbZ = z; i.climb = hold ? Math.min(1, i.climb + dt / BAR.climb) : 0; const f = i.climb, b = barZ(x);
   if (f >= 1) { i.climb = 0; i.climbed = true; return {x, y: 0, z: b + .85, done: true}; }
   return {x, y: Math.sin(Math.PI * f) * .8, z: f < .2 ? i.climbZ + (b - .75 - i.climbZ) * f / .2 : b - .75 + 1.6 * (f - .2) / .8, done: false}; }
@@ -87,11 +88,15 @@
   const next = allPoints()[route[s.leg]], out = {x: p[0], z: p[2], heading: Math.atan2(next[0] - p[0], next[2] - p[2]), intro: i}; if (!k) return out;
   const back = (m, d, side) => { m.x = p[0] + dx * d - dz * side; m.z = p[2] + dz * d + dx * side; m.wait = false; };
   back(i.rats[0], 4.2, .4); if (k > 1) back(i.rats[2], 5.2, -.8); i.zombies.forEach((m, j) => { m.stuck = true; m.x = -15.5 + j * 1.6; m.z = barZ(m.x) - .85; }); return out; }
- // Save ze starší trasy: úsek přečíslovat podle jména bodu, nové překážky a události už nespouštět.
- const OLD = {1: ['run1', 'run2', 'escape'], 2: ['u4', 'u5', 'u7', 'u7', 'start', 'run1', 'run2', 'escape']};
+ // Save ze starší trasy: úsek přečíslovat podle jména bodu. Trasa 3 vedla k úkrytu skoro stejně, proto si nechá závoru, hlídku i věty;
+ // z jejích smyček se pokračuje rovnou k run1. U starších se nové překážky a události už nespouštějí.
+ const OLD = {1: ['run1', 'run2', 'escape'], 2: ['u4', 'u5', 'u7', 'u7', 'start', 'run1', 'run2', 'escape'],
+  3: ['u1', 'zavora', 'u2', 'u3', 'u4', 'u5', 'ukryt', 'u6', 'u7', 'k1', 'k2', 'start', ...Array(13).fill('run1'), 'u8', 'run2', 'escape']};
  function migrate(i) { if (!i) return i; const last = route.length - 1;
-  if (i.trasa !== VERSION) { const names = OLD[i.trasa] || OLD[1]; i.leg = Number.isInteger(i.leg) ? at(names[Math.max(0, Math.min(names.length - 1, i.leg))]) : last;
-   Object.assign(i, {trasa: VERSION, seen: events.map(e => e.id), climbed: true, climb: 0, hide: {state: 'done', t: 0}, trail: [], trail0: 0, check: 0}); sections.forEach((s, k) => { if (i.leg >= s.leg) i.check = k; }); }
+  if (i.trasa !== VERSION) { const names = OLD[i.trasa] || OLD[1], v3 = i.trasa === 3; i.leg = Number.isInteger(i.leg) ? at(names[Math.max(0, Math.min(names.length - 1, i.leg))]) : last;
+   Object.assign(i, {trasa: VERSION, check: 0}, v3 ? {} : {seen: events.map(e => e.id), climbed: true, climb: 0, hide: {state: 'done', t: 0}, trail: [], trail0: 0});
+   if (v3) for (const r of i.rats || []) { const n = r.wait && intro().rats.find(q => q.id === r.id); if (n) Object.assign(r, {x: n.x, z: n.z}); } // čekající krysy ze staré trasy by stály v cestě
+   sections.forEach((s, k) => { if (i.leg >= s.leg) i.check = k; }); }
   i.leg = Math.max(0, Math.min(last, i.leg | 0)); if (!Array.isArray(i.seen)) i.seen = []; if (!Array.isArray(i.trail)) i.trail = []; i.trail0 |= 0; i.check |= 0; i.climb = 0; i.climbed = !!i.climbed;
   if (!i.hide || !['idle', 'go', 'done'].includes(i.hide.state)) i.hide = {state: 'done', t: 0}; for (const k of ['look', 'crouch']) if (!Number.isFinite(i[k])) i[k] = 0; return i; }
  const polyline = pts => { const P = allPoints(pts); return ['utek0', ...route].map(k => [P[k][0], P[k][2]]); };
@@ -108,7 +113,7 @@
   const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   const trunk = (p, q, y, r) => { const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), m = add(new T.CylinderGeometry(r * .78, r, len + .3, 14), wood, (p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(dx / len, 0, dz / len)); return m; };
   trunk(BAR.a, BAR.m, .34, .36); trunk(BAR.b, BAR.m, .34, .38); trunk([-18.4, 28.5], [-12.4, 27.3], .84, .23);
-  for (let k = 0; k < 14; k++) { const x = -19.2 + k * .58, s = k % 2 ? 1 : -1; if (Math.abs(x + 14.9) < 1.3) continue; const b = add(new T.CylinderGeometry(.025, .055, 1.1 + k % 3 * .2, 6), wood, x, .8, barZ(x) + s * .3); b.rotation.set(s * (.7 + k % 3 * .15), 0, (k % 5 - 2) * .22); }
+  for (let k = 0; k < 14; k++) { const x = -19.2 + k * .58, s = k % 2 ? 1 : -1; if (Math.abs(x + 17.4) < 1.3) continue; const b = add(new T.CylinderGeometry(.025, .055, 1.1 + k % 3 * .2, 6), wood, x, .8, barZ(x) + s * .3); b.rotation.set(s * (.7 + k % 3 * .15), 0, (k % 5 - 2) * .22); }
   const cloth = new T.MeshStandardMaterial({color: col(0xb4472e), roughness: .9}), dark = new T.MeshStandardMaterial({color: col(0x3a2c20), roughness: .9}), paper = new T.MeshStandardMaterial({color: col(0xe8dcb6), roughness: .9});
   const bag = new T.Group(); bag.position.set(...BAG); bag.rotation.set(0, .7, 0); g.add(bag);
   const part = (geo, mat, x, y, z, sx, sy, sz) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; bag.add(m); return m; };
@@ -125,7 +130,7 @@
  let line = null, timer = 0;
  function say(text, ms = 2800) { if (!line) { line = document.createElement('p'); line.id = 'run-line'; line.setAttribute('role', 'status'); document.body.append(line); }
   clearTimeout(timer); if (text) line.textContent = text; line.classList.toggle('on', !!text); if (text) timer = setTimeout(() => line.classList.remove('on'), ms); }
- function fire(e) { say(e.text); if (e.sound) window.KA?.play(e.sound, {d: 5, dx: e.id === 'krysy' ? -5 : 5}); }
+ function fire(e) { say(e.text); if (e.sound) window.KA?.play(e.sound, {d: 5, dx: 5}); }
  const api = {VERSION, points, route, WORLD_Z, BAR, BAG, HIDE, PATROL, events, sections, lines: say1, barZ, intro, advance, speed, track, pursue, active, nearBar, climb, hide, hiding, step, tick, retry, migrate, polyline, length, panel, obstacles, sync, props, pose, drop, say, fire};
  if (typeof module !== 'undefined') module.exports = api; else window.EscapeRun = api;
 })();

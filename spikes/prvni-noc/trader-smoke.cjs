@@ -6,7 +6,7 @@ const PW=process.env.PW||'playwright';
 (async()=>{const {chromium}=require(PW);const browser=await require('./smoke-launch.cjs')(chromium);try{
  const p=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  p.on('pageerror',e=>errors.push(e.stack||e.message));
- await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();await r.fulfill({response:res,body:src.replace('window.secondDay=','window.__s=()=>s;window.secondDay=')});});
+ await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();await r.fulfill({response:res,body:src.replace('window.secondDay=',require('./smoke-world.js')+'window.secondDay=')});});
  const url=new URL(process.argv[2]);url.searchParams.set('den','5');url.searchParams.set('rychle','1');
  await p.goto(url.href);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
  const wait=(fn,arg,timeout=20000)=>p.waitForFunction(fn,arg,{timeout});
@@ -15,10 +15,10 @@ const PW=process.env.PW||'playwright';
  // noc 5. dne → spánek → 6. den
  await p.evaluate(()=>{const s=__s();s.d2.clock=Campaign.dayLength(s.day,true)-.05;});await wait(()=>/night$/.test(__s().stage2));
  for(let i=0;i<12&&await p.evaluate(()=>__s().day===5);i++){const b=p.getByRole('button',{name:'Jít spát',exact:true});if(await b.count()){await b.click().catch(()=>{});}
-  else await p.evaluate(()=>{const s=__s(),b=s.d2.ownBed?.pos||(s.d2.playerDeck&&s.d2.beds?BaseLayout.decks.player.bedSite:[-1.42,2.96,-2.14]);Object.assign(s,{x:b[0],y:b[1],z:b[2],level:s.d2.playerDeck&&!s.d2.ownBed?4:1});});await p.waitForTimeout(400);}
+  else await p.evaluate(()=>{const s=__s();Object.assign(s,tw.bed());});await p.waitForTimeout(400);}
  await wait(()=>__s().day===6);
  assert.match(await p.evaluate(()=>(__s().d2.community?.morningMsg||[]).join(' ')),/obchodník/);
- const place=await p.evaluate(()=>{const s=__s(),[x,,z]=Trader.POS;Object.assign(s,{x:x+1,y:0,z:z-.2,level:0,climbing:0,down:0,upperClimb:null,bridgeWalk:null,sytost:100,zdravi:100});s.d2.rats=[];
+ const place=await p.evaluate(()=>{const s=__s(),[x,,z]=Trader.POS;Object.assign(s,{x:x+1,y:0,z:z-.2,level:0,climbing:0,down:0,wlink:null,sytost:100,zdravi:100});s.d2.rats=[];
   Object.assign(s.inv,{prkna:60,klady:20,brambory:6,konzervy:0,osivo:0,hrebiky:0,soucastky:0,plachty:0});
   return {trees:Math.min(...(korunariTrees()||[]).map(t=>Math.hypot((t.x??t[0])-x,(t.z??t[2]??t[1])-z))),members:(s.d2.community?.members||[]).length};});
  console.log('nejbližší kmen od obchodníka: '+place.trees.toFixed(2)+' m');

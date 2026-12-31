@@ -4,12 +4,24 @@
  const valid=p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite);
  function safePath(a,b,deck,boxes=[],trees=[]){
   if(!valid(a)||!valid(b)||!Array.isArray(deck)||deck.length!==4||!deck.every(Number.isFinite))return false;
-  const [l,z,r,f]=deck, margin=.22, distance=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.max(1,Math.ceil(distance/.08));
-  for(let i=0;i<=steps;i++){const t=i/steps,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
-   if(x<l+margin||x>r-margin||y<z+margin||y>f-margin)return false;
-   for(const q of boxes)if(Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&x>q[0]-margin&&x<q[2]+margin&&y>q[1]-margin&&y<q[3]+margin)return false;
-   for(const o of trees)if(Number.isFinite(o.x)&&Number.isFinite(o.z)&&Number.isFinite(o.r)&&Math.hypot(x-o.x,y-o.z)<o.r+margin)return false;
-  }return true;
+  const [l,z,r,f]=deck,margin=.22,dx=b[0]-a[0],dz=b[1]-a[1];
+  // The inset deck is convex, so checking both endpoints covers the whole segment.
+  for(const p of [a,b])if(p[0]<l+margin||p[0]>r-margin||p[1]<z+margin||p[1]>f-margin)return false;
+  // Open expanded boxes: an exact slab intersection catches arbitrarily narrow corners.
+  for(const q of boxes)if(Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)){
+   let lo=0,hi=1,hit=true;
+   for(const [p,d,min,max] of [[a[0],dx,q[0]-margin,q[2]+margin],[a[1],dz,q[1]-margin,q[3]+margin]]){
+    if(d===0){if(p<=min||p>=max){hit=false;break;}}
+    else{let u=(min-p)/d,v=(max-p)/d;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v);if(lo>=hi){hit=false;break;}}
+   }
+   if(hit&&(lo<hi||(!dx&&!dz)))return false;
+  }
+  const len=dx*dx+dz*dz;
+  for(const o of trees)if(Number.isFinite(o.x)&&Number.isFinite(o.z)&&Number.isFinite(o.r)){
+   const t=len?Math.max(0,Math.min(1,((o.x-a[0])*dx+(o.z-a[1])*dz)/len)):0;
+   if(Math.hypot(a[0]+t*dx-o.x,a[1]+t*dz-o.z)<o.r+margin)return false;
+  }
+  return true;
  }
  function choose(from,points,deck,boxes,trees,index=0){if(!valid(from)||!Array.isArray(points)||!points.length)return null;for(let i=0;i<points.length;i++){const p=points[((index|0)+i+points.length)%points.length];if(safePath(from,p,deck,boxes,trees))return p;}return null;}
   // Plánovaná cesta po palubě: malá mřížka + A*, každý segment ověřuje volající predikát safe(a,b,level) (skutečná geometrie s rezervou), výsledek se
