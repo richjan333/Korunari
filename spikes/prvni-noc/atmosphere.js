@@ -65,7 +65,7 @@
  float kDapple(vec3 w, vec3 l, vec3 k, float shade, float crown) { vec2 p = w.xz + l.xz / max(l.y, .18) * (11. - w.y); p += .05 * vec2(sin(k.y * .9 + p.y), cos(k.y * .7 + p.x));
   float n = kNoise(p * 1.15) * .62 + kNoise(p * 2.7 + 7.) * .38, e = .07 + k.z * 1.2; float open = mix(1., .16 + 1.12 * smoothstep(.5 - e, .5 + e, n), k.x * smoothstep(9., 6., w.y));
   // koruna vysoko nad místem není deska: propouští skvrny světla; kmeny, plošiny a postavy níž stíní naplno
-  return mix(shade * open, max(shade * open, (.1 + smoothstep(.53 - e, .53 + e, n)) * (1. - .45 * k.x * k.z * 10.)), crown); }
+  return mix(shade * open, max(shade * open, (.32 + .68 * smoothstep(.53 - e, .53 + e, n)) * (1. - .45 * k.x * k.z * 10.)), crown); }
 #endif
 `;
  function patchLights(T) {
@@ -214,8 +214,8 @@
  // Výřezy jsou zaokrouhlené na texely, takže stíny při chůzi ani otáčení kamery neplavou.
  const LEVELS = [null, {near: [1024, 26], far: [1024, 72], move: [1024, 22]}, {near: [2048, 26], far: [2048, 84], move: [1024, 22]}, {near: [4096, 28], far: [3072, 90], move: [2048, 24]}];
  function createSun({T, scene, renderer, sun, far, move, glowTex, shafts, col}) {
-  const DYN = 1 << 2, FIX = 1 << 3, seen = new WeakMap(), dir = new T.Vector3(.3, .8, -.5), want = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), v = new T.Vector3(), up = new T.Vector3(0, 1, 0), center = {near: new T.Vector3(1e9, 0, 0), far: new T.Vector3(1e9, 0, 0)};
-  let lv = LEVELS[2], frame = 0, clock = 0, nearAt = -1e9, farAt = -1e9, redoNear = true, redoFar = true, turned = true, stats = {near: 0, far: 0, move: 0, dynamic: 0};
+  const DYN = 1 << 2, FIX = 1 << 3, seen = new WeakMap(), dir = new T.Vector3(.3, .8, -.5), want = new T.Vector3(), here = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), v = new T.Vector3(), up = new T.Vector3(0, 1, 0), center = {near: new T.Vector3(1e9, 0, 0), far: new T.Vector3(1e9, 0, 0)};
+  let lv = LEVELS[2], frame = 0, clock = 0, nearAt = -1e9, farAt = -1e9, nearFrame = -99, farFrame = -99, redoNear = true, redoFar = true, turned = true, stats = {near: 0, far: 0, move: 0, dynamic: 0};
   sun.userData.role = 'sun'; const cams = {near: sun, far, move};
   const glow = (size, tex) => { const g = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, opacity: 0})); g.scale.set(size, size, 1); scene.add(g); return g; };
   const halo = glow(34, glowTex), core = glow(11, glowTex);
@@ -231,7 +231,7 @@
   function sort(now) { let moving = 0; scene.traverse(o => { if (!o.isMesh) return; if (!o.castShadow) { o.layers.disable(2); o.layers.disable(3); return; }
     const e = o.matrixWorld.elements; let r = seen.get(o); if (!r) seen.set(o, r = {m: new Float32Array(16).fill(NaN), until: -1e9, first: true});
     let d = 0; if (!r.first) for (let i = 0; i < 15; i++) d = Math.max(d, Math.abs(e[i] - r.m[i])); r.first = false; r.m.set(e); if (d > .0005) r.until = now + 1.2;
-    if (o.isSkinnedMesh || r.until > now) { o.layers.enable(2); o.layers.disable(3); moving++; } else { o.layers.disable(2); o.layers.enable(3); } }); stats.dynamic = moving; }
+    if (o.isSkinnedMesh || r.until > now) { if (Math.hypot(e[12] - here.x, e[14] - here.z) < lv.move[1] / 2 + 4) o.layers.enable(2); else o.layers.disable(2); o.layers.disable(3); moving++; } else { o.layers.disable(2); o.layers.enable(3); } }); stats.dynamic = moving; }
   function aim(light, c, ext, px) { const t = ext / px; X.crossVectors(up, dir).normalize(); Y.crossVectors(dir, X);
    v.set(0, 0, 0).addScaledVector(X, Math.round(c.dot(X) / t) * t).addScaledVector(Y, Math.round(c.dot(Y) / t) * t).addScaledVector(dir, c.dot(dir));
    light.target.position.copy(v); light.position.copy(v).addScaledVector(dir, BACKOFF); light.target.updateMatrixWorld(); light.updateMatrixWorld(); }
@@ -243,7 +243,7 @@
     if (lv && lights.includes(sun)) {
      // sdílené instance (větve, kapradí) mají hranice jen jednoho kusu: v úzkém výřezu by jejich stín mizel
      const loose = []; if (redoNear || redoFar) { sort(clock); scene.traverse(o => { if (o.isInstancedMesh && o.castShadow && o.frustumCulled) { o.frustumCulled = false; loose.push(o); } }); }
-     if (redoNear && !(redoFar && frame % 2)) { redoNear = false; stats.near++; draw([sun], FIX); } else if (redoFar) { redoFar = false; stats.far++; draw([far], FIX); }
+     if (redoNear && !(redoFar && frame % 2)) { redoNear = false; nearFrame = frame; stats.near++; draw([sun], FIX); } else if (redoFar) { redoFar = false; farFrame = frame; stats.far++; draw([far], FIX); }
      if (!far.shadow.map) { redoFar = false; draw([far], FIX); }
      for (const o of loose) o.frustumCulled = true;
      stats.move++; draw([move], DYN);
@@ -255,14 +255,15 @@
   function place(info, dt, time, rf, back, dist, cam) {
    clock += Math.min(dt || 0, .1); want.set(...info.dir).normalize();
    // Směr se posouvá po drobných krocích (zhruba po šestině stupně a méně), mezi nimi je stín úplně klidný. Velká změna (svítání) jde hned.
-   const da = want.angleTo(dir), due = clock - nearAt > .4; turned = da > .02 || da > .001 && clock - nearAt > .12 || due && da > .0003; if (turned) dir.copy(want);
+   // Rozestup hlídají i snímky, jinak by pomalejší počítač kreslil mapy pořád dokola a zpomalil se ještě víc.
+   const da = want.angleTo(dir), rested = frame - nearFrame > 6, due = rested && clock - nearAt > .4; turned = da > .02 || rested && da > .001 && clock - nearAt > .12 || due && da > .0003; if (turned) dir.copy(want);
    const h = Math.hypot(back.x, back.z) || 1, fx = -back.x / h, fz = -back.z / h;
    if (lv) {
     v.set(rf.x + fx * Math.min(5, dist * .3), rf.y, rf.z + fz * Math.min(5, dist * .3)); const moved = v.distanceTo(center.near) > 2.2;
     if (moved) center.near.copy(v); if (turned || moved || due) { nearAt = clock; redoNear = true; aim(sun, center.near, lv.near[1], lv.near[0]); }
-    const [px, ext] = lv.move; aim(move, v, ext, px);
+    here.copy(v); const [px, ext] = lv.move; aim(move, v, ext, px);
     v.set(rf.x + fx * ext * .75, rf.y, rf.z + fz * ext * .75); const farMoved = v.distanceTo(center.far) > 6;
-    if (farMoved) center.far.copy(v); if (farMoved || clock - farAt > .67 || da > .02) { farAt = clock; redoFar = true; aim(far, center.far, lv.far[1], lv.far[0]); }
+    if (farMoved) center.far.copy(v); if (farMoved || frame - farFrame > 14 && clock - farAt > .67 || da > .02) { farAt = clock; redoFar = true; aim(far, center.far, lv.far[1], lv.far[0]); }
    } else aim(sun, rf, 30, 1024);
    if (!lv) for (const l of [far, move]) { l.position.copy(sun.position); l.target.position.copy(sun.target.position); }
    const lit = info.light, low = info.dawn + info.dusk, night = info.moonlit ? 1 : 0;
