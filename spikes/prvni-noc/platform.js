@@ -207,7 +207,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
  const sites={...C.sites,fire:P.fire,fuel:P.fire,logs:P.saw,deck:P.deck2.ladder[0],playerDeck:BL.decks.player.ladder[0],...Object.fromEntries(P.bridges.map(w=>[w.key,w.ladder[0]]))};
   sites.beaconPlan=C.sites.shed;
  if(window.Defense)for(const [id,q] of Object.entries(Defense.PARTS))sites['defense:'+id]=q.pos;
- if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;
+ if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;if(window.Scrap)for(const x of Scrap.FOREST)sites['les:'+x.id]=x.pos;
  Object.defineProperty(sites,'visitor',{enumerable:true,get:()=>{const v=s.d2?.community?.visitor;return v?.stage==='waiting'?[v.x,0,v.z]:null;}});
  if(window.Voice)Object.defineProperty(sites,'voiceMount',{enumerable:true,get:()=>s.d2&&Voice.nextMount(s)?.at||null});
  if(window.Depot){Depot.setFast(fast);Object.defineProperty(sites,'patient',{enumerable:true,get:()=>{const a=s.d2&&Depot.actor(s);return a?[a.x,a.y,a.z]:null;}});}
@@ -224,6 +224,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   if(atNight())return sites.sleep;
   if(focus==='wood')return nearestPile();
   if(focus==='tarpScrap'){const x=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done);if(x)return x.pos;focus=null;}
+  if(focus?.startsWith('les:')){const x=window.Scrap&&Scrap.forest(s).find(x=>'les:'+x.id===focus&&!x.wait);if(x)return x.pos;focus=null;}
   if(focus==='visitor'){const v=s.d2.community?.visitor;return v&&v.stage==='waiting'?[v.x,0,v.z]:null;}
   if(focus&&C.can(s,focus))return sites[focus];
   // Bez zvoleného cíle vede značka k dalšímu rozumnému kroku (campaign.js → next).
@@ -324,6 +325,7 @@ const lvOf=p=>{const td=window.TreeDecks&&s.d2?(TreeDecks.levelAt(s,p)||TreeDeck
   });
   if(!d.job&&C.isDay(s)&&C.brookMoment(s)?.available&&near(sites.brook,1.5))add('Chvíli pozorovat potok (−2 % sytosti)',()=>{const r=C.watchBrook(s);say2('Ty',r.ok?r.text:r.reason,7000);});
   if(window.Scrap&&!d.job){for(const x of Scrap.status(s))if(!x.done&&!s.level&&near(x.pos,1.5))add(`Probrat šrot: ${x.name}`,()=>{const r=Scrap.apply(s,x.id);say2('Ty',r.ok?r.text:r.reason,r.ok?7000:5500);});
+   for(const x of Scrap.forest(s))if(!x.wait&&!s.level&&near(x.pos,1.7))add(x.verb,()=>{const r=Scrap.forestApply(s,x.id);say2('Ty',r.ok?r.text:r.reason,r.ok?7000:5500);});
    const gl=Scrap.glow(s);if(gl.available&&s.level===1&&near(gl.pos,1.7))add('Posadit se a dívat se na světlušky',()=>{const r=Scrap.watch(s);say2(d.marta.here?'Marta':'Ty',r.ok?(d.marta.here?'Marta si sedne vedle tebe a nic neříká. Světlušky se vznášejí nad mechem. Za chvíli se oběma dýchá lehčeji.':r.text):r.reason,7000);});}
   const m=d.marta;
   if(m.here&&m.level===s.level&&(m.level>0||d.deck2)&&!m.climbing&&!m.link&&!m.tour&&!m.carryBed&&near([m.x,m.y,m.z],1.2)&&!atNight()&&(!d.job||d.job.actor==='marta')){
@@ -1379,7 +1381,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  objectiveMenu.addEventListener('change',()=>{focus=objectiveMenu.value||null;window.D2UI?.closeStocks();menu.open=false;menuSummary.focus();}); // po výběru cíle menu zmizí z výhledu
  let menuKey='';
  function updateObjectives(){
-  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]])];
+  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
   guide.hidden=!opts.length;const key=JSON.stringify(opts);if(key===menuKey)return;menuKey=key;
   objectiveMenu.replaceChildren(new Option('Ukázat cestu…',''),...opts.map(([k,label])=>new Option(label,k)));objectiveMenu.value=focus||'';
  }

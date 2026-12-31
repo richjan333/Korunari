@@ -32,6 +32,32 @@
   const parts=[];for(const [k,n] of Object.entries(c.loot))parts.push(`${n} ${({hrebiky:n===1?'hřebík':n<5?'hřebíky':'hřebíků',soucastky:n===1?'součástka':n<5?'součástky':'součástek',plachty:n===1?'plachta':n<5?'plachty':'plachet'})[k]}`);
   return {ok:true,loot:c.loot,site:c.site,text:`${c.site.text} Našel jsi: ${parts.join(', ')}.`};}
  const status=s=>unlocked(s)?SITES.filter(x=>available(s,x.id)).map(x=>({id:x.id,name:x.name,pos:x.pos,done:done(s,x.id)})):[];
+ // ---------- východní les: čtyři dobrovolná místa daleko od základny ----------
+ // Každé se obnovuje jednou za `every` dní; odměna je malá, cesta tam a zpět je 60 až 100 m. Stav je s.d2.les={id: den posledního nálezu}.
+ const FOREST=[{id:'boruvky',name:'Borůvková mýtina',verb:'Natrhat borůvky',where:'východně od základny',pos:[29,0,11],every:2,eat:10,hunger:0,loot:{},text:'Keříky jsou plné. Jíš rovnou z hrsti a máš modré prsty.'},
+  {id:'posed',name:'Spadlý posed',verb:'Rozebrat spadlý posed',where:'za borůvkovou mýtinou',pos:[37.6,0,22.4],every:3,hunger:6,loot:{klady:2,hrebiky:2},text:'Nohy posedu jsou ještě zdravé. Dvě klády neseš, hřebíky jdou vytáhnout.'},
+  {id:'koryto',name:'Vyschlé koryto se šrotem',verb:'Prohledat vyschlé koryto',where:'jihovýchodně, kde se pěšina vrací k potoku',pos:[27.4,0,34],every:3,hunger:6,loot:{hrebiky:3,soucastky:1},text:'Voda sem kdysi nanesla korbu, pneumatiky a sud. Něco z toho se dá odšroubovat.'},
+  {id:'autobus',name:'Opuštěný autobus',verb:'Prohledat autobus',where:'na staré silnici severovýchodně',pos:[36.8,0,-1.5],every:4,hunger:8,loot:{soucastky:1,konzervy:1},text:'Stejná linka, jakou jezdil Libor. Pod sedadlem zůstala konzerva a palubní deska má ještě šrouby.'}];
+ const lesLast=(s,id)=>{const v=s.d2?.les?.[id];return Number.isInteger(v)&&v>=0&&v<=s.day?v:null;};
+ const lesWait=(s,x)=>{const l=lesLast(s,x.id);return l===null?0:Math.max(0,l+x.every-s.day);}; // kolik dní zbývá do obnovy
+ function forestCheck(s,id){const x=FOREST.find(x=>x.id===id);if(!x)return {ok:false,reason:'Takové místo neznám.'};
+  if(!s||!s.d2)return {ok:false,reason:'Hra ještě neběží.'};
+  if(!unlocked(s))return {ok:false,reason:'Do východního lesa se vyplatí jít až od 3. dne.'};
+  if(ph(s)!=='day')return {ok:false,reason:'Do východního lesa jen ve dne; v noci je venku nebezpečno.'};
+  if(s.d2dead)return {ok:false,reason:'Teď ne.'};
+  const w=lesWait(s,x);if(w)return {ok:false,reason:`${x.name}: teď tu nic není. Vrať se ${w===1?'zítra':`za ${w} dny`}.`};
+  if(x.eat&&!(s.sytost<=100-x.eat))return {ok:false,reason:'Teď nemáš hlad. Borůvky počkají.'};
+  if(x.hunger&&!(s.sytost-x.hunger>=MIN_SYTOST))return {ok:false,reason:`Máš příliš velký hlad (práce tu stojí ${x.hunger} % sytosti). Nejdřív se najez.`};
+  const C=CM(),inv={};for(const k of Object.keys(s.inv||{}))inv[k]=fin(s.inv[k]);for(const [k,n] of Object.entries(x.loot))inv[k]=(inv[k]||0)+n;
+  if(Object.keys(x.loot).length&&C.pack.load(inv)>C.pack.cap+1e-9)return {ok:false,reason:'Batoh je plný – ulož hřebíky nebo jídlo do regálu a vrať se.'};
+  return {ok:true,site:x,loot:x.loot};}
+ const NAMES={klady:n=>n===1?'kláda':n<5?'klády':'klád',hrebiky:n=>n===1?'hřebík':n<5?'hřebíky':'hřebíků',soucastky:n=>n===1?'součástka':n<5?'součástky':'součástek',konzervy:n=>n===1?'konzerva':n<5?'konzervy':'konzerv'};
+ const reward=x=>x.eat?`+${x.eat} % sytosti`:Object.entries(x.loot).map(([k,n])=>`${n} ${NAMES[k](n)}`).join(', ');
+ function forestApply(s,id){const c=forestCheck(s,id);if(!c.ok)return c;const x=c.site;s.inv=s.inv||{};
+  for(const [k,n] of Object.entries(x.loot))s.inv[k]=fin(s.inv[k])+n;s.sytost=Math.min(100,s.sytost+(x.eat||0)-x.hunger);
+  const l=s.d2.les;if(!l||typeof l!=='object'||Array.isArray(l))s.d2.les={};s.d2.les[id]=s.day;
+  return {ok:true,site:x,loot:x.loot,text:x.eat?`${x.text} (+${x.eat} % sytosti)`:`${x.text} Neseš: ${reward(x)}.`};}
+ const forest=s=>unlocked(s)?FOREST.map(x=>({id:x.id,name:x.name,verb:x.verb,where:x.where,pos:x.pos,every:x.every,reward:reward(x),wait:lesWait(s,x)})):[];
  // Nejbližší dnes neprobrané místo, kde je něco z chybějících věcí (pro rady a značku); null = dnes už nikde.
  const find=(s,need)=>{const x=SITES.find(x=>check(s,x.id).ok&&need.some(k=>lootFor(x.id,s.day)[k]>0));return x?{key:'scrap:'+x.id,name:x.name}:null;};
  // Světlušky: od 5. dne každou třetí noc na okraji dílny; pozorování léčí a nic nestojí. Zbytek je jen atmosféra.
@@ -41,7 +67,8 @@
   s.zdravi=Math.min(100,fin(s.zdravi)+GLOW_HEAL);return {ok:true,text:'Z mechu se zvedají světélka. Chvíli jen sedíš a díváš se. Dýchá se líp.'};}
  function migrate(s){const d=s?.d2;if(!d||typeof d!=='object')return;
   const sc=d.scrap;if(sc!==undefined){let keep=null;if(sc&&typeof sc==='object'&&!Array.isArray(sc)&&Number.isInteger(sc.day)&&sc.day>=0&&sc.day===s.day&&sc.found&&typeof sc.found==='object'&&!Array.isArray(sc.found)){const f={};for(const x of SITES)if(sc.found[x.id]===true)f[x.id]=true;keep={day:sc.day,found:f};}if(keep)d.scrap=keep;else delete d.scrap;}
+  const l=d.les;if(l!==undefined){const keep={};if(l&&typeof l==='object'&&!Array.isArray(l))for(const x of FOREST)if(Number.isInteger(l[x.id])&&l[x.id]>=0&&l[x.id]<=s.day)keep[x.id]=l[x.id];if(Object.keys(keep).length)d.les=keep;else delete d.les;}
   const g=d.glow;if(g!==undefined){if(g&&typeof g==='object'&&Number.isInteger(g.day)&&g.day>=0&&Number.isInteger(g.seen)&&g.seen>=0)d.glow={day:g.day,seen:Math.min(9999,g.seen)};else delete d.glow;}}
- const api={SITES,UNLOCK_DAY,HUNGER_COST,MIN_SYTOST,GLOW_HEAL,GLOW_POS,NOTE,lootFor,check,apply,find,status,glow,glowDay,watch,migrate,unlocked};
+ const api={FOREST,forest,forestCheck,forestApply,SITES,UNLOCK_DAY,HUNGER_COST,MIN_SYTOST,GLOW_HEAL,GLOW_POS,NOTE,lootFor,check,apply,find,status,glow,glowDay,watch,migrate,unlocked};
  if(isNode)module.exports=api;else window.Scrap=api;
 })();
