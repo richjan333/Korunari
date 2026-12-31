@@ -3,10 +3,9 @@
 // Herní model: délka kabelu = délka skutečné křivky (s průvěsem), cena = zaokrouhlené metry z s.inv.kabel, odpojení vrací přesně zaplacené.
 (() => {
  const isNode=typeof module!=='undefined';
- const C=isNode?require('./campaign.js'):window.Campaign,E=isNode?require('./energy.js'):window.Energy;
+ const C=isNode?require('./campaign.js'):window.Campaign,E=isNode?require('./energy.js'):window.Energy,BL=isNode?require('./base-layout.js'):window.BaseLayout;
  const MAX_LEN=24,SAG=.06,SOURCE_POWER=3,LOAD_POWER=1,SOLAR_POWER=2,TURBINE_MAX=3,BATTERY_CAPACITY=120,BATTERY_RATE=2,WIND=[0,1,2,3,2,1,1,0,2,3],WIND_STEP=30;
  const PARTS={lamp:['load','Lampa',.55],solar:['source','Solární panel',.3],turbine:['source','Větrná turbína',1.35],battery:['battery','Baterie',.5]};
-const BL=isNode?require('./base-layout.js'):window.BaseLayout;
  const wires=s=>s.d2?.wires||[];
  // Mezikotvy = spojovací uzly (svorky na kmenech skutečných plošin, poloha z base-layout 'trunk'); nejsou ani zdroj, ani odběr.
  // dir = směr od osy kmene, kde svorka sedí; výška nad palubou plošiny. Dostupná, jen když plošina stojí.
@@ -17,7 +16,7 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
  // Svorka zdroje je na dynamu u kola; svorka lampy nad jejím tělem. Typ portu: zdroj 'out', lampa 'in'.
  function terminals(s){const d=s.d2,out=[];if(!d?.wheel)return out;
   const [x,,z]=C.sites.wheel;out.push({id:'wheel',kind:'source',port:'out',label:'Dynamo u kola',pos:[x+.05,.45,z]});
-  for(const deck of ['workshop','player','marta','west','far'])for(const v of C.furnitureView(s,deck)){const q=PARTS[v.type];if(q)out.push({id:v.type+':'+v.id,kind:q[0],port:q[0]==='source'?'out':q[0]==='load'?'in':'any',label:q[1],deck,type:v.type,pos:[v.x,v.y+q[2],v.z]});}
+  for(const deck of s.world&&s.world.platforms?s.world.platforms.map(p=>p.id):['workshop','player','marta','west','far'])for(const v of C.furnitureView(s,deck)){const q=PARTS[v.type];if(q)out.push({id:v.type+':'+v.id,kind:q[0],port:q[0]==='source'?'out':q[0]==='load'?'in':'any',label:q[1],deck,type:v.type,pos:[v.x,v.y+q[2],v.z]});}
   out.push(...anchors(s));return out;}
  const byId=(s,id)=>terminals(s).find(t=>t.id===id);
  // Křivka: kvadratický oblouk s průvěsem úměrným délce; body i délka vznikají stejným výpočtem (náhled = výsledek).
@@ -39,8 +38,9 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
    for(const [x,z,R] of trees){const dx=q[0]-x,dz=q[2]-z,d=Math.hypot(dx,dz);if(d<R){const k=d>1e-3?R/d:0;q[0]=k?x+dx*k:x+R*nx;q[2]=k?z+dz*k:z+R*nz;}}
    return q;});}
  // Plošina, na které svorka stojí: podlaha a obdélník; mezikotva na kmeni žádnou nemá.
- function base(t){const q=PARTS[t.type];if(!q)return null;const y=t.pos[1]-q[2],D=BL.decks[t.deck],[x,,z]=t.pos,R=D?.rect;
-  return {y:y+LAY,rect:R&&x>=R[0]-.05&&x<=R[2]+.05&&z>=R[1]-.05&&z<=R[3]+.05?R:[x-.8,z-.8,x+.8,z+.8],keep:Object.values(BL.decks).flatMap(v=>v.ladder||[]).filter(p=>Math.abs(p[1]-y)<.3)};}
+ const PLATS=s=>s?.world?(isNode?require('./platforms.js'):window.Platforms).all(s).filter(v=>v.state==='built'):[];
+ function base(t,s){const q=PARTS[t.type];if(!q)return null;const y=t.pos[1]-q[2],D=PLATS(s).find(v=>v.id===t.deck)||BL.decks[t.deck],[x,,z]=t.pos,R=D?.rect;
+  return {y:y+LAY,rect:R&&x>=R[0]-.05&&x<=R[2]+.05&&z>=R[1]-.05&&z<=R[3]+.05?R:[x-.8,z-.8,x+.8,z+.8],keep:(s?.world?PLATS(s).flatMap(v=>[v.link?.a,v.link?.b]).filter(Boolean):Object.values(BL.decks).flatMap(v=>v.ladder||[])).filter(p=>Math.abs(p[1]-y)<.3)};}
  // Místo na okraji nejblíž cíli, stranou od žebříků a lávek.
  function rim(b,to){const [l,k,r,f]=b.rect;let best=null,bs=1e9;
   for(let i=0;i<=12;i++){const t=.06+.88*i/12;for(const p of [[l+(r-l)*t,k-.05],[l+(r-l)*t,f+.05],[l-.05,k+(f-k)*t],[r+.05,k+(f-k)*t]]){
@@ -49,7 +49,7 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
  // Po podlaze: napřed kolmo k okraji, potom podél něj – ne napříč průchodem.
  function floorTo(t,b,edge){const foot=[t.pos[0],b.y,t.pos[2]],[l,k,r,f]=b.rect,side=edge[0]<=l||edge[0]>=r,nx=edge[0]<=l?l+.07:edge[0]>=r?r-.07:edge[0],nz=edge[2]<=k?k+.07:edge[2]>=f?f-.07:edge[2];
   const turn=side?[nx,b.y,foot[2]]:[foot[0],b.y,nz],inner=[nx,b.y,nz];return [foot,turn,inner,edge];}
- function route(s,A,B,seed=0){const a=base(A),b=base(B),pts=[A.pos.slice()],clips=[];
+ function route(s,A,B,seed=0){const a=base(A,s),b=base(B,s),pts=[A.pos.slice()],clips=[];
   const walk=ps=>{let from=pts.at(-1);for(const q of ps){if(dist(from,q)<1e-3)continue;pts.push(...line(from,q));from=q;}};
   const clip=ps=>{for(let i=1;i<ps.length;i++){const n=Math.floor(dist(ps[i-1],ps[i])/.7);for(let j=1;j<=n;j++)clips.push(lerp(ps[i-1],ps[i],j/(n+1)));clips.push(ps[i]);}};
   if(a&&b&&A.deck===B.deck&&Math.abs(a.y-b.y)<.05){const p=[[A.pos[0],a.y,A.pos[2]],[A.pos[0],a.y,B.pos[2]],[B.pos[0],a.y,B.pos[2]]];walk(p);clip(p);walk([B.pos]);return {points:pts,clips};}
@@ -75,7 +75,6 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
   if(!portsOk(A,B))return {ok:false,reason:'Zdroj nejde spojit se zdrojem.'};
   if(wires(s).some(w=>(w.a===A.id&&w.b===B.id)||(w.a===B.id&&w.b===A.id)))return {ok:false,reason:'Tyto svorky už spojuje kabel.'};
   const c=curve(A.pos,B.pos),cost=Math.ceil(c.length-1e-9),res={ok:true,length:c.length,cost,points:route(s,A,B,seedOf('w'+((s.d2.wireSerial||0)+1))).points,a:A.id,b:B.id};
-  const U=isNode?require('./upper-build.js'):window.UpperBuild;if(U?.present(s)&&curve(A.pos,B.pos,64).points.some(U.pointConflict))return {...res,ok:false,reason:'Kabel by křížil horní žebřík nebo plošinu.'};
   if(c.length>MAX_LEN)return {...res,ok:false,reason:`Kabel by byl delší než ${MAX_LEN} m (${c.length.toFixed(1)} m). Dej lampu blíž nebo veď kabel přes jinou lampu.`};
   const have=s.inv?.kabel||0;if(have<cost)return {...res,ok:false,reason:`Chybí ${cost-have} m kabelu (potřeba ${cost} m, máš ${have} m).`};
   return res;}

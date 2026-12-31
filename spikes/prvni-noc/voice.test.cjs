@@ -31,17 +31,13 @@ test('antény: jen různé stromy, atomická cena, jde to i bez dalších ploši
  const poor=heard({soucastky:0,prkna:1});V.apply(poor,'listen');stand(poor,V.nextMount(poor));const b=JSON.stringify(poor);a.match(V.apply(poor,'antenna').reason,/součástky 0\/1, prkna 1\/2/);a.equal(JSON.stringify(poor),b);a.match(V.next(poor).text,/šrotu/);
  const none=heard({}, {deck2:false});V.apply(none,'listen');antennas(none);a.equal(V.check(none,'focus').ok,true,'stačí dílna a smrky ze země');
 });
-test('volná stavba: Marta na vlastním smrku, plošina hráče i nedokončená lávka',()=>{
- const T=require('./tree-decks.js'),deck=(id,tree,level,span,y=5)=>({id,tree,y,mode:'center',side:0,w:3,d:3,level,parent:1,span,ladder:[[-3,2.96,-1],[-3,y,-3]],cost:{prkna:4}});
- const s=heard({}, {martaHome:{id:'p1',level:13},treeDecks:[deck('p1','mid:2',13,'ready'),deck('p2','mid:1',14,'pending')]});a.equal(T.view(s).length,2);V.apply(s,'listen');
- const m=V.mounts(s);a.ok(m.some(x=>x.id==='p1'&&x.tree==='mid:2'&&x.signal===3));a.ok(!m.some(x=>x.id==='p2'||x.id==='marta'),'jen dokončené plošiny');
- for(const x of m)a.ok(Math.hypot(x.at[0]-x.x,x.at[2]-x.z)<1.7,x.id);antennas(s);a.equal(s.d2.voice.antennas[0].tree,'mid:2');
-});
-test('přendání na vyšší palubu téhož kmene zlepší signál a nic nestojí',()=>{
- const s=heard();V.apply(s,'listen');antennas(s);const before=V.focus(s).clues.filter(c=>c.ok).length;a.equal(before,2);
- s.d2.playerDeck=true;const top=V.mounts(s).find(m=>m.id==='player');stand(s,top);const inv=JSON.stringify(s.inv),old=s.d2.voice.antennas.find(x=>x.tree==='main');
- a.ok(old.y<top.y);a.ok(V.apply(s,'raise').ok);a.equal(JSON.stringify(s.inv),inv);a.equal(V.check(s,'raise').ok,false);
- s.d2.community.members=[member('tomas')];a.equal(V.focus(s).clues.filter(c=>c.ok).length,3,'Tomáš odečte šum');
+test('každá postavená plošina světa má kmen pro anténu, navržená ne; vyšší paluba téhož kmene zlepší signál zadarmo',()=>{
+ const P=require('./platforms.js'),W=require('./world-game.js'),s=heard();s.world=P.fresh();s.world.platforms[0].state='built';s.inv.prkna=99;s.inv.klady=30;s.inv.hrebiky=60;V.apply(s,'listen');
+ a.deepEqual(V.mounts(s).filter(m=>m.level).map(m=>m.id),['pl1']);for(const x of V.mounts(s).filter(m=>m.level))a.ok(Math.hypot(x.at[0]-x.x,x.at[2]-x.z)<1.7,x.id);
+ antennas(s);const old={...s.d2.voice.antennas.find(x=>x.tree==='main')};a.equal(old.y,3.2);
+ const top={...P.all(s)[0],id:'pl9',n:2,level:2,y:5};const all=P.all;P.all=()=>[...all(s),top];try{const m=V.mounts(s).find(x=>x.id==='pl9');a.equal(m.tree,'main');stand(s,m);const inv=JSON.stringify(s.inv);
+  a.ok(V.apply(s,'raise').ok);a.equal(JSON.stringify(s.inv),inv);a.equal(s.d2.voice.antennas.find(x=>x.tree==='main').y,5);a.equal(V.check(s,'raise').ok,false);
+  top.state='planned';a.ok(!V.mounts(s).some(x=>x.id==='pl9'),'jen dokončené plošiny');}finally{P.all=all;}
 });
 test('zaměření: chyba jde zopakovat, tři stopy určují jen ústav',()=>{
  for(const p of V.PLACES)a.equal(p.breaks===null,p.id==='ustav');a.deepEqual(V.PLACES.map(p=>p.breaks).filter(x=>x!==null).sort(),[0,1,2]);

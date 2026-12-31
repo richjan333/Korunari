@@ -3,7 +3,7 @@
 // window.D2UI = { init(rootEl), set({sytost, inv:{klady,prkna,konzervy,brambory}, phase, text, why}), say(kdo, text, ms), hide() }
 // Fázi a „proč“ ukazuje stávající panel mise (#objective/#hint) – D2UI je nezdvojuje.
 (() => {
- let card = null, bubble = null, timer = 0, last = '';
+ let card = null, bubble = null, timer = 0, last = '', speech = null;
  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
  // Položky s třetím prvkem true se ukazují jen tehdy, když je hráč má (aby karta na mobilu nerostla).
  const items = [['klady', 'Klády'], ['prkna', 'Prkna'], ['konzervy', 'Konzervy'], ['brambory', 'Brambory'], ['pecene', 'Pečené brambory', true], ['voda', 'Voda', true], ['osivo', 'Osivo', true], ['hrebiky', 'Hřebíky', true], ['plachty', 'Plachty', true], ['kabel', 'Kabel (m)', true], ['soucastky', 'Součástky', true], ['dynamo', 'Dynamo', true]];
@@ -25,7 +25,7 @@
   if (!panel || !toggle || !st) return; toggle.hidden = false;
   toggle.querySelector('[data-k=stocksum]').textContent = `${st.summary.klady} klád · ${st.summary.prkna} prken · ${st.summary.jidlo} jídla`;
   const body = panel.querySelector('.d2stocks-body');
-  body.innerHTML = `<table><caption class="sr">Zásoby podle místa uložení</caption><thead><tr><th scope="col">Surovina</th><th scope="col">U tebe</th><th scope="col">Regály</th><th scope="col">U Marty</th><th scope="col">Celkem</th></tr></thead><tbody>${st.rows.map(r => `<tr class="${r.total ? '' : 'nula'}"><th scope="row">${esc(r.name)}${r.unit === 'm' ? ' (m)' : ''}</th><td>${r.player}</td><td>${r.shelf}</td><td>${r.key === 'klady' ? r.marta : '–'}</td><td><b>${r.total}</b></td></tr>${r.shelves.length ? `<tr class="regaly"><td colspan="5">${r.shelves.map(x => `${esc(x.name)}: ${x.n}`).join(' · ')}</td></tr>` : ''}`).join('')}</tbody></table><p class="d2stocks-note">${esc(st.note)}</p>`;
+  body.innerHTML = `<table><caption class="sr">Zásoby podle místa uložení</caption><thead><tr><th scope="col">Surovina</th><th scope="col">U tebe</th><th scope="col">Regály</th><th scope="col">U Marty</th><th scope="col">Celkem</th></tr></thead><tbody>${st.rows.map(r => `<tr class="${r.total ? '' : 'nula'}"><th scope="row">${esc(r.name)}${r.unit === 'm' ? ' (m)' : ''}</th><td>${r.player}</td><td>${r.shelf}</td><td>${r.key === 'klady' ? r.marta : '–'}</td><td><b>${r.total}</b></td></tr>${r.shelves.length ? `<tr class="regaly"><td colspan="5">${r.shelves.map(x => `${esc(x.name)}${/^f\d+$/.test(x.id) ? ` ${esc(x.id)}` : ''}: ${x.n}${x.reserved ? ` (rezervováno ${x.reserved})` : ''}`).join(' · ')}</td></tr>` : ''}${r.key === 'prkna' ? `<tr class="regaly"><td colspan="5">Prkna: volné ${r.free} · rezervováno ${r.reserved} · nese Jirka ${r.carrying}${r.recovery ? ` · v obnovovacím zásobníku ${r.recovery}` : ''} (ks)</td></tr>` : ''}`).join('')}</tbody></table><p class="d2stocks-note">${esc(st.note)}</p>`;
  }
  const D2UI = {
   init(rootEl) {
@@ -37,10 +37,9 @@
 <button type="button" class="d2stock" aria-expanded="false" aria-controls="stocks" hidden><span class="d2stock-t">Zásoby základny</span><span class="d2stock-s" data-k="stocksum"></span></button>`);
    card.id = 'd2ui'; card.hidden = true; card.setAttribute('aria-label', 'Zdraví, sytost a inventář');
    root.append(card); buildStocks(root);
-   // bublina jde do panelu mise ve footeru, aby se nikdy nepřekrývala s ostatním UI
-   const mission = document.querySelector('footer .mission');
-   bubble = el('p', 'd2say'); bubble.id = 'd2say'; bubble.hidden = true; bubble.setAttribute('aria-live', 'polite');
-   if (mission) mission.prepend(bubble); else root.append(bubble);
+   bubble = el('p', 'd2say'); bubble.id = 'd2say'; bubble.hidden = true;
+   bubble.setAttribute('role', 'status'); bubble.setAttribute('aria-live', 'polite');
+   document.body.append(bubble);
   },
   set({sytost = 100, zdravi = 100, inv = {}, pack = null, stocks = null} = {}) {
    if (!card) D2UI.init();
@@ -62,14 +61,18 @@
   say(kdo, text, ms = 4200) {
    if (!bubble) D2UI.init();
    clearTimeout(timer);
+   speech = null; bubble.classList.remove('world-visible');
    if (!text) { bubble.hidden = true; return; }
-   bubble.innerHTML = ''; bubble.append(el('b', '', ''), document.createTextNode(text));
+   bubble.replaceChildren(el('b'), document.createTextNode(text));
    bubble.firstChild.textContent = (kdo || 'Marta') + ':';
-   bubble.hidden = false;
-   timer = setTimeout(() => { bubble.hidden = true; }, Math.max(0, ms));
+   speech = {speaker:kdo, text}; bubble.hidden = false;
+   timer = setTimeout(() => { speech = null; bubble.hidden = true; bubble.classList.remove('world-visible'); }, Math.max(0, ms));
+  },
+  speech() { return speech; },
+  worldVisible(on) { if (bubble) bubble.classList.toggle('world-visible', !!on);
   },
   hide() {
-   clearTimeout(timer); last = '';
+   clearTimeout(timer); last = ''; speech = null; if (bubble) bubble.classList.remove('world-visible');
    setOpen(false);
    if (card) card.hidden = true; if (bubble) bubble.hidden = true;
    delete document.body.dataset.day;

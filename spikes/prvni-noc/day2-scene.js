@@ -49,7 +49,7 @@ window.makeDay2Scene = function (ctx) {
  const sawObs = {x: P.saw[0], z: P.saw[2], r: .42, lv: 1, d2: true, need: 'saw'}; obstacles.push(sawObs);
  const SAW0 = P.saw.slice(); // výchozí poloha kozlíku (staré rozmístění zásob)
  // ---------- potato bed ----------
- const BL=window.BaseLayout, gardenPos=BL.decks.garden.planter; // záhonek stojí na pěstební plošině
+ const gardenPos=[1.77,3.2,-9.85]; // výchozí místo záhonu; v novém světě ho moveFixtures přesune na místo kusu záhonek
  const bed = new T.Group(); bed.position.set(...gardenPos); root.add(bed);
  const [gw, gd] = P.gardenSize;
  for (const [x, z, w, d] of [[0, -gd / 2, gw, .06], [0, gd / 2, gw, .06], [-gw / 2, 0, .06, gd], [gw / 2, 0, .06, gd]]) box(bed, x, .14, z, w + .06, .28, d + .06, boards[2]);
@@ -63,7 +63,7 @@ window.makeDay2Scene = function (ctx) {
   p.scale.setScalar(.001); bed.add(p); plants.push(p); }
  const potatoMat = new T.MeshStandardMaterial({color: col(0xb48a56), roughness: .85});
  const potatoes = plants.map(p => { const m = new T.Mesh(new T.SphereGeometry(.05, 8, 6), potatoMat); m.scale.set(1.2, .9, 1); m.position.copy(p.position).setY(.24); m.visible = false; m.castShadow = true; bed.add(m); return m; });
- const planterObstacles=[-.25,.25].map(dx=>({dx,x:gardenPos[0]+dx,z:gardenPos[2],r:.24,lv:BL.decks.garden.level,d2:true,need:'garden'})); obstacles.push(...planterObstacles);
+ const planterObstacles=[-.25,.25].map(dx=>({dx,x:gardenPos[0]+dx,z:gardenPos[2],r:.24,lv:6,d2:true,need:'garden'})); obstacles.push(...planterObstacles);
  // ---------- Marta's small platform higher on the trunk, ladder from the first deck ----------
  const hut = new T.Group(); root.add(hut);
  const H = P.deck2.y, [x0, z0, x1, z1] = P.deck2.rect;
@@ -119,7 +119,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   g.setAttribute('position', new T.BufferAttribute(v, 3)); const m = new T.LineSegments(g, new T.LineBasicMaterial({color: col(0xa8b8c8), transparent: true, opacity: 0, depthWrite: false, fog: false})); m.frustumCulled = false; scene.add(m); return m; })();
 
  // ---------- lidé z komunity: příchozí a členové (platform.js dodává seznam přes setPeople) ----------
- let peopleList = [], people = new Map(); const pShadowGeo = new T.PlaneGeometry(.9, .75);
+ let peopleList = [], people = new Map(); const pShadowGeo = new T.PlaneGeometry(.9, .75), carriedBoard = new T.BoxGeometry(.8, .055, .19);
  function makePerson(entry) { const look = entry.look || {}, g = new T.Group(), body = new T.Group(); g.add(body); root.add(g);
   const PL = window.PeopleLook, who = PL && PL.WHO[entry.id], trait = who && who.trait || {}, p = {g, body, anim: null, sh: null, heading: entry.heading || 0, scale: .86 * (look.scale || 1)};
   const wear = (m, own) => { body.add(m); m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
@@ -153,7 +153,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
    if (!on) continue;
    if (e.pack && !p.packG) { const pg = new T.Group(), sack = new T.Mesh(new T.BoxGeometry(.42, .52, .24), new T.MeshStandardMaterial({color: col(0x6b5a34), roughness: .95})), roll = new T.Mesh(new T.CylinderGeometry(.1, .1, .5, 10), new T.MeshStandardMaterial({color: col(0x3f5a4a), roughness: .95})); sack.position.set(0, 1.02, -.24); roll.position.set(0, 1.36, -.24); roll.rotation.z = Math.PI / 2; sack.castShadow = roll.castShadow = true; pg.add(sack, roll); p.body.add(pg); p.packG = pg; }
    p.g.position.set(e.x, e.y, e.z); const lad = ladderOf(p, e.x, e.y, e.z, e.climbing), asleep = e.pose === 'sleep', loads = asleep ? 0 : e.carry | 0, haul = !!e.haul && !asleep; p.g.rotation.y = turn(p, lad && lad.face != null ? lad.face : e.heading, dt);
-   if (p.anim) { p.body.position.y = p.anim.update({x: e.x, y: lad ? lad.y : e.y, z: e.z, dt, heading: p.heading, ladder: lad, meal: e.meal, moving: !!e.moving, climbing: e.climbing ? .5 : 0, climbPhase: e.climbPhase || 0, act: actOf(s, e), asleep, harvesting: e.pose === 'pick', working: false, sawing: false, chore: e.chore || (e.pose === 'rest' ? 'rest' : null), chorePhase: e.chorePhase ?? .5, talking: !!e.talking, shoulder: loads, carrying: haul, hold: haul ? HOLD : null, gesture: e.gesture, gestureTime: e.pose === 'idle' ? (e.gestureTime || 0) : 0}) * p.scale + .016; }
+   if (p.anim) { p.body.position.y = p.anim.update({floorSit: !!e.fireSit, x: e.x, y: lad ? lad.y : e.y, z: e.z, dt, heading: p.heading, ladder: lad, meal: e.meal, moving: !!e.moving, climbing: e.climbing ? .5 : 0, climbPhase: e.climbPhase || 0, act: actOf(s, e), asleep, harvesting: e.pose === 'pick', working: false, sawing: false, chore: e.chore || (e.pose === 'rest' ? 'rest' : null), chorePhase: e.chorePhase ?? .5, talking: !!e.talking, shoulder: loads, carrying: haul, hold: haul ? HOLD : null, gesture: e.gesture, gestureTime: e.pose === 'idle' ? (e.gestureTime || 0) : 0}) * p.scale + .016; }
    // náklad klád na rameni (member-work.js: e.carry = 0..2 kusy v rukou)
    if (!p.carryG) { const cg = new T.Group(), k = p.scale; for (let i = 0; i < 2; i++) { const lg = new T.Mesh(new T.CylinderGeometry(.075, .085, 1.15, 9), barkMat); lg.rotation.x = Math.PI / 2; lg.position.set(-.19 * k - i * .02, 1.545 * k + i * .15, .02 + i * .05); lg.castShadow = lg.receiveShadow = true; cg.add(lg); } p.body.add(cg); p.carryG = cg; }
    // hotový kus nábytku v náručí (member-work.js: e.haul = 1)
@@ -170,7 +170,6 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   if (atmosphere) atmosphere.update(s, dt);
   if (threats) threats.update(s, dt);
   if (!d) return;
-  if(longBridgeMesh)longBridgeMesh.visible=!!d.longBridge&&!!d.deck2&&!!d.bridgeEast;
   const t = s.time;
   // deadwood piles shrink as logs are taken
   deadwood.forEach((logs, i) => logs.forEach((m, k) => { m.visible = k < d.piles[i]; }));
@@ -185,23 +184,24 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   stockLogs.forEach((m, i) => { m.visible = i < d.stock; }); stackPlanks.forEach((m, i) => { m.visible = i < d.planks; });
   const sawing = d.sawing > 0; sawLog.visible = sawing; sawBlade.visible = d.saw; sawBlade.position.x = sawing ? .1 + Math.sin(t * 11) * .16 : .1;
   // garden
-  const gp=window.Campaign.gardenPlace(s); bed.position.set(...gp.at);
+  const gp=window.Campaign.gardenPlace(s); bed.position.set(...gp.at); if (s.world) bed.rotation.y = (gp.rot | 0) % 2 ? Math.PI / 2 : 0;
   for(const ob of planterObstacles){ob.x=gp.at[0]+ob.dx;ob.z=gp.at[2];ob.lv=gp.level;}
   bed.visible = d.garden; const gr = d.planted ? Math.min(1, d.grow) : 0;
   plants.forEach((p, i) => { const g = Math.max(.001, Math.min(1, gr * 1.15 - i * .012)); p.scale.setScalar(d.harvested ? .001 : g); p.rotation.y = Math.sin(t * 1.3 + i) * .08 * g; });
   potatoes.forEach((m, i) => { m.visible = d.planted && d.grow >= 1 && !d.harvested; });
   furrows.forEach(f => { f.visible = d.planted; });
   // Marta's platform pieces appear as they are built
-  const designed=!!window.TreeDecks?.martaView(s)?.ok;
+  const designed=false;
  deck2.visible = ladder2.visible = !!d.deck2 && !designed && !d.martaHome;
  martaStairs.visible = !!d.deck2 && designed; bedG.visible = false; roof.visible = false;
   extras.update(s, dt);
+  if (s.world) hideLegacy(); // nový svět (platforms.js): pevné paluby, jejich vybavení a starý nábytek kreslí world-scene.js
   // Marta
-  const m = d.marta; marta.visible = !!m.here;
-  if (m.here) {
+  const m = d.marta; marta.visible = !!m.here || m.arrival==='approaching' || m.arrival==='waiting';
+  if (marta.visible) {
    marta.position.set(m.x, m.y, m.z);
    const lad = ladderOf(mPose, m.x, m.y, m.z, m.climbing); marta.rotation.y = turn(mPose, lad && lad.face != null ? lad.face : m.heading, dt);
-   if (mAnim) mBody.position.y = mAnim.update({x: m.x, y: lad ? lad.y : m.y, z: m.z, dt, heading: mPose.heading, ladder: lad, asleep: m.pose === 'sleep', act: m.pose === 'pick' ? actOf(s, {...m, id: 'marta'}) : null, sawT: t, hold: m.carryBed ? BED : null, meal: m.meal, moving: m.moving, climbing: m.climbing ? .5 : 0, climbPhase: m.climbPhase || 0, harvesting: m.pose === 'pick', working: m.pose === 'work'||m.pose==='bedwork',sawing:m.pose==='saw',chore:m.chore,chorePhase:m.chorePhase,talking:!!d.talking&&!m.climbing&&m.level===s.level,carrying:!!m.carryBed,gesture:m.gesture,gestureTime:m.pose==='idle'?m.gestureTime:0}) * .86 + .016;
+   if (mAnim) mBody.position.y = mAnim.update({floorSit: !!m.fireSit && !m.moving, x: m.x, y: lad ? lad.y : m.y, z: m.z, dt, heading: mPose.heading, ladder: lad, asleep: m.pose === 'sleep', act: m.pose === 'pick' ? actOf(s, {...m, id: 'marta'}) : null, sawT: t, hold: m.carryBed ? BED : null, meal: m.meal, moving: m.moving, climbing: m.climbing ? .5 : 0, climbPhase: m.climbPhase || 0, harvesting: m.pose === 'pick', working: m.pose === 'work'||m.pose==='bedwork',sawing:m.pose==='saw',chore:m.chore,chorePhase:m.chorePhase,talking:!!d.talking&&!m.climbing&&m.level===s.level,carrying:!!m.carryBed,gesture:m.gesture,gestureTime:m.pose==='idle'?m.gestureTime:0}) * .86 + .016;
    mBody.rotation.x=m.pose==='sleep'?-Math.PI/2:0;mBody.position.z=m.pose==='sleep'?.53:mAnim?mAnim.offset||0:0;if(m.pose==='sleep')mBody.position.y=d.beds?.39:.18;
   mShadow.visible = !m.climbing; mShadow.position.set(m.x, m.y + .006, m.z);
   } else mShadow.visible = false;
@@ -260,7 +260,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   const t=performance.now()*.001;cans.forEach((c,i)=>{c.rotation.x=Math.sin(t*1.3+i*1.7)*.09;});}
  // Signální stožár (beacon.js): stojí zvenku u předního levého rohu dílny, takže nikde nepřekáží. Světlo hoří při pokusu a natrvalo po finále.
  // Vysílačka na kozlíku u stožáru a balík u cesty (story.js).
- const radioG=group([plan.left+.02,2.96,plan.front-.1]),parcelG=group([-14.6,0,25.2]);radioG.visible=parcelG.visible=false;
+ const radioG=group([-3.3,3.2,-.52]),parcelG=group([-14.6,0,25.2]);radioG.visible=parcelG.visible=false;
  // Antény třetího hlasu (voice.js): rameno na kmeni ve výšce paluby + 1,9 m a kontrolka na vysílačce.
  const radioLed=new T.MeshBasicMaterial({color:0x2a1c16});box(radioG,.09,.47,.115,.025,.025,.02,radioLed).castShadow=false;
  const antennaG=[0,1,2].map(()=>{const g=group([0,0,0]);g.visible=false;beamBetween(g,[0,0,.2],[0,.12,1.5],.05,.05,beam);const mast=new T.Group();mast.position.set(0,.12,1.35);g.add(mast);
@@ -269,7 +269,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   antennaG.forEach((g,i)=>{const a=list[i],t=a&&Tr?.tree(a.tree);g.visible=!!t;if(!t)return;g.position.set(t.x,a.y+1.9,t.z);g.rotation.y=a.tree==='main'?.62:Math.atan2(-1.4-t.x,3-t.z);});
   const talk=!!q&&!!window.Voice?.night(s)&&s.dark>.5;radioLed.color.setHex(talk?(now%1.4<.8?0xff8a4a:0x5a2a18):q?.stage===3?0x9fd07a:0x2a1c16);}
  // Rozcestník ke skladu na východním okraji a ošetřovna zavěšená před předním okrajem dílny (depot.js).
- const roadG=group([(sites.depotRoad?.[0]??14.2)+.9,0,(sites.depotRoad?.[2]??-2.6)-.5]),infirmG=group([-2.68,2.96,plan.front+.42]);roadG.visible=infirmG.visible=false;
+ const roadG=group([(sites.depotRoad?.[0]??14.2)+.9,0,(sites.depotRoad?.[2]??-2.6)-.5]),infirmG=group([-2.35,3.2,.12]);roadG.visible=infirmG.visible=false;
  { box(roadG,0,.75,0,.1,1.5,.1,beam);const a=box(roadG,.14,1.28,.06,.78,.2,.04,boards[0]);a.rotation.z=.05;box(roadG,.1,1.0,.06,.6,.16,.04,boards[2]);
   const linen=cloth(0xd0c8b4),wool=cloth(0x6f8a70),mark=new T.MeshStandardMaterial({color:col(0x4f8a5a),roughness:.8});
   for(let i=0;i<4;i++)box(infirmG,0,.02,-.3+i*.2,1.6,.06,.18,boards[i%3]);
@@ -277,7 +277,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   box(infirmG,0,.52,.36,1.4,.05,.05,beam);box(infirmG,0,.17,.02,1.36,.14,.56,linen);box(infirmG,.2,.26,.02,.94,.05,.6,wool);box(infirmG,-.52,.28,.02,.26,.1,.42,linen);
   const awn=box(infirmG,0,1.36,.0,1.64,.03,.9,tarpMat);awn.rotation.x=.22;for(const x of [-.7,.7])box(infirmG,x,.74,-.36,.05,1.42,.05,beam);
   box(infirmG,.89,.62,-.3,.25,.36,.18,linen);box(infirmG,.89,.62,-.2,.16,.05,.02,mark);box(infirmG,.89,.62,-.2,.05,.16,.02,mark);box(infirmG,.89,.2,-.3,.05,.48,.05,beam);}
- const beaconG=group([plan.left-.12,2.35,plan.front+.12]);beaconG.visible=false;
+ const beaconG=group([-3.62,2.6,-.18]);beaconG.visible=false;
  const beaconRefl=new T.Group(),beaconBulbM=new T.MeshBasicMaterial({color:0x4a3f30}),beaconLight=new T.PointLight(col(0xffd890),0,26,1.3);beaconLight.castShadow=false;
  box(radioG,0,.16,0,.34,.32,.26,boards[1]);box(radioG,0,.4,0,.3,.17,.18,metal);box(radioG,.09,.4,.1,.07,.07,.02,brass);box(radioG,-.07,.42,.1,.12,.02,.02,beam);box(radioG,-.13,.82,-.05,.018,.72,.018,metal);
  box(parcelG,0,.2,0,.62,.4,.46,boards[0]);box(parcelG,0,.42,0,.68,.05,.52,cloth(0x9a4a32));box(parcelG,0,.24,0,.08,.42,.55,brass);
@@ -300,6 +300,10 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  const scrapG=(window.Scrap?window.Scrap.SITES:[]).map((x,n)=>{const g=group([x.pos[0],0,x.pos[2]]);g.visible=false;g.rotation.y=n*1.3;g.scale.setScalar(1.7);
   box(g,0,.07,0,.9,.14,.5,rust0);box(g,.25,.2,.1,.3,.22,.3,iron);box(g,-.3,.12,-.15,.5,.08,.12,boards[n%3]);box(g,.05,.3,-.1,.07,.2,.07,metal);
   const gl=new T.Mesh(new T.TorusGeometry(.07,.02,6,10),brass);gl.position.set(-.1,.28,.15);gl.rotation.x=1.2;g.add(gl);return g;});
+ // Šrot v lese (forest-junk.js): rezavý gril, plech a kbelík od zahrádkářů; dvě hromádky, polohy podle dnešního stavu
+ const junkG=[0,1].map(n=>{const g=group([0,0,0]);g.visible=false;g.rotation.y=n*2.1+.4;
+  box(g,0,.05,0,.7,.1,.45,rust0);box(g,.18,.17,.05,.36,.14,.3,iron);box(g,-.22,.2,-.08,.08,.3,.08,metal);box(g,-.05,.09,.22,.5,.05,.18,rust0);
+  const rim=new T.Mesh(new T.TorusGeometry(.17,.025,6,14),iron);rim.position.set(.25,.08,-.15);rim.rotation.x=1.45;g.add(rim);return g;});
  // Večerní světlušky (scrap.js Scrap.glow): malá světélka nad mechem na západním okraji dílny, jen když je příležitost dostupná
  const glowG=group(window.Scrap?window.Scrap.GLOW_POS:[0,0,0]);glowG.visible=false;const glowDots=[];
  for(let i=0;i<14;i++){const m=new T.Mesh(new T.SphereGeometry(.035,6,5),new T.MeshBasicMaterial({color:col(0xf4e08a)}));m.userData={a:i*.9,r:.45+(i%5)*.16,h:.35+(i%4)*.22,sp:.5+(i%3)*.25};glowG.add(m);glowDots.push(m);}
@@ -341,103 +345,24 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   m.customProgramCacheKey = () => 'trunkCut1' + key0; return m; }
  const coverMat=cutAroundTrunk(newTarp());coverMat.transparent=true; // plátno dílny se zprůhlední, když hráč stojí pod ním nebo na patrech za ním (jinak schová Martinu plošinu a žebřík)
 for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMat);b.rotation.z=.127;}
- // ---------- hráčova plošina (BaseLayout.decks.player): paluba kolem hlavního kmene, skutečný žebřík z Martiny plošiny ----------
- const playerFade={mats:[],k:1};
- function playerDeck(w){
-  const g=group([0,0,0]),[l,b,r,f]=w.rect,y=w.y,[tx,tz]=w.tree,n=Math.round((f-b)/.2),[from,to]=w.ladder;
-  // Paluba i nosníky jsou průhledné, když hráč stojí na Martině plošině: jinak by kamera (z jihovýchodu) schovala žebřík pod palubou.
-  const fb=boards.map(m=>{const c=m.clone();c.transparent=true;return c;}),fbeam=beam.clone();fbeam.transparent=true;playerFade.mats=[...fb,fbeam];playerFade.mats.forEach(cutAroundTrunk);
-  for(let i=0;i<n;i++)occluders.push(box(g,(l+r)/2,y-.05,b+(i+.5)*(f-b)/n,r-l,.1,(f-b)/n-.012,fb[i%fb.length]));
-  for(const x of [l+.12,r-.12])box(g,x,y-.17,(b+f)/2,.12,.14,f-b,fbeam);
-  for(const z of [b+.4,f-.4])box(g,(l+r)/2,y-.17,z,r-l,.12,.12,fbeam);
-  // vzpěry ke kmeni (kmen prochází plošinou)
-  for(const [px,pz] of [[l+.1,b+.1],[r-.1,b+.1],[l+.1,f-.1],[r-.1,f-.1]]){const a=Math.atan2(pz-tz,px-tx);beamBetween(g,[tx+Math.cos(a)*.4,y-1.5,tz+Math.sin(a)*.4],[px,y-.2,pz],.09,.09,beam);}
-  // zábradlí; u žebříku (levý okraj) zůstává otvor
-  for(const [px,pz] of [[l+.06,b+.06],[r-.06,b+.06],[l+.06,f-.06],[r-.06,f-.06]])box(g,px,y+.45,pz,.07,.9,.07,beam);
-  const gap=[from[2]-.45,from[2]+.45];
-  box(g,(l+r)/2,y+.85,b+.06,r-l,.06,.06,beam);box(g,(l+r)/2,y+.85,f-.06,r-l,.06,.06,beam);box(g,r-.06,y+.85,(b+f)/2,.06,.06,f-b,beam);
-  if(gap[0]-b>.15)box(g,l+.06,y+.85,(b+gap[0])/2,.06,.06,gap[0]-b,beam);if(f-gap[1]>.15)box(g,l+.06,y+.85,(gap[1]+f)/2,.06,.06,f-gap[1],beam);
-  // žebřík z Martiny plošiny: světlé sloupky přesahující palubu a příčle přesně na nich (dřív příčle plavaly pod sloupky)
-  const top=[to[0],to[1]+.95,to[2]],railM=wood(0xc6a878),rungM=wood(0xdcc49c),len=Math.hypot(top[0]-from[0],top[1]-from[1]),rungs=Math.max(4,Math.floor(len/.3));
-  const ladder=new T.Group();g.add(ladder);playerFade.ladder=ladder;
-  for(const side of [-.26,.26])beamBetween(ladder,[from[0],from[1],from[2]+side],[top[0],top[1],top[2]+side],.11,.08,railM);
-  for(let i=1;i<=rungs;i++){const t=(i-.5)/rungs,r2=new T.Mesh(new T.CylinderGeometry(.035,.035,.56,8),rungM);r2.rotation.x=Math.PI/2;r2.position.set(from[0]+(top[0]-from[0])*t,from[1]+(top[1]-from[1])*t,from[2]);r2.castShadow=true;ladder.add(r2);}
-  // Z kamery (jihovýchod) leží žebřík přesně za kmenem, takže ho nic nezprůhlední. Proto má světelný obrys skrz překážky:
-  // ukáže se, když hráč stojí na Martině plošině nebo po žebříku leze (rám + příčle ze stejných bodů jako skutečný žebřík).
-  const xm=new T.MeshBasicMaterial({color:col(0xffe2a0),transparent:true,opacity:.8,depthTest:false,depthWrite:false,fog:false}),xr=new T.Group();
-  for(const side of [-.26,.26])beamBetween(xr,[from[0],from[1],from[2]+side],[top[0],top[1],top[2]+side],.1,.07,xm);
-  for(let i=1;i<=rungs;i++){const t=(i-.5)/rungs,r3=new T.Mesh(new T.CylinderGeometry(.03,.03,.56,6),xm);r3.rotation.x=Math.PI/2;r3.position.set(from[0]+(top[0]-from[0])*t,from[1]+(top[1]-from[1])*t,from[2]);xr.add(r3);}
-  // tmavý podkres (obrys) pod světlým rámem: žebřík se čte jako silueta za kmenem, ne jako světelný pruh přes něj
-  {const dk=new T.MeshBasicMaterial({color:col(0x2b1a0d),transparent:true,opacity:.6,depthTest:false,depthWrite:false,fog:false});
-   for(const side of [-.26,.26]){const b=new T.Group();beamBetween(b,[from[0],from[1],from[2]+side],[top[0],top[1],top[2]+side],.17,.13,dk);b.traverse(o=>{o.renderOrder=8;});xr.add(b);}}
-  xr.traverse(o=>{if(!o.renderOrder)o.renderOrder=9;o.castShadow=false;});xr.visible=false;g.add(xr);playerFade.xray=xr;
-  obstacles.push({x:tx,z:tz,r:w.trunkR||.4,lv:w.level,d2:true,need:w.key});
-  return g;
- }
- // ---------- visuté lávky a plošiny kolem sousedních smrků ----------
- const ropeMat=surf.cloth(0xa58f64,{fold:0});
- function treeDeck(w){
-  const g=group([0,0,0]),[l,b,r,f]=w.rect,y=w.y,[tx,tz]=w.tree,n=Math.max(5,Math.round((f-b)/.24));
-  for(let i=0;i<n;i++)occluders.push(box(g,(l+r)/2,y-.05,b+(i+.5)*(f-b)/n,r-l,.1,(f-b)/n-.012,boards[i%boards.length]));
-  for(const x of [l+.12,r-.12])box(g,x,y-.17,(b+f)/2,.12,.14,f-b,beam);
-  for(const [px,pz] of [[l+.1,b+.1],[r-.1,b+.1],[l+.1,f-.1],[r-.1,f-.1]]){const a=Math.atan2(pz-tz,px-tx);beamBetween(g,[tx+Math.cos(a)*.36,y-1.45,tz+Math.sin(a)*.36],[px,y-.2,pz],.08,.08,beam);}
-  // zábradlí; strana, kde přistává lávka, zůstává volná
-  const end=w.ladder[1],sides=[['b',b],['f',f],['l',l],['r',r]],open=sides.reduce((m,s)=>{const dd=s[0]==='l'||s[0]==='r'?Math.abs(end[0]-s[1]):Math.abs(end[2]-s[1]);return dd<m[1]?[s[0],dd]:m;},['',9])[0];
-  for(const [px,pz] of [[l+.06,b+.06],[r-.06,b+.06],[l+.06,f-.06],[r-.06,f-.06]])box(g,px,y+.42,pz,.07,.84,.07,beam);
-  if(open!=='b')box(g,(l+r)/2,y+.8,b+.06,r-l,.06,.06,beam);if(open!=='f')box(g,(l+r)/2,y+.8,f-.06,r-l,.06,.06,beam);
-  if(open!=='l')box(g,l+.06,y+.8,(b+f)/2,.06,.06,f-b,beam);if(open!=='r')box(g,r-.06,y+.8,(b+f)/2,.06,.06,f-b,beam);
-  // Kmen na palubě: skutečný kmen ze scény prochází palubou; kolem jeho paty je nízký kůrový nákrut, který se k němu kuželovitě přimyká (horní okraj je UVNITŘ kmene, otevřený –
-  // žádný plochý řez), a nad ním dvě lana obepnutá těsně kolem kmene. Poloměr se bere ze skutečného stromu (ctx.trunks), ne ze zadané rezervy.
-  {// skutečný poloměr kmene ve výšce paluby se MĚŘÍ paprsky na modelu stromu (strom je z GLB, poloměr kolize 0,4 m je jen hrubá rezerva)
-   const trunkMesh=occluders.find(m=>m.isMesh&&m.name==='hero_trunk'&&(m.updateWorldMatrix(true,false),m.geometry.computeBoundingBox(),(b=>b.min.x<tx&&b.max.x>tx&&b.min.z<tz&&b.max.z>tz&&b.max.y>y+2)(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)))),
-    radiusAt=hy=>{if(!trunkMesh)return (w.trunkR||.4)*.9;const pos=trunkMesh.geometry.attributes.position,v=new T.Vector3(),out=[];
-     for(let k=0;k<pos.count;k++){v.fromBufferAttribute(pos,k).applyMatrix4(trunkMesh.matrixWorld);if(Math.abs(v.y-(y+hy))<.4){const d=Math.hypot(v.x-tx,v.z-tz);if(d<1.2)out.push(d);}}
-     out.sort((p,q)=>p-q);return out.length>=6?out[out.length>>1]:(w.trunkR||.4)*.9;},
-    R0=radiusAt(.15),R1=radiusAt(.6),lashM=surf.cloth(0x8a744e,{fold:0});
-   // bez nákrutu: skutečný kmen se k palubě už sám napojí; jen lana těsně na něm (poloměr naměřený ve výšce každého lana)
-   for(const hy of [.55,.72]){const rr2=radiusAt(hy),rb=new T.Mesh(new T.TorusGeometry(rr2+.008,.022,6,24),lashM);rb.rotation.x=Math.PI/2;rb.position.set(tx,y+hy,tz);g.add(rb);}
-   g.userData.trunkMeasured=[R0,R1];window.__trunkMeasured=(window.__trunkMeasured||{});window.__trunkMeasured[w.id]=[+R0.toFixed(3),+R1.toFixed(3)];}
-  obstacles.push({x:tx,z:tz,r:w.trunkR||.4,lv:w.level,d2:true,need:w.key});
-  return g;
- }
- function hangingBridge(w){
-  const g=group([0,0,0]),[a,b]=w.ladder,dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz),n=Math.max(5,Math.ceil(len/.26));
-  const ax=[Math.cos(yaw),-Math.sin(yaw)],at=(t,side=0,lift=0)=>[a[0]+dx*t+ax[0]*side,a[1]+(b[1]-a[1])*t-w.sag*Math.sin(Math.PI*t)*(lift?.45:1)+lift,a[2]+dz*t+ax[1]*side];
-  for(let i=0;i<n;i++){const t=(i+.5)/n,p=at(t),pl=box(g,p[0],p[1]-.03,p[2],.68,.045,len/n-.05,boards[i%boards.length]);pl.rotation.y=yaw;pl.rotation.z=(i%3-1)*.02;}
-  // Příčník nese i vnější sloupek při šikmém napojení do rohu.
-  if(w.cornerSupport)for(const t of [0,1])beamBetween(g,at(t,-.43,-.055),at(t,.43,-.055),.1,.12,beam);
-  for(const side of [-.37,.37]){const m=10;
-   for(let k=0;k<m;k++)beamBetween(g,at(k/m,side,0),at((k+1)/m,side,0),.03,.03,ropeMat);          // nosné lano pod prkny
-   for(let k=0;k<m;k++)beamBetween(g,at(k/m,side,.92),at((k+1)/m,side,.92),.028,.028,ropeMat);    // madlo
-   for(let k=1;k<m;k+=2)beamBetween(g,at(k/m,side,0),at(k/m,side,.92),.016,.016,ropeMat);         // svislé závěsy
-   for(const t of [0,1]){const p=at(t,side,0);box(g,p[0],p[1]+.55,p[2],.08,1.1,.08,beam);}
-  }
-  return g;
- }
- const bridgeParts=[BL.decks.west,BL.decks.far,BL.decks.garden].map(w=>({w,deck:treeDeck(w),bridge:hangingBridge(w)}));
- const longBridgeMesh=window.LongBridge?hangingBridge({ladder:[LongBridge.A,LongBridge.B],sag:LongBridge.SAG}):null;
- if(longBridgeMesh){root.add(longBridgeMesh);longBridgeMesh.visible=false;}
- const playerParts=playerDeck(BL.decks.player);
- function fadePlayerDeck(s,dt){if(playerFade.ladder)playerFade.ladder.visible=!s.bridgeWalk;if(playerFade.xray)playerFade.xray.visible=!!s.d2.playerDeck&&!s.bridgeWalk&&(s.level===2||s.upperClimb?.wing===4);
-  const ct=[1,2,4].includes(s.level)?.3:1;coverMat.opacity+=(ct-coverMat.opacity)*(dt?Math.min(1,dt*7):1);coverMat.depthWrite=coverMat.opacity>.9;
-  const target=s.level===2?.28:1;playerFade.k+=(target-playerFade.k)*(dt?Math.min(1,dt*7):1);
-  for(const m of playerFade.mats){m.opacity=playerFade.k;m.depthWrite=playerFade.k>.9;}}
  // ---------- plátěné střechy plošin (Campaign.roofStatus; pěstební ji nemá) ----------
  // Střecha je šikmé plátno na sloupcích v rozích (jen tam, kudy se nechodí); rohy bez sloupku se vážou ke kmeni.
  // V designéru je střecha průsvitná (postavená) nebo modrý stín (ještě nepostavená), když hráč stojí na plošině, zprůhlední se.
  const roofTint=col(0xa9d6ff);let designerDeckId=null;
- const roofs=BL.list.filter(w=>w.roofable&&w.id!=='workshop').map(w=>{
-  const [l,b,r,f]=w.rect,y=w.y,cx=(l+r)/2,cz=(b+f)/2,mat=newTarp();mat.transparent=true;mat.side=T.DoubleSide;
+ // Lesní plošiny (p1, p2, …): střecha se staví za hry, proto se kreslí podle skutečného obdélníku a sloupků (Campaign.roofPostsOf).
+ const treeRoofs=new Map();
+ function treeRoof(s,id){const C=window.Campaign,v=C.deckFor(s,id);if(!v)return null;const posts=C.roofPostsOf(s,id),sig=JSON.stringify([v.rect,v.y,posts]);
+  let o=treeRoofs.get(id);if(o&&o.sig===sig)return o;if(o){root.remove(o.g);treeRoofs.delete(id);}
+  const [l,b,r,f]=v.rect,y=v.y,cx=(l+r)/2,cz=(b+f)/2,mat=newTarp();mat.transparent=true;mat.side=T.DoubleSide;
   const g=group([0,0,0]),sheet=box(g,cx,y+2.12,cz,r-l+.4,.04,f-b+.4,mat,false);sheet.rotation.z=-.09;
-  const frame=new T.Group(),posts=BL.roofPosts(w.id);g.add(frame);
-  for(const [x,z] of posts){box(frame,x,y+1.07,z,.09,2.14,.09,beam);obstacles.push({x,z,r:.1,lv:w.level,d2:true,roof:w.id});}
-  for(const [x,z] of [[l+.1,b+.1],[r-.1,b+.1],[l+.1,f-.1],[r-.1,f-.1]])if(!posts.some(p=>Math.hypot(p[0]-x,p[1]-z)<.01))beamBetween(frame,[x,y+2.1,z],[w.tree[0],y+1.85,w.tree[1]],.05,.05,beam);
-  return {w,g,frame,mat,base:mat.color.clone(),k:.95};});
+  const trunk=(v.pinned||[]).find(q=>q.id==='trunk')?.at||[cx,cz];
+  for(const [x,z] of posts)box(g,x,y+1.07,z,.09,2.14,.09,beam);
+  for(const [x,z] of [[l+.1,b+.1],[r-.1,b+.1],[l+.1,f-.1],[r-.1,f-.1]])if(!posts.some(q=>Math.hypot(q[0]-x,q[1]-z)<.01))beamBetween(g,[x,y+2.1,z],[trunk[0],y+1.85,trunk[1]],.05,.05,beam);
+  o={id,level:v.level,g,mat,sig,k:.95};treeRoofs.set(id,o);return o;}
  function updateRoofs(s,dt){const d=s.d2;
-  for(const o of roofs){const built=!!d.roofs?.[o.w.id],inD=designerDeckId===o.w.id;
-   o.g.visible=built||inD;o.frame.visible=built;
-   const target=inD?(built?.2:.16):s.level===o.w.level?.3:.95;o.k+=(target-o.k)*(dt?Math.min(1,dt*6):1);
-   o.mat.opacity=o.k;o.mat.depthWrite=o.k>.9;o.mat.color.copy(built?o.base:roofTint);}}
+  const want=new Set(Object.keys(d.roofs||{}).filter(id=>/^p\d+$/.test(id)&&d.roofs[id]));
+  for(const [id,o] of treeRoofs)if(!want.has(id)){root.remove(o.g);treeRoofs.delete(id);}
+  for(const id of want){const o=window.Campaign?.roofPostsOf&&treeRoof(s,id);if(!o)continue;const target=s.level===o.level?.3:.95;o.k+=(target-o.k)*(dt?Math.min(1,dt*6):1);o.mat.opacity=o.k;o.mat.depthWrite=o.k>.9;}}
  // ---------- nábytek (Campaign.furnitureView) ----------
  const furnGroup=new T.Group();root.add(furnGroup);
  const woodM=boards.slice(0,3),clothM=cloth(0x864f3a),flameMat=new T.MeshBasicMaterial({color:col(0xffb04a),fog:false});if(window.PostFx)window.PostFx.glow(flameMat,2.4);
@@ -479,10 +404,8 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  let furnSig='',furnItems=[];
  function updateFurniture(s){
   const C=window.Campaign,items=[];
-  if(C&&C.furnitureView)for(const w of BL.list)if(w.editable)for(const v of C.furnitureView(s,w.id)||[])items.push({...v,deck:w.id});
-  for(const id of new Set((s.d2.furnishing?.items||[]).map(i=>i.deck).filter(id=>/^p\d+$/.test(id))))
-   for(const v of C.furnitureView(s,id))items.push({...v,deck:id});
-  const floor=window.Floors?.active(s);if(floor?.shelf)items.push({id:'annexShelf',type:'shelf',x:floor.shelf.pos[0],z:floor.shelf.pos[1],y:floor.y,yaw:Math.PI-Math.atan2(floor.e[1],floor.e[0])});
+  // nábytek nového světa kreslí world-scene.js; tady zůstávají jen kusy ze starého seznamu s.d2.furnishing (v novém světě prázdný)
+  for(const v of (s.world?[]:C?.furnitureView?.(s,'workshop')||[]))items.push({...v,deck:'workshop'});
   const sig=items.map(v=>[v.id,v.type,v.x,v.z,v.y,v.rot,v.yaw,v.hearth].join(',')).join(';');
   if(sig!==furnSig){furnSig=sig;while(furnGroup.children.length)furnGroup.remove(furnGroup.children[0]);furnItems=[];
    for(const v of items){const m=furnModel(v.type);m.position.set(v.x,v.y+(v.hearth ? .55 : 0),v.z);m.rotation.y=v.yaw??-(v.rot||0)*Math.PI/2;const L=v.type==='shelf'?shelfLoad(m,[.125,.545,.965],.98):null;furnGroup.add(m);furnItems.push({v,m,L});}
@@ -503,33 +426,9 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  // Dvojice červený + černý: žíly jdou vedle sebe a cestou se volně proplétají, na koncích se sejdou ve svorce.
  function strand(pts,side){const n=pts.length;let nx=1,nz=0;return pts.map((q,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[2]-a[2],L=Math.hypot(dx,dz);if(L>.02){nx=-dz/L;nz=dx/L;}
   const k=side*Math.min(1,i/2,(n-1-i)/2)*(.042+.028*Math.sin(i*.7));return [q[0]+nx*k,q[1],q[2]+nz*k];});}
- const westRope=tubeOf(Array.from({length:25},(_,i)=>BridgeGeometry.create(BL.decks.west.ladder[0],BL.decks.west.ladder[1],BL.decks.west.sag,.7).point(i/24)),.055,ropeMat);westRope.visible=false;root.add(westRope);
- const westTie=tubeOf([BL.decks.west.ladder[1],[BL.decks.west.tree[0]+(BL.decks.west.ladder[1][0]-BL.decks.west.tree[0])*.4,BL.decks.west.y,BL.decks.west.tree[1]+(BL.decks.west.ladder[1][2]-BL.decks.west.tree[1])*.4]],.055,ropeMat);westTie.visible=false;root.add(westTie);
- const upperLadder=new T.Group(),upperDeck=new T.Group();root.add(upperLadder,upperDeck);upperLadder.visible=upperDeck.visible=false;
- {const U=window.UpperBuild;if(U){for(const x of [U.A[0]-.27,U.A[0]+.27])box(upperLadder,x,(U.A[1]+U.B[1])/2,U.A[2],.08,U.B[1]-U.A[1]+.15,.08,beam);for(let y=U.A[1]+.15;y<U.B[1];y+=.27)box(upperLadder,U.A[0],y,U.A[2],.55,.055,.07,boards[0]);
-  const [l,b,r,f]=U.RECT,[tx,tz]=U.TREE,n=12,d=(f-b)/n;for(let i=0;i<n;i++){const z=b+(i+.5)*d,parts=Math.abs(z-tz)<.72?[[l,tx-.72],[tx+.72,r]]:[[l,r]];for(const [x0,x1] of parts)if(x1>x0)box(upperDeck,(x0+x1)/2,U.B[1]-.05,z,x1-x0,.1,d-.012,boards[i%boards.length]);}
-  for(const [x,z] of [[l+.1,b+.1],[r-.1,b+.1],[l+.1,f-.1],[r-.1,f-.1]])beamBetween(upperDeck,[tx,U.B[1]-1,tz],[x,U.B[1]-.1,z],.08,.08,beam);}}
  const clearG=g=>{while(g.children.length){const c=g.children[0];g.remove(c);c.traverse(o=>o.geometry?.dispose());}};
  const anchorGroup=new T.Group();root.add(anchorGroup);let anchorSig='';
  let stateT=0,wireSig='',wireState=null,edit=null,editSig='';
- // Trámy: skutečné klády mezi kotvami na kmenech, vidět vždy (i po zavření editoru). Nemají kolizi ani nepohodou chůzi – zatím nejsou pochozí.
- const beamGroup=new T.Group();root.add(beamGroup);let beamSig='';const beamUp=new T.Vector3(0,1,0);
- function updateBeams(s){const B=window.Beams;if(!B||!s.d2)return;const v=B.view(s),sig=JSON.stringify(v.map(x=>[x.id,x.from,x.to]));if(sig===beamSig)return;beamSig=sig;clearG(beamGroup);
-  for(const b of v){const a=new T.Vector3(...b.from),c=new T.Vector3(...b.to),len=a.distanceTo(c),m=new T.Mesh(new T.CylinderGeometry(.11,.13,len,8),woodM[1]);m.position.copy(a).add(c).multiplyScalar(.5);m.quaternion.setFromUnitVectors(beamUp,c.clone().sub(a).normalize());m.castShadow=true;beamGroup.add(m);
-   for(const p of [a,c]){const br=new T.Mesh(new T.SphereGeometry(.09,8,6),brass);br.position.copy(p);beamGroup.add(br);}}}
- // Lávky z editoru (spans.js): stejná visutá lávka jako ostatní, vidět vždy; sestavuje se jen při změně seznamu
- const spanGroup=new T.Group();root.add(spanGroup);let spanSig='';
- function updateSpans(s){const SP=window.Spans;if(!SP||!s.d2)return;const v=[...SP.view(s),...(window.TreeDecks?.routes(s)||[])],sig=JSON.stringify(v.map(x=>[x.id,x.from,x.to,x.sag]));if(sig===spanSig)return;spanSig=sig;clearG(spanGroup);
-  for(const x of v){const g=hangingBridge({ladder:[x.from,x.to],sag:x.sag,cornerSupport:String(x.id).startsWith('tree:')});g.userData.span=x.id;spanGroup.add(g);}}
- // Výprava: skutečné lano a po dokončení pochozí paluba kolem stejného kmene.
- const expeditionGroup=new T.Group();root.add(expeditionGroup);let expeditionSig='';
- function updateExpedition(s){const all=window.TreeExpedition?.viewAll(s)||[],sig=JSON.stringify(all.map(v=>[v.id,v.source.id,v.tree.id,v.built,v.bridge]));if(sig===expeditionSig)return;expeditionSig=sig;clearG(expeditionGroup);for(const v of all){
-  if(v.bridge)expeditionGroup.add(hangingBridge({ladder:[v.from,v.to],sag:v.sag}));
-  else{const curve=BridgeGeometry.create(v.from,v.to,v.sag,.7),pts=Array.from({length:25},(_,i)=>curve.point(i/24));expeditionGroup.add(tubeOf(pts,.055,ropeMat));}
-  expeditionGroup.add(tubeOf([v.to,[v.tree.x+(v.to[0]-v.tree.x)*.4,3.3,v.tree.z+(v.to[2]-v.tree.z)*.4]],.055,ropeMat));
-  if(v.built)TreeExpedition.boardRects(v).forEach(([l,b,r,f],i)=>{if(r>l&&f>b)box(expeditionGroup,(l+r)/2,3.25,(b+f)/2,r-l,.1,f-b,boards[i%boards.length]);});
- }}
- // Podlahový díl mezi stromy (floors.js): pochozí prkna nad trámem + žebřík z plošiny. Vidět vždy; náhled v editoru (průsvitný) jen při výběru.
  // Plošiny na stromech (tree-decks.js): prkna s otvory pro kmeny, obvodové trámy, šikmé vzpěry ke kmeni a žebřík (u průlezu svislý).
  const treeDeckGroup=new T.Group();root.add(treeDeckGroup);const treeDeckPrev=new T.Group();root.add(treeDeckPrev);let treeDeckSig='',treeDeckPrevSig='';
  function treeDeckGeometry(g,v,mats,rail){const [l,b,r,f]=v.rect,y=v.y,n=Math.max(4,Math.round((f-b)/.24)),dz=(f-b)/n,holes=v.supports.map(p=>({x:p.x,z:p.z,R:p.r+.1}));
@@ -550,46 +449,9 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   treeDeckGeometry(g,{...v,rect:shaped},mats,rail);
   for(const rect of [[l,b,Math.min(r,a),f],[Math.max(l,d),b,r,f],[Math.max(l,a),b,Math.min(r,d),Math.min(f,c)],[Math.max(l,a),Math.max(b,e),Math.min(r,d),f]]){
    if(rect[2]-rect[0]>.04&&rect[3]-rect[1]>.08)treeDeckGeometry(g,{rect,y:v.y,supports:v.supports},mats,rail);}}
- function treeDeckRope(draft){const tree=draft&&window.Trees?.tree(draft.tree);if(tree){const {x,z,r}=tree,y=draft.y,R=r+.09;
-   for(const dy of [.14,.24])treeDeckGroup.add(tubeOf(Array.from({length:25},(_,i)=>{const a=i/24*Math.PI*2;return [x+R*Math.cos(a),y+dy,z+R*Math.sin(a)];}),.035,ropeMat));
-   treeDeckGroup.add(tubeOf([[x+R,y+.24,z],[x+R+.16,y-.2,z],[x+R+.06,Math.max(.4,y-2.2),z+.06]],.035,ropeMat));}}
- function treeSpanLine(g,[a,b],mat){const len=Math.hypot(a[0]-b[0],a[2]-b[2]),curve=BridgeGeometry.create(a,b,Math.min(.38,.09+.025*len),.7);
-  g.add(tubeOf(Array.from({length:25},(_,i)=>curve.point(i/24)),.04,mat));}
- function updateTreeDecks(s){const TDk=window.TreeDecks;if(!TDk||!s.d2)return;
-  const all=TDk.view(s),draft=TDk.draftOf(s),m=TDk.martaView(s),mRope=!!s.d2.martaBuild&&!s.d2.deck2;
-  const sig=JSON.stringify([all.map(v=>[v.id,v.rect,v.y,v.ladder,v.span,v.braces.length]),draft?.tree,draft?.y,m?.sections,mRope]);
-  if(sig===treeDeckSig)return;treeDeckSig=sig;clearG(treeDeckGroup);for(const v of all){treeDeckGeometry(treeDeckGroup,v.span?{...v,ladder:null}:v,woodM,woodM[2]);if(v.span==='pending')treeSpanLine(treeDeckGroup,v.ladder,ropeMat);}
-  if(m?.ok)drawTreeDeck(treeDeckGroup,m,woodM,woodM[2]);
-  if(mRope)treeDeckRope({...TDk.martaTarget,y:H});treeDeckRope(draft);}
  const tdPrevOk=new T.MeshBasicMaterial({color:col(0x8fe0a0),transparent:true,opacity:.55,depthWrite:false,depthTest:false}),tdPrevBad=new T.MeshBasicMaterial({color:col(0xe07a6a),transparent:true,opacity:.55,depthWrite:false,depthTest:false});
  function setTreeDeckPreview(p){const sig=p?JSON.stringify([p.ok,p.rect,p.sections,p.y,p.ladder,p.span,p.spans,(p.braces||[]).length]):'';if(sig===treeDeckPrevSig)return;treeDeckPrevSig=sig;clearG(treeDeckPrev);if(!p||!p.rect)return;
-  const m=p.ok?tdPrevOk:tdPrevBad;drawTreeDeck(treeDeckPrev,{...p,supports:p.supports||[]},[m],m);if(p.span)treeSpanLine(treeDeckPrev,p.span,m);for(const line of p.spans||[])treeSpanLine(treeDeckPrev,line,m);treeDeckPrev.traverse(o=>{o.renderOrder=999;});}
- const floorGroup=new T.Group();root.add(floorGroup);const floorPrev=new T.Group();root.add(floorPrev);let floorSig='',floorPrevSig='';
- function floorGeometry(g,v,mat,rail){const a=v.a,L=v.L,w=v.w,th=Math.atan2(v.e[1],v.e[0]),pl=new T.Group();pl.position.set(a[0],v.y,a[1]);pl.rotation.y=-th;g.add(pl);
-  const n=5,pw=w/n;for(let i=0;i<n;i++){const m=new T.Mesh(new T.BoxGeometry(L,.08,pw-.03),mat[i%mat.length]);m.position.set(L/2,-.04,-w/2+pw*(i+.5));m.castShadow=m.receiveShadow=true;pl.add(m);}
-  if(v.ladder){const [f,t2]=v.ladder,A=new T.Vector3(...f),B=new T.Vector3(...t2),dir=B.clone().sub(A),len=dir.length(),side=new T.Vector3(v.e[0],0,v.e[1]).multiplyScalar(.2);
-   for(const sg of [-1,1]){const r=new T.Mesh(new T.CylinderGeometry(.035,.035,len,6),rail);r.position.copy(A).add(B).multiplyScalar(.5).addScaledVector(side,sg);r.quaternion.setFromUnitVectors(beamUp,dir.clone().normalize());r.castShadow=true;g.add(r);}
-   const k=Math.max(3,Math.round(len/.4));for(let i=1;i<k;i++){const q=A.clone().lerp(B,i/k),m=new T.Mesh(new T.CylinderGeometry(.025,.025,.4,5),rail);m.position.copy(q);m.rotation.z=Math.PI/2;m.rotation.y=-th;g.add(m);}}}
- // Plátěná střecha nad podlahou (floors.js roof): šikmé plátno přesně v orientaci a šířce podlahy na čtyřech sloupcích na hranách (Floors.roofPosts); náhled = modrý stín.
- const floorRoofMat=newTarp();floorRoofMat.transparent=true;floorRoofMat.side=T.DoubleSide;let floorRoofOn=false,floorRoofK=.95,floorRoofPrevOn=false;
- function floorRoofGeometry(g,v,mat,withPosts){const th=Math.atan2(v.e[1],v.e[0]),m=Math.max(.6,.28*v.L),len=v.L-2*m+.5,pl=new T.Group();
-  pl.position.set(v.a[0],v.y+2.12,v.a[1]);pl.rotation.y=-th;g.add(pl);
-  const sh=new T.Mesh(new T.BoxGeometry(len,.04,v.w+.6),mat);sh.position.set(v.L/2,0,0);sh.rotation.x=.1;sh.castShadow=false;pl.add(sh);
-  if(withPosts)for(const [x,z] of v.roof?v.roof.posts:[]){const p=box(g,x,v.y+1.07,z,.09,2.14,.09,beam);}}
- const floorRoofPrev=new T.Group();root.add(floorRoofPrev);let floorRoofPrevSig='';
- function setFloorRoofPreview(on){floorRoofPrevOn=!!on;floorRoofPrevSig=null;}
- function updateFloors(s,dt=0){const F=window.Floors;if(!F||!s.d2)return;const v=F.active(s),sig=v?JSON.stringify([v.id,v.a,v.b,v.y,v.ladder,v.roof?1:0,!!v.annex]):'';
-  if(sig!==floorSig){floorSig=sig;clearG(floorGroup);if(v){floorGeometry(floorGroup,v,woodM,woodM[2]);if(v.roof)floorRoofGeometry(floorGroup,v,floorRoofMat,true);
-   if(v.annex){const a=v.world(v.L/2-1,1.5);floorGeometry(floorGroup,{a,L:2,w:2,y:v.y,e:v.e},woodM,woodM[2]);
-    for(const u of [v.L/2-.8,v.L/2+.8]){const A=v.world(u,.2),B=v.world(u,2.4);beamBetween(floorGroup,[A[0],v.y-.18,A[1]],[B[0],v.y-.18,B[1]],.14,.14,beam);}}}}
-  // střecha se zprůhlední, když hráč stojí na podlaze (jinak by plátno schovalo postavu); jinak téměř plná
-  const tgt=s.level===F.LEVEL?.3:.95;floorRoofK+=(tgt-floorRoofK)*(dt?Math.min(1,dt*6):1);floorRoofMat.opacity=floorRoofK;floorRoofMat.depthWrite=floorRoofK>.9;
-  const psig=floorRoofPrevOn&&v&&!v.roof?JSON.stringify([v.id,v.a,v.b,v.y]):'';if(psig!==floorRoofPrevSig){floorRoofPrevSig=psig;clearG(floorRoofPrev);
-   if(psig){const pm=new T.MeshBasicMaterial({color:roofTint,transparent:true,opacity:.5,depthWrite:false,depthTest:false,side:T.DoubleSide});floorRoofGeometry(floorRoofPrev,{...v,roof:{posts:F.roofPosts(v)}},pm,false);
-    for(const [x,z] of F.roofPosts(v)){const pp=new T.Mesh(new T.BoxGeometry(.09,2.14,.09),pm);pp.position.set(x,v.y+1.07,z);floorRoofPrev.add(pp);}floorRoofPrev.traverse(o=>{o.renderOrder=999;});}}}
- const prevOk=new T.MeshBasicMaterial({color:col(0x8fe0a0),transparent:true,opacity:.55,depthWrite:false,depthTest:false}),prevBad=new T.MeshBasicMaterial({color:col(0xe07a6a),transparent:true,opacity:.55,depthWrite:false,depthTest:false});
- function setFloorPreview(p){const sig=p?JSON.stringify([p.ok,p.a,p.b,p.y,p.ladder]):'';if(sig===floorPrevSig)return;floorPrevSig=sig;clearG(floorPrev);if(!p||!p.a||!p.b)return;
-  const dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],L=Math.hypot(dx,dz)||1;floorGeometry(floorPrev,{a:p.a,L,w:p.width||1,y:p.y,e:[dx/L,dz/L],ladder:p.ladder||null},[p.ok?prevOk:prevBad],p.ok?prevOk:prevBad);floorPrev.traverse(o=>{o.renderOrder=999;});} // náhled se kreslí přes korunu stromů, jinak ho v editoru nevidět
+  const m=p.ok?tdPrevOk:tdPrevBad;drawTreeDeck(treeDeckPrev,{...p,supports:p.supports||[]},[m],m);treeDeckPrev.traverse(o=>{o.renderOrder=999;});}
  function updateWires(s,dt=0){const W=window.Wires,d=s.d2;if(!W||!d)return;
   const lamps=furnItems.filter(it=>it.v.type==='lamp'),sig=(d.wheel?1:0)+'|'+JSON.stringify(d.wires||[])+'|'+lamps.map(it=>it.v.id+it.v.x+it.v.z).join(',');
   const nowT=performance.now(),refresh=d.wheel&&nowT-stateT>350;if(refresh){stateT=nowT;wireState=W.state(s);}
@@ -599,6 +461,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   {const an=d.wheel?W.anchors(s):[],as=an.map(x=>x.id+x.pos.join(',')).join(';');if(as!==anchorSig){anchorSig=as;clearG(anchorGroup);
    for(const x of an){const ring=new T.Mesh(new T.TorusGeometry(Math.hypot(x.pos[0]-x.tree[0],x.pos[2]-x.tree[1])-.02,.035,5,18),metal);ring.rotation.x=Math.PI/2;ring.position.set(x.tree[0],x.pos[1],x.tree[1]);anchorGroup.add(ring);
     const bolt=new T.Mesh(new T.SphereGeometry(.07,8,6),brass);bolt.position.set(...x.pos);anchorGroup.add(bolt);}}}
+  {const L=window.ForestJunk?window.ForestJunk.list(s):[];junkG.forEach((g,i)=>{const x=L[i];g.visible=!!x&&!!s.d2;if(x)g.position.set(x.x,0,x.z);});}
   if(window.Scrap){const st=window.Scrap.status(s);scrapG.forEach((g,i)=>{g.visible=!!st[i]&&!st[i].done;});const gl=window.Scrap.glow(s).available;glowG.visible=gl;
    if(gl){const t=performance.now()*.001;glowDots.forEach(m=>{const u=m.userData;m.position.set(Math.cos(t*u.sp+u.a)*u.r-.55,u.h+Math.sin(t*1.3+u.a)*.12,Math.sin(t*u.sp*.8+u.a)*u.r);});}}
   wheelG.visible=!!d.wheel;wreckG.visible=s.day>=4&&!!d.wheel&&!d.salvaged;dynamoFind.visible=s.day>=4&&!!d.barrel&&!d.dynamo;
@@ -617,7 +480,6 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   // turbína se točí podle výkonu větru, ukazatel baterie podle nabití
   for(const it of furnItems){if(it.v.type==='turbine'){const r=it.m.getObjectByName('rotor'),w=W.production(s,'turbine');if(r)r.rotation.z=(r.rotation.z-w*.04*Math.min(dt||0,.1)*10)%(Math.PI*2);}
    else if(it.v.type==='battery'){const g=it.m.getObjectByName('gauge'),ch=(d.energy?.charge?.[it.v.id]||0)/W.BATTERY_CAPACITY;if(g){g.scale.x=Math.max(.04,ch);g.position.x=-.15*(1-Math.max(.04,ch));g.material.color.setRGB(.85*(1-ch)+.2,.3+.55*ch,.2);}}}
-  updateBeams(s);updateFloors(s,dt);updateSpans(s);updateExpedition(s);updateTreeDecks(s);
   // editor kabelů (značky a náhled)
   const es=JSON.stringify(edit)+'|'+wireSig;
   if(es!==editSig){editSig=es;clearG(markGroup);clearG(prevGroup);
@@ -642,7 +504,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   L.cans.forEach((m,i)=>{m.visible=i<v.cans;});L.crates.forEach((m,i)=>{m.visible=i<v.crates;});L.seeds.forEach((m,i)=>{m.visible=i<v.seeds;});L.nails.forEach((m,i)=>{m.visible=i<v.nails;});L.planks.forEach((m,i)=>{m.visible=i<v.planks;});L.logs.forEach((m,i)=>{m.visible=i<v.logs;});}
  const shelves=[sites.shelf1,sites.shelf2].map(p=>{const g=group(p);for(const x of [-.32,.32])for(const z of [-.16,.16])box(g,x,.63,z,.06,1.24,.06,beam);for(let i=0;i<3;i++)box(g,0,.16+i*.47,0,.7,.06,.36,boards[i]);g.userData.load=shelfLoad(g,[.19,.66,1.13],.7);return g;});
  // ---------- přesouvatelné vybavení hlavní plošiny: polohy čte z P.fire/P.saw (platform je drží podle s.d2.fixtures) a sites.shelf1 ----------
- const WS=BL.decks.workshop,clampWs=(x,z)=>[Math.max(WS.rect[0]+.5,Math.min(WS.rect[2]-.5,x)),Math.max(WS.rect[1]+.3,Math.min(WS.rect[3]-.45,z))];
+ const WS={rect:[-3.63,-3.22,-0.37,-0.48]},clampWs=(x,z)=>[Math.max(WS.rect[0]+.5,Math.min(WS.rect[2]-.5,x)),Math.max(WS.rect[1]+.3,Math.min(WS.rect[3]-.45,z))];
  function moveFixtures(s){
   basket.position.set(P.fire[0],P.fire[1],P.fire[2]);fire.position.set(P.fire[0],P.fire[1]+.24,P.fire[2]);fireObs.x=P.fire[0];fireObs.z=P.fire[2];
   saw.position.set(P.saw[0],P.saw[1],P.saw[2]);sawObs.x=P.saw[0];sawObs.z=P.saw[2];
@@ -670,15 +532,14 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
    m.rotation.set(0,fire?i: i>=3?Math.PI/2:0,fall*.4);m.scale.set(fire?.23:.8,.075,.22);
   });
  }
- const extras={update(s,dt=0){const d=s.d2,m=d.marta;moveFixtures(s);updateRoofs(s,dt);fadePlayerDeck(s,dt);debris.stones.visible=!d.stones;debris.tarp.visible=!d.tarp;debris.soil.visible=s.day>=3&&!d.soil&&!d.garden;debris.cans.visible=s.day>=3&&!d.cans;cover.visible=d.cover&&!designerOn;playerParts.visible=!!d.playerDeck;beds.forEach(g=>g.visible=d.beds);shelves.forEach((g,i)=>g.visible=d['shelf'+(i+1)]);
-  beds[0].position.set(...(d.ownBed?.pos||(d.playerDeck?BL.decks.player.bed:plan.points.sleep)));
+ const extras={update(s,dt=0){const d=s.d2,m=d.marta;moveFixtures(s);updateRoofs(s,dt);debris.stones.visible=!d.stones;debris.tarp.visible=!d.tarp;debris.soil.visible=s.day>=3&&!d.soil&&!d.garden;debris.cans.visible=s.day>=3&&!d.cans;cover.visible=d.cover&&!designerOn;beds.forEach(g=>g.visible=d.beds);shelves.forEach((g,i)=>g.visible=d['shelf'+(i+1)]);
+  beds[0].position.set(...(d.ownBed?.pos||plan.points.sleep));
   beds[0].rotation.set(0,d.ownBed?.rot?Math.PI/2:0,0);
   if(d.carryOwnBed){beds[0].position.set(s.x+Math.sin(s.heading)*.4,s.y+.85,s.z+Math.cos(s.heading)*.4);beds[0].rotation.y=s.heading+Math.PI/2;}
   beds[1].position.set(...(d.martaBedMoved?(d.martaHome?.bed||P.martaBed):P.martaPickup));beds[1].rotation.set(0,0,0);
   if(m.carryBed){beds[1].position.set(m.x+Math.sin(m.heading)*.38,m.y+.8,m.z+Math.cos(m.heading)*.38);beds[1].rotation.set(0,m.heading+Math.PI/2,0);}
   stool.visible=d.martaStool===true;chest.visible=d.martaChest===true;
-  brook.visible=true;if(brookFx)brookFx.update(s,dt);brookFind.visible=s.day>=4&&!d.barrel;collector.visible=!!d.collector;
-  for(const p of bridgeParts){const complete=!!d[p.w.key]||(p.w.key==='bridgeEast'&&!!d.gardenDeck);p.bridge.visible=complete;p.deck.visible=complete||(p.w.id==='west'&&!!d.westBuild?.deck);}westRope.visible=westTie.visible=!!d.westBuild?.rope&&!d.bridgeWest;upperLadder.visible=!!d.upperBuild?.ladder;upperDeck.visible=!!d.upperBuild?.deck;
+  brook.visible=true;if(brookFx)brookFx.update(s,dt);brookFind.visible=s.day>=4&&!d.barrel;collector.visible=!!d.collector;if(s.world)collector.position.set(sites.collector[0],sites.collector[1],sites.collector[2]); // nový svět: sud je kus vybavení (WorldGame fixture collector)
   updateFurniture(s);updateWires(s,dt);
   if(collectorWater){collectorWater.visible=(d.tank||0)>0;collectorWater.position.y=.2+.13*Math.min(3,d.tank||0);}
   shed.visible=shedYard.visible=s.day>=5;shedCrate.visible=!d.shed;shedNote.visible=!d.shed;if(shedFlag)shedFlag.rotation.y=Math.sin(performance.now()*.003)*.35;
@@ -688,10 +549,13 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  const zones = [[sites.brook[0]-.5,-6.6,sites.brook[0]+1.6,24.6]];
  const threats = window.makeThreats ? window.makeThreats({T, scene, col, shadeTex, rand}) : null;
  let designerOn=false;
- return {animDebug, update, zones, brookDebug(){return brookFx?brookFx.info():null;}, setFloorPreview, setTreeDeckPreview, treeDeckDebug(){return {parts:treeDeckGroup.children.length,preview:treeDeckPrev.children.length};}, setFloorRoofPreview, setWires(e){edit=e&&e.markers?e:null;}, wiresDebug(){return {floorParts:floorGroup.children.length,floorRoofPrev:floorRoofPrev.children.length,floorRoofOpacity:+floorRoofMat.opacity.toFixed(2),wires:wireGroup.children.length,markers:markGroup.children.length,preview:prevGroup.children.length,anchors:anchorGroup.children.length,beams:beamGroup.children.length,floors:floorGroup.children.length,spans:spanGroup.children.length,floorPreview:floorPrev.children.length,wheel:wheelG.visible,find:dynamoFind.visible,lampLight:lampLight.intensity,lamps:furnItems.filter(i=>i.v.type==='lamp').map(i=>({id:i.v.id,level:i.level||0,color:i.m.getObjectByName('bulb')?.material.color.getHex()})),state:wireState?JSON.parse(JSON.stringify({lamps:wireState.lamps})):null};}, setDesigner(deck){designerOn=!!deck;designerDeckId=deck?deck.id:null;},
+ // Přestavba plošin: v novém světě se nekreslí nic, co patří ke starým pevným palubám (paluby, lávky, střechy, ohniště, kozlík, regály, postele, záhon, nábytek).
+ function hideLegacy(){for(const o of [hut,cover,stock,plankStack,treeDeckGroup,furnGroup,stool,chest,...beds,...shelves,
+   ...[...treeRoofs.values()].map(o=>o.g)])if(o)o.visible=false;torchLight.intensity=0;}
+ return {furnModel, shelfLoad, showLoad, animDebug, update, zones, brookDebug(){return brookFx?brookFx.info():null;}, setTreeDeckPreview, treeDeckDebug(){return {parts:treeDeckGroup.children.length,preview:treeDeckPrev.children.length};}, setWires(e){edit=e&&e.markers?e:null;}, wiresDebug(){return {wires:wireGroup.children.length,markers:markGroup.children.length,preview:prevGroup.children.length,anchors:anchorGroup.children.length,wheel:wheelG.visible,find:dynamoFind.visible,lampLight:lampLight.intensity,lamps:furnItems.filter(i=>i.v.type==='lamp').map(i=>({id:i.v.id,level:i.level||0,color:i.m.getObjectByName('bulb')?.material.color.getHex()})),state:wireState?JSON.parse(JSON.stringify({lamps:wireState.lamps})):null};}, setDesigner(deck){designerOn=!!deck;designerDeckId=deck?deck.id:null;},
   // jen pro testy: kde regály stojí a kolik kusů obsahu je na polici vidět
   setPeople(list){peopleList=Array.isArray(list)?list:[];},
-  peopleDebug(){return [...people].map(([k,p])=>({key:k,id:p.entry?.id,visible:!!p.visible,pos:[+p.g.position.x.toFixed(2),+p.g.position.y.toFixed(2),+p.g.position.z.toFixed(2)],pose:p.entry?.pose,skinned:!!p.anim,body:[+p.body.position.y.toFixed(2),+p.body.position.z.toFixed(2),+p.body.rotation.x.toFixed(2)],shadow:p.sh.visible}));},
+  peopleDebug(){return [...people].map(([k,p])=>({key:k,id:p.entry?.id,visible:!!p.visible,pos:[+p.g.position.x.toFixed(2),+p.g.position.y.toFixed(2),+p.g.position.z.toFixed(2)],pose:p.entry?.pose,skinned:!!p.anim,body:[+p.body.position.y.toFixed(2),+p.body.position.z.toFixed(2),+p.body.rotation.x.toFixed(2)],shadow:p.sh.visible,planks:p.visible&&p.plankG?.visible?p.plankG.children.filter(b=>b.visible).length:0}));},
   shelfDebug(){const out={};['shelf1','shelf2'].forEach((k,i)=>{const g=shelves[i];out[k]={pos:[g.position.x,g.position.z],rot:Math.round(g.rotation.y/(Math.PI/2)),visible:g.visible,vis:{...g.userData.load.vis}};});
    for(const it of furnItems)if(it.L)out[it.v.id]={pos:[it.m.position.x,it.m.position.z],rot:it.v.rot,visible:true,vis:{...it.L.vis}};return out;}};
 };

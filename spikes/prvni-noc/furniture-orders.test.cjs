@@ -15,7 +15,7 @@ test('Objednávka nic nezapíše do inventáře ani sladu: jen rezervuje místo 
  a.deepEqual(s.d2.queue,['make:chair','install']);});
 test('Ověření: bez Marty, neznámý druh, mimo mřížku, překryv s pevným vybavením/kusem/jinou objednávkou, strop 4, dosažitelnost',()=>{
  const s=mk();s.d2.marta.here=false;a.match(C.checkFurniture(s,{op:'order',type:'chair',deck:'workshop',col:0,row:0,rot:0}).reason,/Marta/);
- const t=mk();a.match(C.checkFurniture(t,{op:'order',type:'planter',deck:'workshop',col:0,row:0,rot:0}).reason,/neumí/);
+ const t=mk();a.match(C.checkFurniture(t,{op:'order',type:'neznamy',deck:'workshop',col:0,row:0,rot:0}).reason,/neumí/);
  a.equal(C.checkFurniture(t,{op:'order',type:'chair',deck:'workshop',col:99,row:0,rot:0}).ok,false);
  const p=spot(t,'chair');a.ok(C.applyFurniture(t,{op:'order',type:'chair',deck:'workshop',...p}).ok);
  a.match(C.checkFurniture(t,{op:'order',type:'chair',deck:'workshop',...p}).reason,/vyhrazené|Marta/,'stejné místo podruhé nejde');
@@ -45,11 +45,11 @@ test('Uložení a načtení uprostřed výroby i instalace nezdvojí spotřebu a
   let s=s0;marta(s,4000,x=>x.d2.job?.key===phase&&x.d2.job.time>.3);a.equal(s.d2.job.key,phase);
   const r=JSON.parse(JSON.stringify(s));C.migrate(r);s=r;a.equal(s.d2.job.key,phase,'rozdělaná práce přežije');
   marta(s,4000,x=>items(x).length>0);marta(s,300);a.equal(items(s).length,1);a.equal(p0-s.inv.prkna,C.catalog.chair.cost.prkna,'spotřeba jen jednou ('+phase+')');a.equal(s.d2.furnishing.stock.chair||0,0);}});
-test('Místo zabrané mimo hru (poškození/ručně) instalaci zablokuje: nic se nespotřebuje a objednávka čeká dál',()=>{
+test('Místo zabrané mimo hru (poškození/ručně): objednávka se přesune na nejbližší volné místo, nic se nespotřebuje navíc',()=>{
  const s=mk();order(s,'chair');marta(s,4000,x=>x.d2.furnishing.stock.chair>0&&!x.d2.job);const o=s.d2.furnishing.orders[0];
  s.d2.furnishing.items.push({id:'fx',type:'chair',deck:o.deck,col:o.col,row:o.row,rot:o.rot});const p=s.inv.prkna;
- marta(s,300);a.equal(items(s).length,1);a.equal(s.d2.furnishing.stock.chair,1,'výrobek zůstal ve skladu');a.equal(s.inv.prkna,p);a.equal(s.d2.furnishing.orders.length,1);
- a.match(C.orderStatus(s,o),/není volné/);});
+ const was=[o.col,o.row];marta(s,300);const f=s.d2.furnishing;a.equal(s.inv.prkna,p);a.equal(items(s).length+(f.stock.chair||0),2,'žádný kus navíc ani ztracený');
+ if((f.orders||[]).length){a.ok(o.moved);a.notDeepEqual([o.col,o.row],was);}else a.equal(items(s).length,2,'Marta kus nainstalovala jinde');});
 test('Zrušení objednávky odstraní rezervaci i záznam install; hotový výrobek zůstane ve skladu hráče',()=>{
  const s=mk();order(s,'chair');const id=s.d2.furnishing.orders[0].id;marta(s,4000,x=>x.d2.furnishing.stock.chair>0&&!x.d2.job);
  a.ok(C.applyFurniture(s,{op:'cancelOrder',id}).ok);a.ok(!s.d2.queue.includes('install'));a.equal(s.d2.furnishing.stock.chair,1);a.equal(items(s).length,0);

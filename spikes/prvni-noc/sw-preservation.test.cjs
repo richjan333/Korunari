@@ -1,0 +1,3 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+test('activation preserves previous caches until the complete game precache is known good',async()=>{const handlers={},deleted=[];const caches={keys:async()=>['korunari-v9','korunari-v10'],delete:async k=>{deleted.push(k);return true}};const self={addEventListener:(n,f)=>handlers[n]=f,clients:{claim:async()=>{}}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../sw.js'),'utf8'),{self,caches,URL});let job;handlers.activate({waitUntil:p=>job=p});await job;assert.deepEqual(deleted,[])});

@@ -33,4 +33,8 @@ test('Migrace: poškozený náklad/stav se zahodí, platný zůstane, nic se nep
  m.carry='x';m.work={ph:'zlo'};W.migrate(s);a.equal(m.carry,undefined);a.equal(m.work,undefined);
  const old=mk();W.migrate(old);a.equal(old.d2.community.members[0].work,undefined);});
 test('Community.migrate nechá carry a work platného člena (whitelist je nezahodí)',()=>{const s=mk();const m=s.d2.community.members[0];m.carry=2;m.work={ph:'drop',pile:1,today:2,day:4,t:0};const r=JSON.parse(JSON.stringify(s));K.migrate(r);a.equal(r.d2.community.members[0].carry,2);a.equal(r.d2.community.members[0].work.ph,'drop');});
+test('Jirka zachová index staré hromady po migraci a umí pracovat i s novým indexem',()=>{
+ const s=mk({piles:[0,0,0],stock:0}),m=s.d2.community.members[0];m.work={ph:'out',pile:2,today:0,day:4,t:0};C.migrate(s);W.migrate(s);a.equal(m.work.pile,2);
+ s.d2.piles=[0,0,0,0,0,6];m.work=undefined;const c=ctx(s,{logs:C.logPiles,approach:i=>[C.logPiles[i][0]-.5,C.logPiles[i][2]]});const before=total(s);run(s,c,600);a.ok(s.d2.piles[5]<6);a.equal(total(s),before);
+});
 test('Ráno Jirka nepřičte virtuální klády: skutečnou práci dělá member-work',()=>{const s=mk({rest:0});s.stage2='d4rest';s.d2.clock=0;const b=s.inv.klady;const msgs=K.morning(s);a.equal(s.inv.klady,b);a.ok(!msgs.some(t=>/Jirka/.test(t)));});

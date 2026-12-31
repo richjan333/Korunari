@@ -202,7 +202,7 @@
    fireLight.intensity = k * (1.5 + .8 * dusk + 2.5 * night) * (.8 + .4 * f); fireLight.distance = 9 + 3 * night;
    fireLight.position.set(.05 * Math.sin(s.time * 5.1), .74 + .05 * f, .05 * Math.sin(s.time * 6.7 + 1));
    shadowNear = lit && night + dusk > .05 && Math.hypot(s.x - firePos[0], s.z - firePos[2]) < 16;
-   glow.visible = k > 0; glow.material.opacity = k * (.12 + .2 * dusk + .5 * night) * (.75 + .5 * f); glow.scale.setScalar(2.3 + .5 * f);
+   glow.position.set(firePos[0], firePos[1] + .75, firePos[2]); glow.visible = k > 0; glow.material.opacity = k * (.12 + .2 * dusk + .5 * night) * (.75 + .5 * f); glow.scale.setScalar(2.3 + .5 * f);
    splash.visible = rain > .05; if (splash.visible) { splash.material.opacity = .55 * rain; for (let i = 0; i < N; i++) { const u = s.time * 3.4 + i * .618, c = Math.floor(u), q = u - c, h = Math.sin((i + 1) * 127.1 + c * 311.7) * 43758.5453, g = Math.sin((i + 1) * 269.5 + c * 183.3) * 43758.5453;
     sp[i * 3] = s.x + (h - Math.floor(h) - .5) * 18; sp[i * 3 + 1] = .05 + .32 * q * (1 - q); sp[i * 3 + 2] = s.z + (g - Math.floor(g) - .5) * 18; } sg.attributes.position.needsUpdate = true; }
   }

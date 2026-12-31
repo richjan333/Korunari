@@ -1,7 +1,8 @@
 // Přehled zásob základny: hráč / skutečné regály / klády u Marty. Jen skutečný majetek; pro stavění platí jen zásoby u hráče.
 // node --test spikes/prvni-noc/stocks.test.cjs
 const {test}=require('node:test');const a=require('node:assert/strict');const C=require('./campaign.js'),S=require('./stocks.js');
-const mk=(inv={},extra={})=>({day:5,stage2:'d5day',inv:{klady:0,prkna:0,konzervy:0,brambory:0,osivo:0,hrebiky:0,voda:0,plachty:0,...inv},d2:{...C.fresh(),deck2:true,shelf1:true,shelf2:true,marta:{here:true,level:2},stock:0,planks:0,...extra}});
+const P=require('./platforms.js'),W=require('./world-game.js');
+const mk=(inv={},extra={})=>{const s={day:5,stage2:'d5day',inv:{klady:0,prkna:0,konzervy:0,brambory:0,osivo:0,hrebiky:0,voda:0,plachty:0,...inv},world:P.fresh(),d2:{...C.fresh(),deck2:true,firePit:true,saw:true,shelf1:true,shelf2:true,marta:{here:true,level:1},stock:0,planks:0,...extra}};C.syncFixtures(s);return s;};
 const row=(o,k)=>o.rows.find(r=>r.key===k);
 test('Prázdná základna: čtyři základní suroviny jsou vidět s nulou, ostatní skryté; souhrn 0',()=>{
  const o=S.overview(mk());a.deepEqual(o.rows.map(r=>r.key),['klady','prkna','konzervy','brambory']);for(const r of o.rows)a.deepEqual([r.player,r.shelf,r.marta,r.total],[0,0,0,0]);a.deepEqual(o.summary,{klady:0,prkna:0,jidlo:0});a.match(o.note,/jen zásoby u tebe/i);
@@ -12,10 +13,9 @@ test('Součty: hráč + všechny skutečné regály + klády u Marty; d.planks s
  a.deepEqual([row(o,'klady').player,row(o,'klady').shelf,row(o,'klady').marta,row(o,'klady').total],[2,2,4,8]);a.equal(row(o,'konzervy').total,3);a.equal(o.summary.jidlo,3);
  a.deepEqual(row(o,'prkna').shelves.map(x=>[x.id,x.n]),[['shelf1',3],['shelf2',1]]);a.match(row(o,'prkna').shelves[0].name,/dílně|hlavní/i);
 });
-test('Vyrobené regály se počítají a mají jméno podle plošiny; smazaný regál s pozůstatkem v d2.store se nepočítá; regál na nestojící plošině také ne',()=>{
- const s=mk({},{playerDeck:true});const f=s.d2.furnishing;f.stock.shelf=1;let id;for(let c=0;c<6&&!id;c++)for(let r=0;r<5&&!id;r++){const x=C.checkFurniture(s,{op:'place',type:'shelf',deck:'player',col:c,row:r,rot:0});if(x.ok)id=C.applyFurniture(s,{op:'place',type:'shelf',deck:'player',col:c,row:r,rot:0}).id;}
- a.ok(id);s.d2.store={[id]:{prkna:6,hrebiky:4},fGhost:{prkna:50},shelf1:{konzervy:1}};const o=S.overview(s);a.equal(row(o,'prkna').shelf,6,'jen skutečný regál');a.equal(row(o,'hrebiky').shelf,4);a.match(row(o,'prkna').shelves[0].name,/Moje plošina|plošin/i);
- s.d2.shelf1=false;a.equal(S.overview(s).rows.find(r=>r.key==='konzervy').shelf,0,'regál 1 nestojí');
+test('Vyrobené regály se počítají a mají jméno podle plošiny; smazaný regál s pozůstatkem v d2.store se nepočítá',()=>{
+ const s=mk();const home=P.all(s)[0].id;s.world.stock={shelf:1};let id;for(let c=0;c<6&&!id;c++)for(let r=0;r<6&&!id;r++){const x=C.checkFurniture(s,{op:'place',type:'shelf',deck:home,col:c,row:r,rot:0});if(x.ok)id=C.applyFurniture(s,{op:'place',type:'shelf',deck:home,col:c,row:r,rot:0}).id;}
+ a.ok(id,'regál se vešel na dílnu');s.d2.store={[id]:{prkna:6,hrebiky:4},fGhost:{prkna:50}};const o=S.overview(s);a.equal(row(o,'prkna').shelf,6,'jen skutečný regál');a.equal(row(o,'hrebiky').shelf,4);a.match(row(o,'prkna').shelves[0].name,/Dílna|plošin/i);
 });
 test('Ostatní suroviny se objeví jen když existují: osivo, hřebíky, plachty, součástky, kabel, voda (jen u hráče); nic z lesa',()=>{
  const o=S.overview(mk({osivo:2,hrebiky:7,plachty:1,soucastky:5,kabel:30,voda:1,dynamo:1}));for(const k of ['osivo','hrebiky','plachty','soucastky','kabel','voda'])a.ok(row(o,k),k);a.equal(row(o,'kabel').player,30);a.equal(row(o,'kabel').shelf,0);a.equal(row(o,'plachty').shelf,0);a.equal(row(o,'dynamo'),undefined);
@@ -31,7 +31,7 @@ test('Přenos do/z více regálů, výroba a Marta: celkem se při přenosu nem�
  C.stash(s,'shelf2','konzervy');C.stash(s,'shelf2','klady');a.equal(tot('konzervy'),2);a.equal(tot('klady'),3);
  C.unstash(s,'shelf1','prkna');a.equal(row(S.overview(s),'prkna').player,6);a.equal(tot('prkna'),6);
  s.d2.deck2=true;s.d2.wheel=false;s.inv.hrebiky=0;const before=tot('prkna');s.d2.furnishing.stock={};s.stage2='d5day';s.d2.marta.here=true;
- s.inv.klady=2;const k0=tot('klady');s.d2.saw=true;C.use(s,'logs');a.equal(row(S.overview(s),'klady').marta,s.d2.stock);a.equal(tot('klady'),k0,'předáním se celkem nezmění');a.equal(row(S.overview(s),'klady').player,0);
+ s.inv.klady=2;const k0=tot('klady');s.d2.saw=true;s.d2.firePit=false;C.use(s,'logs');a.equal(row(S.overview(s),'klady').marta,s.d2.stock);a.equal(tot('klady'),k0,'předáním se celkem nezmění');a.equal(row(S.overview(s),'klady').player,0);
  a.ok(row(t0,'prkna')&&t0.rows.length>=4);void before;
  const mkq=mk({prkna:5});mkq.d2.furnishing.stock={};a.ok(C.can(mkq,'make:chair'));C.begin?.(mkq,'make:chair');const w=mkq.inv.prkna;mkq.inv.prkna-=C.catalog.chair.cost.prkna;a.equal(row(S.overview(mkq),'prkna').total,w-2);
 });

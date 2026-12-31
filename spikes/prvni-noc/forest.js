@@ -229,17 +229,17 @@ const barkGlb = bark(0xcabdac, {rep: [1, 1]}, {vertexColors: true}); barkGlb.nam
  const glbNeedles = surf.leaf(cardMat(needleTex, 0xffffff, .34)), glbNeedleDepth = depthFor(needleTex, .34);
  // Vyvětvení pásu kolem horní plošiny a v jejím záběru; kmen i vyšší koruna zůstanou.
  // Prořez i pro plošiny na sousedních smrcích a koridory visutých lávek (krabice x0,z0,x1,z1,y0,y1).
-const BL = window.BaseLayout, bDecks = BL ? [BL.decks.west, BL.decks.far, BL.decks.garden, BL.decks.player] : (plan.day2.bridges || []); // plošiny na stromech: prořez větví kolem nich
+const bDecks = []; // pevné paluby starého světa už nejsou; prořez kolem plošin nového světa řeší world-scene.js
 const pruneBoxes = bDecks.flatMap(w => { const [a, b] = w.ladder, [l, bk, r, f] = w.rect;
   return [[l - .35, bk - .35, r + .35, f + .35, w.y - .7, w.y + 2.6], [Math.min(a[0], b[0]) - .6, Math.min(a[2], b[2]) - .6, Math.max(a[0], b[0]) + .6, Math.max(a[2], b[2]) + .6, Math.min(a[1], b[1]) - .7, Math.max(a[1], b[1]) + 2.4]]; });
 // Pěstební plošina stojí za okrajem mýtiny: v průhledu kamery na ni stojí smrky mids[1] a mids[12]. Jejich větve a jehličí
 // (ne kmen) se v širším pásu prořežou – bok ±3,2 m, od 4,5 m pod paprskem kamery po 2,4 m nad ním, hloubka −.6..12 m.
-const GD = BL && BL.decks.garden, gC = GD && [(GD.rect[0] + GD.rect[2]) / 2, (GD.rect[1] + GD.rect[3]) / 2], tan33 = Math.tan(Math.PI * 33 / 180);
+const GD = null, gC = GD && [(GD.rect[0] + GD.rect[2]) / 2, (GD.rect[1] + GD.rect[3]) / 2], tan33 = Math.tan(Math.PI * 33 / 180);
 const gardenView = v => { if (!GD) return false; const ex = v.x - gC[0], ez = v.z - gC[1], dp = .618 * ex + .786 * ez, sd = .786 * ex - .618 * ez, ht = v.y - GD.y - dp * tan33;
  return dp > -.6 && dp < 12 && Math.abs(sd) < 3.2 && ht > -4.5 && ht < 2.4; };
 // Jediný zatím podporovaný podlahový díl vede mezi těmito dvěma pevnými kotvami.
 // Vyvětvíme průchod i jeho pohledový koridor; kmeny se nikdy neořezávají.
-const floorAnchors = window.Beams && BL ? window.Beams.anchors({day:4,d2:{[BL.decks.west.key]:true,[BL.decks.far.key]:true}}) : [];
+const floorAnchors = [];
 const floorA = floorAnchors.find(a=>a.id==='beam:west-up')?.pos, floorB = floorAnchors.find(a=>a.id==='beam:far-up')?.pos;
 const floorView = v => {
  if(!floorA||!floorB)return false;
@@ -268,6 +268,22 @@ function pruneDeckBoughs(mesh) {
   if(keep.length<count){mesh.geometry=g.clone();mesh.geometry.setIndex(keep);}
  }
  const bridgeSightTrees=[];
+ // Ořez větví kolem postavených plošin světa (při stavbě se větve v cestě uřežou): přepočet při změně postavených plošin.
+ // Uvnitř = deska plošiny s okrajem 35 cm, od 70 cm pod ní do 2,6 m nad ní, a pohledový koridor od kamery (výchozí směr pohledu).
+ const prunable=[];let pruneSig='';
+ const inPlatform=(v,list)=>list.some(({rect:[l,b,r,f],y})=>(v.x>l-.35&&v.x<r+.35&&v.z>b-.35&&v.z<f+.35&&v.y>y-.7&&v.y<y+2.6)||
+  (()=>{const ex=v.x-(l+r)*.5,ez=v.z-(b+f)*.5,dp=.618*ex+.786*ez,sd=.786*ex-.618*ez,ht=v.y-y-dp*tan33;return dp>-.6&&dp<9&&Math.abs(sd)<Math.max(1.5,(r-l+f-b)*.3)&&ht>-.7&&ht<2.4;})());
+ function prunePlatforms(list){const near=e=>list.some(({rect:[l,b,r,f]})=>Math.hypot(e.x-(l+r)/2,e.z-(b+f)/2)<9);let tris=0,boughs=0;
+  for(const e of prunable){if(e.cut){e.cut.dispose();e.cut=null;e.mesh.geometry=e.base;}if(!list.length||!near(e))continue;
+   const g=e.base,p=g.attributes.position,ind=g.index,count=ind?ind.count:p.count,v=new T.Vector3(),cut=new Uint8Array(p.count);
+   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(e.mesh.matrixWorld);cut[i]=inPlatform(v,list)?1:0;}
+   const keep=[];for(let i=0;i<count;i+=3){const a=ind?ind.getX(i):i,b=ind?ind.getX(i+1):i+1,c=ind?ind.getX(i+2):i+2;if(!(cut[a]||cut[b]||cut[c]))keep.push(a,b,c);}
+   if(keep.length<count){e.cut=g.clone();e.cut.setIndex(keep);e.mesh.geometry=e.cut;tris+=(count-keep.length)/3;}}
+  if(boughMeshRef){const m=new T.Matrix4(),zero=new T.Matrix4().makeScale(0,0,0),q=new T.Vector3(),tip=new T.Vector3();
+   bough.forEach((mx,i)=>{q.setFromMatrixPosition(mx);tip.set(.5,0,0).applyMatrix4(mx);const out=list.length&&(inPlatform(q,list)||inPlatform(tip,list));if(out)boughs++;boughMeshRef.setMatrixAt(i,out?zero:mx);});
+   boughMeshRef.instanceMatrix.needsUpdate=true;}
+  return {tris,boughs};}
+ let boughMeshRef=null,pruneStats=null,lastS=null;const s0=()=>lastS;
 function glbTree(src, x, z, s, yaw) {
   const t = src.clone(true); t.position.set(x, 0, z); t.scale.setScalar(s); t.rotation.y = yaw;t.updateMatrixWorld(true);
   t.traverse(m => { if (!m.isMesh) return; const n = m.material.name; m.castShadow = m.receiveShadow = true;
@@ -276,7 +292,7 @@ function glbTree(src, x, z, s, yaw) {
    if (n === 'bark') { m.material = /trunk/.test(m.name) ? barkGlb : barkPlain; occluders.push(m); }
    else if (n === 'needles') { m.material = glbNeedles; m.customDepthMaterial = glbNeedleDepth; }
    else m.material = twigMat;
-   if(n!=='bark'||!/trunk/.test(m.name))pruneDeckBoughs(m); });
+   if(n!=='bark'||!/trunk/.test(m.name)){pruneDeckBoughs(m);prunable.push({mesh:m,base:m.geometry,x,z,cut:null});} });
   scene.add(t);bridgeSightTrees.push({object:t,x,z}); obstacles.push({x, z, r: .6 * s * 1.5, lv: 0}); trunks.push({x, z, r: .4 * s, kind: 'glb'}); decal(x, z, 4 * s, 4 * s, .75); return t;
  }
  if (assets && assets.spruce) glbTree(assets.spruce, TX, TZ, 1, .4);
@@ -340,7 +356,9 @@ function glbTree(src, x, z, s, yaw) {
   const R = FL.rng(5150), gone = t => t.x > FL.EAST && t.z > W[1] - 1.5 && t.z < W[3] + 1.5; // na východě je nahradilo nové rozmístění
   for (let i = trunks.length - 1; i >= 0; i--) if (trunks[i].kind === 'far' && gone(trunks[i])) trunks.splice(i, 1);
   homeTrees = farT.filter(t => !gone(t)).map(t => { const n = FL.makeTree(t.x, t.z, R), base = Math.hypot(t.x + 2, t.z + 2) < 17; if (base) { n.sp = 'smrk'; n.lean = 0; } // kolem plošin zůstávají rovné smrky
-   n.r = (n.sp === 'briza' ? .24 : n.sp === 'smrk' ? .4 : .36) * t.s; if (t.o && n.sp === 'briza') t.o.r = n.r + .12; n.edge = FL.outDist(FL.WORLD, t.x, t.z); return n; });
+   n.base = base; n.r = (n.sp === 'briza' ? .24 : n.sp === 'smrk' ? .4 : .36) * t.s; if (t.o && n.sp === 'briza') t.o.r = n.r + .12; n.edge = FL.outDist(FL.WORLD, t.x, t.z); return n; });
+  // Stromy, na které jde založit plošinu: rovné smrky na svých místech (číslo stromu je součástí savu a na pořadí ostatních nezávisí).
+  window.TreeRegistry.setGenerated(homeTrees.filter(t => t.sp === 'smrk' && Math.abs(t.lean || 0) < .02).map(t => ({id: `forest:${Math.round(t.x * 100)}_${Math.round(t.z * 100)}`, x: t.x, z: t.z, r: t.r, inside: inWorld(t.x, t.z, 1)})));
   eastForest = FL.east(); obstacles.push(...eastForest.solids.map(o => ({x: o.x, z: o.z, r: o.r, lv: 0}))); for (const t of eastForest.trees) trunks.push({x: t.x, z: t.z, r: t.r, kind: 'les'});
   const out = FL.outer([...homeTrees, ...eastForest.trees, ...trunks]);
   les.forest([...homeTrees, ...eastForest.trees, ...out.trees]);
@@ -356,7 +374,7 @@ function glbTree(src, x, z, s, yaw) {
    for (let i = 0; i < n; i++) addBough(x, y, z, i * 1.256 + k * .6, .18, len); } }
  const cardGeo = (() => { const g = new T.BufferGeometry(), v = [0, -.25, 0, 1, -.25, 0, 1, .25, 0, 0, .25, 0, 0, 0, -.25, 1, 0, -.25, 1, 0, .25, 0, 0, .25], uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
   g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); g.computeVertexNormals(); return g; })();
- const boughMesh = new T.InstancedMesh(cardGeo, nearFade(surf.leaf(cardMat(needleTex, 0xffffff, .34))), Math.max(1, bough.length)); boughMesh.count = bough.length; bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));
+ const boughMesh = new T.InstancedMesh(cardGeo, nearFade(surf.leaf(cardMat(needleTex, 0xffffff, .34))), Math.max(1, bough.length)); boughMesh.count = bough.length; bough.forEach((m, i) => boughMesh.setMatrixAt(i, m));boughMeshRef=boughMesh;
  // designér plošiny: jehličí a větve nad rovinou clipPlane se skryjí (výchozí rovina je v nekonečnu)
 const clipPlane = new T.Plane(new T.Vector3(0, -1, 0), 1e4); renderer.localClippingEnabled = true; cPlanes.push(clipPlane);
 for (const m of [glbNeedles, boughMesh.material, twigMat]) m.clippingPlanes = [clipPlane];
@@ -492,6 +510,8 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  { const n = 12; for (let i = 1; i < n; i++) { const f = i / n, r = new T.Mesh(new T.CylinderGeometry(.028, .028, .56, 8), rung); r.rotation.z = Math.PI / 2; r.position.set(foot[0] + (top[0] - foot[0]) * f, foot[1] + (top[1] - foot[1]) * f, foot[2] + (top[2] - foot[2]) * f); r.castShadow = r.receiveShadow = true; deck.add(r); } }
  }
  decal(lx, lz - .1, 1.2, .6, .5);
+ // Přestavba plošin: nový svět (s.world) kreslí každou plošinu včetně dílny jedním kódem (world-scene.js); stará dílna se pak skryje.
+ const world = window.makeWorldScene ? window.makeWorldScene({T, scene, box, beamBetween, boards, beam, col, occluders, furnModel: day2 && day2.furnModel, shelfLoad: day2 && day2.shelfLoad, showLoad: day2 && day2.showLoad, surf, firePos: plan.day2.fire, sawPos: plan.day2.saw}) : null;
  // salvaged planks waiting on the clearing
  const pile = new T.Group(); pile.position.set(...plan.points.wood); scene.add(pile); const salvage = [];
  for (let i = 0; i < plan.cost; i++) { const p = box(pile, (i % 3 - 1) * .3, .05 + Math.floor(i / 3) * .065, (i % 3 - .8) * .1, .26, .055, 1.5, boards[i]); p.rotation.y = .4 + (i - 3) * .09 + (Math.floor(i / 3) ? 1.45 : 0); salvage.push(p); }
@@ -563,7 +583,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  const elev = 33 * Math.PI / 180, dir = new T.Vector3(.618 * Math.cos(elev), Math.sin(elev), .786 * Math.cos(elev)), focus = new T.Vector3(-2, 1, 2), want = new T.Vector3(), tmp = new T.Vector3();
  let aspect = 1, dist = 14, first = true;
  const cameraTurn = window.CameraTurn.create();
- // designér plošiny: dDeck = vybraná plošina z BaseLayout (nebo null), dK = míra přechodu 0..1
+ // designér plošiny: dDeck = vybraná plošina (nebo null), dK = míra přechodu 0..1
  const rf = new T.Vector3(), rdir = new T.Vector3(), dFocus = new T.Vector3(), dFocusT = new T.Vector3(), dSubj = new T.Vector3();
  let rd = 14, dDeck = null, dK = 0, dDist = 14, dDistT = 14, dElev = 1, dElevT = 1, dSeen = false, viewOff = false, dZoom = 1, dPan = null, bridgeCam = 0;
  const D_ELEV = 60 * Math.PI / 180;
@@ -573,12 +593,12 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  function dFit(deck) { const [l, bk, r, f] = deck.rect, w = r - l, d = f - bk;
   dFocusT.set((l + r) / 2, deck.y + .3, (bk + f) / 2); if (dPan && dZoom < 1) { const k = Math.min(.85, (1 - dZoom) * 1.2); dFocusT.x += (dPan[0] - dFocusT.x) * k; dFocusT.z += (dPan[1] - dFocusT.z) * k; } dSubj.set((l + r) / 2, deck.y + .9, (bk + f) / 2); dElevT = D_ELEV;
   dDistT = fit(((w * .618 + d * .786) * Math.sin(D_ELEV) + 1.3) / .72, (w * .786 + d * .618 + .9) * 1.04) * dZoom; }
- // mřížka plošiny (buňky BaseLayout.cellSize) a zelený/červený náhled
+ // mřížka plošiny (buňky Platforms.CELL) a zelený/červený náhled
  const grid = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color: col(0xf3e2b4), transparent: true, opacity: .6, depthWrite: false, fog: false})); grid.visible = false; grid.renderOrder = 5; scene.add(grid);
  const preview = new T.Group(); preview.visible = false; scene.add(preview);
  const pvMat = {ok: new T.MeshBasicMaterial({color: col(0x58d05a), transparent: true, opacity: .5, depthWrite: false, fog: false, side: T.DoubleSide}), bad: new T.MeshBasicMaterial({color: col(0xe0463a), transparent: true, opacity: .52, depthWrite: false, fog: false, side: T.DoubleSide})};
  const pvGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
- function buildGrid(deck) { const [l, bk, r, f] = deck.rect, c = BL ? BL.cellSize : .5, cols = Math.floor((r - l) / c), rows = Math.floor((f - bk) / c), y = deck.y + .018, v = [];
+ function buildGrid(deck) { const [l, bk, r, f] = deck.rect, c = (window.Platforms && Platforms.CELL) || .5, cols = Math.floor((r - l) / c), rows = Math.floor((f - bk) / c), y = deck.y + .018, v = [];
   for (let i = 0; i <= cols; i++) v.push(l + i * c, y, bk, l + i * c, y, bk + rows * c);
   for (let j = 0; j <= rows; j++) v.push(l, y, bk + j * c, l + cols * c, y, bk + j * c);
   grid.geometry.dispose(); grid.geometry = new T.BufferGeometry(); grid.geometry.setAttribute('position', new T.Float32BufferAttribute(v, 3)); }
@@ -613,10 +633,6 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
    // nad Martinou plošinou (hráčova plošina y 6.35) se zaměřovač zvedá s hráčem a záběr se o něco zvětší
    const high=Math.max(0,Math.min(1,(s.y-plan.day2.deck2.y)/1.8));
    want.set(s.x+.28,s.y*(.82+.06*high)+.42,s.z+.3);
-   // Martina plošina s postaveným žebříkem na hráčovu plošinu: ostření se POZVOLNA (focus se vyhlazuje) posune k hornímu konci žebříku, ať je v úzkém (mobilním) záběru vidět celý;
-   // kamera se neotáčí (zkoušeno: pohled z boku jde přes větve a žebřík skryje), ovládání zůstává beze změny.
-   {const PL=window.BaseLayout&&window.BaseLayout.decks&&window.BaseLayout.decks.player,L1=PL&&PL.ladder&&PL.ladder[1];
-    if(L1&&s.d2&&s.d2.playerDeck&&s.level===2&&!s.climbing&&!s.down&&!s.upperClimb&&!s.bridgeWalk){const vx=L1[0]-s.x,vz=L1[2]-s.z,d=Math.hypot(vx,vz),k=Math.max(0,Math.min(1,(5-d)/3))*(aspect<1?.55:.25);want.x+=vx*k;want.z+=vz*k;want.y+=(L1[1]-s.y)*k*.5;}}
    cameraDist=fit(9.5-2.4*height-.4*upper-.6*high,8.5-2.4*height-1.1*upper-.4*high);
   }else if(onDeck){want.set(C[0]+.15,y*.55,C[1]+.35);cameraDist=fit(y+4.6,6.4);}
   else{const tg=s.target||[s.x,0,s.z],dx=tg[0]-s.x,dz=tg[2]-s.z,bias=Math.min(.35,1.1/(Math.hypot(dx,dz)||1));want.set(s.x+dx*bias,1.4,s.z+dz*bias);cameraDist=fit(9.5,8.5);}
@@ -630,7 +646,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   const ca=cameraTurn.angle()*(1-dK),cs=Math.cos(ca),sn=Math.sin(ca);fadeU.uTurn.value=Math.min(1,Math.abs(ca)/(Math.PI/2));
   rdir.set((.618*cs-.786*sn)*Math.cos(re),Math.sin(re),(.618*sn+.786*cs)*Math.cos(re));
   // U nového přechodu kamera plynule obchází hlavní kmen, který jinak zakrývá celý vstup.
-  const LB=window.LongBridge,SPN=window.Spans,spanNow=SPN&&s.upperClimb&&s.upperClimb.wing>=SPN.WING_BASE,nearLong=(LB&&s.d2?.longBridge&&s.upperClimb?.wing===LB.LEVEL)||spanNow;
+  const nearLong=false;
 
   // Původní bezpečný náhled lávky platí jen pro výchozí pohled; u otočené kamery
   // by míchání protilehlých směrů mohlo kameru překlopit přes svislici.
@@ -655,7 +671,9 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   else { let dh = s.heading - shownHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const h = Math.min(dt, .05); turnV += (dh * 170 - turnV * 24) * h; shownHeading += turnV * h; } // otočení se rozjede a dozní, neskočí
   player.rotation.y = shownHeading;
   contact.position.set(s.x, s.y + (s.level ? .01 : .004), s.z); contact.visible = !s.climbing || s.y < .3;
-  if (grass) { const A = scene.userData.atmosphere, sm = T.MathUtils.smoothstep; grass.update(s.time, player.position, A && !A.moonlit && A.part !== undefined ? sm(A.part, .12, .36) * (1 - sm(A.part, .62, .86)) * A.light * (1 - .5 * A.clouds) : 0); } if (day2) day2.update(s, dt, cam.position); if (scene.userData.atmosphere) sunRig.place(scene.userData.atmosphere, dt, s.time, rf, rdir, rd, cam); surf.update(s.d2 ? s.d2.rain : 0, dt, hemi); const stride = s.moving ? Math.sin(s.time * 14) : 0;
+  if (grass) { const A = scene.userData.atmosphere, sm = T.MathUtils.smoothstep; grass.update(s.time, player.position, A && !A.moonlit && A.part !== undefined ? sm(A.part, .12, .36) * (1 - sm(A.part, .62, .86)) * A.light * (1 - .5 * A.clouds) : 0); } if (day2) day2.update(s, dt, cam.position); if (scene.userData.atmosphere) sunRig.place(scene.userData.atmosphere, dt, s.time, rf, rdir, rd, cam); surf.update(s.d2 ? s.d2.rain : 0, dt, hemi); 
+  if (world) { world.update(s, dt); deck.visible = !s.world; }
+  lastS = s; if (s.world && window.Platforms) { const built = Platforms.all(s).filter(v => v.state === 'built'), sig = built.map(v => v.id + ':' + v.rect.join(',') + ':' + v.y).join('|'); if (sig !== pruneSig) { pruneSig = sig; pruneStats = prunePlatforms(built.map(v => ({rect: v.rect, y: v.y}))); } } const stride = s.moving ? Math.sin(s.time * 14) : 0;
   const dbg = window.__survivorDebug || null; // QA only: {zoom, pose: 'run'|'pick'|'work'|'climb'}
   // Nejdřív se posadí s pokrčenými koleny, potom se opře a položí.
   const sit = T.MathUtils.smoothstep(s.sleepTime || 0, 0, .75);
@@ -675,7 +693,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
    const day1 = s.day === 1 && window.EscapeRun, logs = s.day >= 2 && s.harvesting && !s.level;
    if (window.PeopleLook) window.PeopleLook.detail(cam);
    body.position.y = anim.update({x: s.x + (f === 'run' ? s.time * 3.2 : 0), y: up ? up.y : s.y, z: s.z, dt, heading: shownHeading, moving: s.moving || f === 'run', climbing: up || f === 'climb' ? .5 : 0, ladder: up, climbPhase: f === 'climb' ? s.time * 4.2 : (s.climbing || 0) * 1.94 * 2 * Math.PI * 1.6,
-    harvesting: s.harvesting || f === 'pick', act: logs ? 'chop' : null, working: s.working || f === 'work', swing: s.day >= 2 && s.working === s.swing ? s.swing : 0, asleep: lie > .02, nopack: sit > 0, armed: !!day1 && s.stage === 'escape' ? false : undefined, pose: sleepPose || (day1 ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (day1 ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
+    harvesting: s.harvesting || f === 'pick', act: logs ? 'chop' : null, working: s.working || f === 'work', swing: s.day >= 2 && s.working === s.swing ? s.swing : 0, asleep: lie > .02, floorSit: s.floorSit, nopack: sit > 0, armed: !!day1 && s.stage === 'escape' ? false : undefined, pose: sleepPose || (day1 ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (day1 ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
   else { body.position.y = Math.abs(stride) * .045; } if (!anim) legs.forEach((l, i) => l.rotation.x = (i ? 1 : -1) * stride * .54); arms.forEach((a, i) => a.rotation.x = (i ? -1 : 1) * stride * .45 - (s.climbing ? 1.06 : 0));
   body.rotation.x = -Math.PI / 2 * lie;
   if (sit) { body.position.y += -.5 * bend + (s.day>=2&&s.d2.beds?.37:.145) * lie; body.position.z = .68 * lie; }
@@ -687,6 +705,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   finally { if (boxes) boxes.end(); }
  }
  function project(p) { project3.set(...p).project(cam); return [(project3.x * .5 + .5) * mount.clientWidth, (-project3.y * .5 + .5) * mount.clientHeight]; }
+ function projectDialogue(p) { project3.set(...p).project(cam); return {x:(project3.x*.5+.5)*mount.clientWidth,y:(-project3.y*.5+.5)*mount.clientHeight,depth:project3.z}; }
  function ground(x, yy, level) { vec.set(x / mount.clientWidth * 2 - 1, -yy / mount.clientHeight * 2 + 1); ray.setFromCamera(vec, cam); plane.constant = -level; return ray.ray.intersectPlane(plane, hit) ? [hit.x, hit.z] : null; }
  // True when solid scenery sits between the camera and the survivor's chest.
  // ?kvadry=0 vypne skupinové kreslení prken a trámů (srovnání obrazu)
@@ -711,12 +730,12 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   }
  }
  // ---------- designér plošiny (smlouva v DESIGNER.md) ----------
- // setDesignerView({deck}|null): deck = objekt z BaseLayout.decks (nebo jeho id); null = zpět ke sledování hráče.
- function setDesignerView(o) { const d = o && o.deck ? (typeof o.deck === 'string' ? BL && BL.decks[o.deck] : o.deck) : null;
+ // setDesignerView({deck}|null): deck = plošina s rect a y (WorldGame.deck); null = zpět ke sledování hráče.
+ function setDesignerView(o) { const d = o && o.deck ? (typeof o.deck === 'string' ? null : o.deck) : null;
   if (d && !d.rect) return; preview.visible = false;
   if (d) { if (dDeck !== d) { dZoom = 1; dPan = null; } if (!dDeck && dK === 0) { dSeen = false; dFocus.copy(focus); dDist = dist; dElev = elev; } else if (dDeck !== d) dSeen = true; if (!d.noGrid) buildGrid(d); dFit(d); }
   if (!d) { dZoom = 1; dPan = null; }
-  dDeck = d || null; if (day2 && day2.setDesigner) day2.setDesigner(dDeck); }
+  dDeck = d || null; if (day2 && day2.setDesigner) day2.setDesigner(dDeck); if (world) world.setFocus(dDeck); }
  // setDesignerPreview({cells:[[l,b,r,f]…],ok}|null): zelené (ok) / červené buňky nad plošinou; null = bez náhledu (mřížka zůstává).
  function setDesignerPreview(o) { preview.visible = false; if (!o || !dDeck || !o.cells || !o.cells.length) return;
   { const q = o.center || o.cells[0]; dPan = [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]; }
@@ -737,7 +756,10 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  function designerPick(cx, cy) { if (!dDeck) return null; const r = renderer.domElement.getBoundingClientRect(); if (!r.width || !r.height) return null;
   vec.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); cam.updateMatrixWorld(); ray.setFromCamera(vec, cam); const pl = new T.Plane(new T.Vector3(0, 1, 0), -dDeck.y), h = new T.Vector3();
   return ray.ray.intersectPlane(pl, h) ? [h.x, h.z] : null; }
- return {lesStats: () => les ? les.stats() : null, setDesignerZones, designerZones: () => dZones.children.length, sceneStats: () => { const f = focus, st = {meshes: 0, instanced: 0, shadowCasters: 0, skinned: 0, lights: 0, near25: 0, far25: 0, far50: 0, byKind: {}}, v = new T.Vector3();
+ return {lesStats: () => les ? les.stats() : null, pruneLeft: id => { const v = window.Platforms && Platforms.get(s0(), id); if (!v) return null; const [l, b, r, f] = v.rect, q = new T.Vector3(); let n = 0;
+   for (const e of prunable) { const g = e.mesh.geometry, p = g.attributes.position, ind = g.index, cnt = ind ? ind.count : p.count;
+    for (let i = 0; i < cnt; i++) { q.fromBufferAttribute(p, ind ? ind.getX(i) : i).applyMatrix4(e.mesh.matrixWorld); if (q.x > l + .05 && q.x < r - .05 && q.z > b + .05 && q.z < f - .05 && q.y > v.y + .1 && q.y < v.y + 2.4) n++; } } return n; },
+  pruneDebug: () => ({sig: pruneSig, ...(pruneStats || {}), prunable: prunable.length}), worldDebug: () => world ? {parts: world.debug(), faded: world.fadedDebug()} : null, setDesignerZones, designerZones: () => dZones.children.length, sceneStats: () => { const f = focus, st = {meshes: 0, instanced: 0, shadowCasters: 0, skinned: 0, lights: 0, near25: 0, far25: 0, far50: 0, byKind: {}}, v = new T.Vector3();
   scene.traverse(o => { if (o.isLight) st.lights++; if (!o.isMesh || !o.visible) return; let up = o.parent, vis = true; while (up) { if (!up.visible) { vis = false; break; } up = up.parent; } if (!vis) return;
    st.meshes++; if (o.isInstancedMesh) st.instanced++; if (o.castShadow) st.shadowCasters++; if (o.isSkinnedMesh) st.skinned++;
    o.getWorldPosition(v); const d = Math.hypot(v.x - f.x, v.z - f.z); if (d < 25) st.near25++; else st.far25++; if (d > 50) st.far50++;
