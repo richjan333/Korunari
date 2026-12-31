@@ -26,7 +26,7 @@ C = {
    cloth=[('male_casualsuit04', (.42, .4, .3))], shoes=('shoes06', (.16, .11, .08)), extra=[('beanie', (.45, .25, .14)), ('belt', (.2, .13, .08))]),
  'starsi': dict(macro=MAN(age=.8, muscle=.42, weight=.46, height=.54), skin='old_caucasian_male', hair=('short01', (.42, .40, .37)), brow='eyebrow009',
    cloth=[('male_casualsuit02', (.5, .47, .4))], shoes=('shoes04', (.2, .15, .11)), extra=[('scarf', (.3, .34, .3))]),
- 'mladik': dict(macro=MAN(age=.44, muscle=.45, weight=.36, height=.58), skin='young_caucasian_male', hair=('short03', (.22, .16, .12)), brow='eyebrow002',
+ 'mladik': dict(macro=MAN(age=.44, muscle=.45, weight=.36, height=.58), skin='young_caucasian_male', hair=('short04', (.22, .16, .12)), brow='eyebrow002',
    cloth=[('male_casualsuit06', (.36, .4, .43))], shoes=('shoes02', (.3, .27, .22)), extra=[('hood', (.36, .37, .3))]),
  'babicka': dict(macro=WOMAN(age=.82, muscle=.4, weight=.68, height=.34), skin='old_caucasian_female', hair=('ponytail01', (.5, .48, .45)), brow='eyebrow010',
    cloth=[('male_casualsuit03', (.38, .33, .28))], shoes=('shoes04', (.22, .16, .12)), extra=[('kerchief', (.52, .3, .22), (.86, .1, -.5)), ('scarf', (.4, .36, .26))]),

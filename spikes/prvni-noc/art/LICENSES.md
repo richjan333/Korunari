@@ -12,6 +12,8 @@ Všechno níže je CC0 1.0 (volné dílo, bez povinnosti uvádět autora): https
 Převod: `anim_retarget.cjs` čte jen data rotací z GLB balíků a ukládá je na vlastní kanonickou kostru, síť figuríny se nepřebírá.
 Potisk a barevné pruhy z triček MakeHuman skript zamalovává.
 
+Velikost stahovaných podkladů postav: celkem 17,6 MB (klipy 0,4 MB, devět modelů 17,2 MB), tedy o 12,5 MB víc než dva původní modely (5,1 MB). Hned při startu se stáhne 6,6 MB (hrdina, Marta, nakažený, klipy), ostatní modely až s příchodem obyvatele.
+
 # Licence grafických podkladů
 
 ## Povrchy staveb a stromů (Poly Haven, CC0 1.0)
