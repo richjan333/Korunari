@@ -14,7 +14,8 @@
 - **Rady k růstu (`Community.growth`, `Scrap.find`):** ráno při přebytku zásob palanda, na čekajícího s volným lůžkem míří značka, chybějící hřebíky/součástky vedou k nejbližšímu neprohledanému šrotu. Test `growth-smoke.cjs`.
 - **Oheň:** na vyhaslý oheň si hráč při předání klád Martě jednu nechá; bez klády rada posílá do lesa.
 - **Lišta akcí:** vedlejší tlačítka se vyměňují jen při změně nabídky, jinak se ztrácel klik (`nearby-click-smoke.cjs`). Dialog nezakrývá akce ani „Osada“ od 900 px.
-- **Průchody robotem:** normální délka od 5. do 9. dne bez smrti (38 min, starší verze 56e4720); zrychlený od 6. dne na 8126691 podle rad postavil stožár.
+- **Průchody robotem:** normální délka od 5. do 9. dne bez smrti (38 min, starší verze 56e4720). Finále dohrané bez pomoci testu ve zkrácených dnech od 6. dne: stožár 6., reflektor 8., klidná rána 11. a 15., signál 15., odpověď 16. den. Šlo o navazující běhy (`SAVE=soubor`), během nichž se kód ještě opravoval, ne o jeden čistý průchod.
+- **Přeplněná paluba (`meal-blocked-smoke.cjs`):** když nábytek odřízne cestu k regálu, porci po 8 s podají ostatní (`mealPassed`); z odříznuté postele člověk po třech pokusech přeleze (`openSpot`). Návrhář před zatarasením zatím nevaruje.
 - **Zastaralé smoky, které padají (nepřepsané):** beams, floors, floors-roof, bridges, marta-materials, designer, two-expeditions, tree-expedition, upper-build, west-build, marta, smoke. Neprozkoumané: west-corner, designer-ui, spans, spans-editor-selection, marta-deck, arcbench.
 - **Útěk:** asi 32 s; `menu-intro-smoke.cjs URL část` má 7 samostatných částí (`menu`, `preskoceni`, `utek`, `dopadeni`, `save`, `zkratky`, `stare`).
 - **Obrana (`defense.js`, `s.d2.defense`):** od 5. dne tři zábrany u žebříku (max. 8 bodů), nájezd 7. noc a pak každou třetí (síla 2 až 6). Prohra bere jen malou část zásob a náladu, nikdy zdraví ani lidi. Testy `defense.test.cjs`, `defense-smoke.cjs`.
@@ -23,7 +24,7 @@
 - **Napojení:** `campaign.js` (`next`, `opportunities`, ranní vyhodnocení po `Com.morning`, `sites.beacon`), `platform.js` (akce, migrace savu, epilog), `day2-scene.js` (stožár a světlo).
 - **Průvodce 2. dne:** plachta, střecha a postele mají přednost před Martinou plošinou. Značka cíle už nezmizí, když je cíl na stejné plošině na stromě.
 - **Testy:** `beacon.test.cjs`, `beacon-smoke.cjs` (přípravek: 7. den, materiál a jídlo doplněné), `goal-marker.test.cjs`. `solo-smoke.cjs` umí nové panely a lávky; bez systémového Chromia pusť s `CHROME=/usr/sbin/chromium`.
-- **Neověřeno:** finále v přirozeném průchodu od úvodu a obtížnost dvou klidných rán s větší komunitou.
+- **Neověřeno:** finále v normální délce dne a v jednom souvislém průchodu od úvodu; dvě klidná rána s větší komunitou.
 
 ## Náhled při výběru stromu — PC LAN 18080
 - `platform.js` (`v=118` v `index.html`): stávající 3D náhled a kamera sledují strom a patro už před přivázáním lana. Volba nic nestaví ani neodečítá; Esc náhled uklidí. `free-platforms-smoke.cjs` ověřuje obě změny výběru, fokus, zavření a pokračování stavby.
