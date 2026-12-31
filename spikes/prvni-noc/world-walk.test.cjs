@@ -70,3 +70,20 @@ test('lávka je pochozí: u začátku krok po lávce vstoupí, jde se po ní, d�
  W.bridgeEnter(s, a, ux / L * .05, uz / L * .05); for (let i = 0; i < 400 && a.wbridge; i++) W.bridgeStep(a, ux / L * .1, uz / L * .1);
  assert.equal(a.level, 2, 'na druhé plošině'); assert.deepEqual([a.x, a.z], [t.end[0], t.end[2]]);
 });
+
+test('kdo se probudí v nábytku, dojde ven; místo ke spánku se posune na volné', () => {
+ const s = world(), v = P.get(s, 'pl1');
+ s.world.stock.saw = 1; const r = P.applyItem(s, {op: 'place', type: 'saw', pl: 'pl1', col: 3, row: 3, rot: 0, force: true}); assert.ok(r.ok, r.reason);
+ const w = P.get(s, 'pl1'), it = w.items.find(i => i.type === 'saw'), x = v.rect[0] + (it.col + .5) * P.CELL, z = v.rect[1] + (it.row + .5) * P.CELL;
+ assert.equal(W.free(w, x, z), false); const q = W.nearFree(w, x, z); assert.equal(W.free(w, ...q), true);
+ const a = {level: 1, x, y: v.y, z}; assert.ok(run(s, a, {level: 0, x: 2, z: 3}) > 0, 'dojde k žebříku a na zem'); assert.equal(a.level, 0);
+});
+
+test('regál postavený na Martu mezi postele a sud: přeleze ho a dojde ke kozlíku', () => {
+ const s = {world: P.fresh(), inv: {}, flags: {}}, put = (type, col, row, rot = 0) => { s.world.items.push({id: 'q' + s.world.items.length, type, pl: 'pl1', col, row, rot}); s.world.rev = (s.world.rev | 0) + 1; };
+ put('fire', 3, 0); put('saw', 3, 3); put('martaCot', 0, 3); put('playerCot', 1, 3); put('shelf', 2, 4); put('shelf', 5, 0, 1); put('barrel', 3, 2);
+ const a = {level: 1, x: -2.23, y: 3.2, z: -1.07}; assert.equal(W.free(P.get(s, 'pl1'), a.x, a.z), false);
+ assert.ok(run(s, a, {level: 1, x: -1.23, z: -.82}) > 0); assert.ok(Math.hypot(a.x + 1.23, a.z + .82) < .1);
+ const b = {level: 1, x: -2.23, y: 3.2, z: -1.57}; // volná buňka, ale zavřená mezi nábytkem
+ assert.ok(run(s, b, {level: 1, x: -1.23, z: -.82}) > 0);
+});

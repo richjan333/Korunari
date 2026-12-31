@@ -63,8 +63,8 @@
   const r = P.applyItem(s, {op: 'place', type, pl, col: best.col, row: best.row, rot: best.rot, force: true});
   const it = item(s, r.id); if (it && extra) Object.assign(it, extra); return it;
  }
- // Výchozí místa na dílně (buňky 6×6): ohniště a regál u zadní hrany, kozlík uprostřed vpředu.
- const PREF = {fire: [1, 0], saw: [3, 3], shelf1: [4, 0], shelf2: [0, 4], martaBed: [0, 4], playerBed: [4, 4], garden: [2, 4], collector: [5, 2]};
+ // Výchozí místa na dílně (buňky 6×6; buňky 0–2 vzadu zabírá kmen): ohniště a regál u zadní hrany, kozlík uprostřed vpředu.
+ const PREF = {fire: [3, 0], saw: [3, 3], shelf1: [4, 0], shelf2: [0, 4], martaBed: [0, 4], playerBed: [4, 4], garden: [2, 4], collector: [5, 2]};
  function ensureFixtures(s) {
   if (!on(s) || !s.d2) return; const d = s.d2, placedFix = d.fixPlaced || (d.fixPlaced = {});
   for (const [key, flag] of Object.entries(FIX_FLAG)) {

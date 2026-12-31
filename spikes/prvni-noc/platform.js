@@ -205,7 +205,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
  if(window.Depot){Depot.setFast(fast);Object.defineProperty(sites,'patient',{enumerable:true,get:()=>{const a=s.d2&&Depot.actor(s);return a?[a.x,a.y,a.z]:null;}});}
  for(const k of ['garden','plant','waterGarden'])Object.defineProperty(sites,k,{enumerable:true,get:()=>C.gardenPlace(s).site});
  // Po stavbě vlastní plošiny se spí ve vlastní posteli, dílna zůstane volná.
- Object.defineProperty(sites,'sleep',{enumerable:true,get:()=>s.world&&s.d2?(WorldGame.bedOf(s,'playerBed')?.site||(()=>{const h=Platforms.all(s)[0];return h?[(h.rect[0]+h.rect[2])/2,h.y,(h.rect[1]+h.rect[3])/2]:points.sleep;})()):s.d2?.ownBed?.pos||points.sleep});
+ Object.defineProperty(sites,'sleep',{enumerable:true,get:()=>s.world&&s.d2?(WorldGame.bedOf(s,'playerBed')?.site||(()=>{const h=Platforms.all(s)[0];if(!h)return points.sleep;const q=WorldWalk.nearFree(h,(h.rect[0]+h.rect[2])/2,(h.rect[1]+h.rect[3])/2);return [q[0],h.y,q[1]];})()):s.d2?.ownBed?.pos||points.sleep});
  const upper=P.deck2.ladder[1];
  const atNight=()=>C.isNight(s)||C.isRest(s);
  const orders=['stones','tarp','fire','roof','logs','fuel','cans','soil','deck','shelf1','shelf2','gardenDeck','garden','playerDeck','bridgeWest','bridgeEast','bridgeFar','brook','creekCan','seedFind','dynamo','wheel','salvage','fetchStream','collector','drawTank','waterGarden','plant','shed','findBook','findLantern','findBlanket','sleep'];
@@ -935,7 +935,8 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   if(d.gardenDeck&&!d.bridgeEast&&d.gardenHome!=='marta')d.bridgeEast=true;d.gardenDeck=!!d.bridgeEast; // pěstební plošina = lávka bridgeEast
   const playerJob=d.job&&!d.job.actor;
   s.hurt=Math.max(0,s.hurt-dt);s.swing=Math.max(0,s.swing-dt);s.working=playerJob?1:s.swing;
-  if(s.d2dead){if(rollbackFailed)return;const left=Math.max(0,s.d2dead-dt);if(left)s.d2dead=left;else if(!resetDay2())rollbackFailed=true;return;}
+  if(s.d2dead){if(wfQ)wfClose();if(rollbackFailed)return; // po smrti nezůstane otevřený návrh plošiny
+   const left=Math.max(0,s.d2dead-dt);if(left)s.d2dead=left;else if(!resetDay2())rollbackFailed=true;return;}
   s.sytost=Math.max(0,s.sytost-(fast?C.HUNGER_RATE_FAST:C.HUNGER_RATE)*dt);
   if(s.sytost<=0){s.d2dead=fast?3:6;s.deathWhy='Umřel jsi hlady.';}
   if(s.level&&s.day>=2&&!atNight()&&s.zdravi<100)s.zdravi=Math.min(100,s.zdravi+dt*2*(window.Depot?.healRate(s)||1)); // nahoře se hojí

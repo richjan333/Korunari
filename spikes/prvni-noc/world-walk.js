@@ -26,6 +26,8 @@
   for (const [a, c] of [[dx, dz], [dx, 0], [0, dz]]) if (free(v, x + a, z + c)) return [x + a, z + c];
   return [x, z];
  }
+ // Nejbližší volné místo k bodu (x,z) na plošině v; bez volného místa původní bod.
+ function nearFree(v, x, z) { if (free(v, x, z)) return [x, z]; for (let R = .15; R < 3; R += .15) for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, q = [x + Math.cos(a) * R, z + Math.sin(a) * R]; if (free(v, ...q)) return q; } return [x, z]; }
  // Přechody z patra: nahoru/na lávku ke každé plošině, jejíž spojení začíná tady, a zpět po vlastním spojení.
  function transits(s, level) {
   const out = [], here = node(s, level);
@@ -72,15 +74,20 @@
   const C = P.CELL, cell = (x, z) => [Math.min(v.cols - 1, Math.max(0, Math.floor((x - v.rect[0]) / C))), Math.min(v.rows - 1, Math.max(0, Math.floor((z - v.rect[1]) / C)))];
   const g = P.grid(v), open = (c, r) => c >= 0 && r >= 0 && c < v.cols && r < v.rows && (!g[c][r] || g[c][r] === 'access');
   const center = ([c, r]) => [v.rect[0] + (c + .5) * C, v.rect[1] + (r + .5) * C];
-  const a = cell(...from), goal = cell(...to), k = (c, r) => c * 1000 + r;
+  let a = cell(...from); const goal = cell(...to), k = (c, r) => c * 1000 + r;
   const goals = open(...goal) ? [goal] : [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dc, dr]) => [goal[0] + dc, goal[1] + dr]).filter(c => open(...c));
   if (!goals.length) return null;
+  // Start v nábytku (kus postavený pod postavou) nebo v kapse uzavřené nábytkem, odkud se nedá k nástupu: cesta začíná v nejbližší buňce, odkud se k cíli dojít dá.
+  const flood = from => { const seen = new Set(from.map(c => k(...c))), q = [...from]; while (q.length) { const u = q.shift(); for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const w = [u[0] + dc, u[1] + dr]; if (open(...w) && !seen.has(k(...w))) { seen.add(k(...w)); q.push(w); } } } return seen; };
+  const inside = !open(...a), away = !inside && !flood(goals).has(k(...a)); let climb = inside;
+  if (away) { const mine = flood([a]); climb = !v.access.some(e => mine.has(k(...e.cell))); }
+  if (climb) { const ok = flood(goals); let best = null, bd = 1e9; for (let c = 0; c < v.cols; c++) for (let r = 0; r < v.rows; r++) if (ok.has(k(c, r))) { const p = center([c, r]), d = Math.hypot(p[0] - from[0], p[1] - from[1]); if (d < bd) { bd = d; best = [c, r]; } } if (best) a = best; }
   const prev = new Map([[k(...a), null]]), q = [a]; let end = null;
   while (q.length) { const u = q.shift(); if (goals.some(gq => gq[0] === u[0] && gq[1] === u[1])) { end = u; break; }
    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const w = [u[0] + dc, u[1] + dr]; if (open(...w) && !prev.has(k(...w))) { prev.set(k(...w), u); q.push(w); } } }
   if (!end) return null;
   const cells = []; for (let u = end; u; u = prev.get(k(...u))) cells.unshift(u);
-  const pts = cells.slice(1).map(center), last = open(...goal) && free(v, ...to) ? to : center(end);
+  const pts = cells.slice(climb ? 0 : 1).map(center), last = open(...goal) && free(v, ...to) ? to : center(end);
   pts.push(last); return pts;
  }
  // Plán z {level,x,z} do {level,x,z}: kroky {walk:[x,z], level} a {transit}. null = cíl je nedosažitelný.
@@ -113,6 +120,6 @@
   a.wplan = null; a.wplanKey = null; // cíl v nábytku: plán končí u něj, i to je „na místě“
   return a.level === target.level;
  }
- const api = {levelAt, free, walk, transits, nearTransit, bridgeEnter, bridgeStep, startTransit, stepTransit, deckPath, plan, go, node};
+ const api = {levelAt, free, nearFree, walk, transits, nearTransit, bridgeEnter, bridgeStep, startTransit, stepTransit, deckPath, plan, go, node};
  if (isNode) module.exports = api; else window.WorldWalk = api;
 })();

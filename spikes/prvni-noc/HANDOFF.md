@@ -3,6 +3,18 @@
 - **`Spans.anyStation`:** levný dotaz pro nabídku akcí; celý seznam stanic se v každém snímku počítat nesmí.
 - **Změřeno (1080p, RX 9060 XT, běžně zatížený stroj, load 5 až 12):** Vysoká 52 až 60 FPS, noc u základny 53. Brzdí procesor (počet volání a `updateMatrixWorld` pro asi 1 850 objektů), ne grafika. Další rezerva: válce, stíny, zmrazení matic stojících předmětů.
 
+## Sloučení obou větví (31. 12. 2026)
+
+Větev p33 (jednotné plošiny, začátek s Martou u žebříku) a `main` (nová grafika, menu, úvod, příběh, obrana, role, finále) jsou jedna hra. Základem plošin, pohybu a prvních dnů je p33; vzhled, příběh, role, obrana a UI jsou z `main`.
+
+- **Jediné plošiny:** `platforms.js` (data), `world-game.js` (nábytek a vybavení příběhu), `world-walk.js` (pohyb), `world-scene.js` (kresba). Staré moduly pevných palub, lávek, trámů a podlah jsou smazané (tree-decks, floors, beams, spans, bridge-walk, long-bridge, west-build, upper-build, construction-graph…).
+- **Savy bez `s.world` se nenačtou** (rozhodnutí v PLOSINY.md).
+- **Souřadnice:** dílna má výšku 3,2 m, žebřík ze země stojí na (−0,73; 0,28). Vysílačka, stožár, ošetřovna, obrana i první noc jsou na ni převedené. Rozmístění lesa závisí na pevných číslech `C` a `pathPts` ve `forest.js`: neměnit, jinak se posunou stromy i kolize útěku.
+- **Útěk:** jeden plynulý oblouk, otočky trasy nejvýš 30°, běh asi 20 s.
+- **Opravené při sloučení:** osadník po přechodu lávky ztrácel cestu a vracel se; značka ohniště mířila do kmene; kdo se probudil v nábytku, nenašel cestu; v okolí kmenů pro plošiny (3,4 m) nerostou stromy, které by bránily palubě; jídlo podají i tomu, kdo se k regálu nedostane z jiné plošiny.
+- **Testy obsahu** používají `smoke-world.js` (`tw.home`, `tw.bed`, `tw.les`, `tw.place`).
+- **Neplatný test:** `platform-smoke.cjs` čeká texty z doby před hlavním menu (padal už na `main`); první den kryje `menu-intro-smoke.cjs` a robot `solo-smoke.cjs`.
+
 ## Postavy: klipy, modely a vzhled (31. 12. 2026)
 - **Pohyb (`people-motion.js`):** 27 klipů CC0 (`art/people_anim.glb`, převod `art/anim_retarget.cjs`), prolínání stavů, krok podle skutečné rychlosti, stojná noha se nesmýká, ruce a nohy na příčkách, ohlížení, každý má vlastní tempo a držení. `survivor.js` drží rozhraní `makeSurvivorAnimator` a nástroje v ruce; dokud se klipy nenačtou, jede původní procedurální animace.
 - **Modely (`art/people/*.glb`, skript `art/mpfb_people.py`):** `env -i HOME=$HOME PATH=/usr/bin blender -b -P art/mpfb_people.py -- <jméno> [složka]`. Kdo má jaký model, barvu a doplňky, určuje `WHO` v `people-look.js`; tam je i obrysové světlo látek a kůže. Model obyvatele se stáhne, až když přijde. Po změně GLB zvedni `VER` v `people-look.js`.

@@ -761,6 +761,11 @@ function deckFor(s,id){
  // 'wood' = nejbližší hromada klád, 'harvest' = záhonek, 'up' = žebřík nahoru, null = bez značky) nebo null.
  // Pořadí: noc → zdraví → hlad → oheň (přivede Martu) → příběh dne → střecha → postele → rozvoj základny.
  const plan=['deck','bridgeEast','soil','garden','shelf1','playerDeck','bridgeWest','bridgeFar'];
+ const scrapRef=()=>typeof module!=='undefined'?require('./scrap.js'):window.Scrap;
+ // Vejde se záhonek na některou postavenou plošinu? Prohledání mřížky se pamatuje do další změny světa.
+ let fitMemo={};function planterFits(s){const w=s.world,key=[w.rev,w.platforms.length,s.d2.soil].join('|');if(fitMemo.w===w&&fitMemo.key===key)return fitMemo.ok;let ok=false;
+  for(const v of PLx().all(s))if(!ok&&v.state==='built')for(let rot=0;rot<2&&!ok;rot++)for(let col=0;col<v.cols&&!ok;col++)for(let row=0;row<v.rows&&!ok;row++)ok=checkFurniture(s,{op:'order',type:'planter',deck:v.id,col,row,rot}).ok;
+  fitMemo={w,key,ok};return ok;}
  const planCost={deck:4,bridgeEast:5,soil:0,garden:catalog.planter.cost.prkna,shelf1:2,playerDeck:4,bridgeWest:5,bridgeFar:6};
  // Večeře osady: od Com.FIRST_DAY potřebuje každý obyvatel denně jednu hotovou porci v regálu, po třech dnech bez jídla odejde.
  const MEALS=['pecene','korinky','maso'];
@@ -847,6 +852,12 @@ function deckFor(s,id){
    for(const k of plan){
     if(d.freePlatforms&&fixedPlatformJobs.has(k))continue;
     if(d[k==='soil'?'garden':k==='deck'?'deck2':k]||(k==='soil'&&d.soil)||d.queue.includes(k)||d.job?.key===k)continue;
+    if(k==='garden'&&s.world&&d.soil&&!gardenReady(d)){if(planterFits(s))return {key:null,text:'Hlína je připravená. V „Navrhnout plošinu“ vyber místo pro záhonek, Marta ho postaví ze 2 prken.'};
+     // plná dílna: osada potřebuje další plošinu (nejmenší stojí 6 prken, kládu a hřebík)
+     const why='Na záhonek už v dílně není místo. ';
+     if(!((i.hrebiky||0)>=1))return scrapRef()?.status(s).some(x=>x.id==='near'&&!x.done)?{key:'scrap:near',text:why+'Pro další plošinu najdi hřebíky u rezavého plotu na jihozápadě.'}:{key:null,text:why+'Na další plošinu chybí hřebíky, zítra budou zase u rezavého plotu.'};
+     if(i.prkna<6){const p=planks(6,'další plošinu');if(p)return p;}if(i.klady<1)return wood(1,why+'Na další plošinu chybí kláda.');
+     return {key:null,text:why+'Založ další plošinu: „Založit plošinu“ a menší rozměr.'};}
     if(k==='garden'&&!(gardenReady(d)&&d.soil))continue;
     if(k==='playerDeck'&&!d.deck2)continue;
     if(k==='bridgeWest'){if(!d.westBuild)return {key:'bridgeWest',text:'Na západním okraji dílny navrhni lano na západní smrk; vezmi 4 prkna na plošinu.'};if(!d.westBuild.deck)return {key:null,text:'Přejdi po laně s 4 prkny a u stromu postav plošinu.'};return {key:null,text:'U západního konce lana postav lávku ze 4 prken.'};}

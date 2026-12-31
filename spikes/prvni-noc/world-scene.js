@@ -114,7 +114,7 @@ window.makeWorldScene = function (ctx) {
   for (const v of all) { const g = new T.Group(); g.name = 'platform:' + v.id; root.add(g); const part = {id: v.id, level: v.level, v, g, roof: null, items: [], faded: false};
    if (v.state !== 'built') { const [l, b, r, f] = v.rect, m = box(g, (l + r) / 2, v.y - .03, (b + f) / 2, r - l, .06, f - b, ghost, false); m.renderOrder = 5; parts.push(part); continue; }
    deck(g, v); railing(g, v);
-   const L = v.link; if (L.kind === 'bridge') bridge(g, L.a, L.b); else { const [lo, hi] = L.a[1] < L.b[1] ? [L.a, L.b] : [L.b, L.a]; ladder(g, lo, hi); }
+   const L = v.link; if (L.kind === 'bridge') bridge(g, L.a, L.b); else { const [lo, hi] = L.a[1] < L.b[1] ? [L.a, L.b] : [L.b, L.a], n = g.children.length; ladder(g, lo, hi); if (L.from === 'ground') for (const c of g.children.slice(n)) c.traverse(o => { o.userData.keep = true; }); } // žebřík ze země zůstává vidět, i když hráč stojí pod plošinou
    if (v.roof) { part.roof = new T.Group(); g.add(part.roof); roof(part.roof, v); }
    for (const it of v.items.filter(i => i.fix !== 'garden' && i.fix !== 'collector').concat(v.orders.map(o => ({...o, order: true})))) { const C = P.CELL, [w, d] = P.dims(it.type, it.rot), m = model(it.type);
     m.position.set(v.rect[0] + (it.col + w / 2) * C, v.y, v.rect[1] + (it.row + d / 2) * C); m.rotation.y = -(it.rot || 0) * Math.PI / 2;
@@ -127,7 +127,7 @@ window.makeWorldScene = function (ctx) {
  const fadeCache = new Map(); let focus = null;
  const faded = m => { let f = fadeCache.get(m); if (!f) { f = m.clone(); f.transparent = true; f.opacity = .22; f.depthWrite = false; fadeCache.set(m, f); } return f; };
  function fadePart(p, on) { if (p.faded === on) return; p.faded = on;
-  p.g.traverse(o => { if (!o.isMesh) return; if (on) { o.userData.mat = o.userData.mat || o.material; o.material = Array.isArray(o.material) ? o.material.map(faded) : faded(o.material); o.castShadow = false; }
+  p.g.traverse(o => { if (!o.isMesh || o.userData.keep) return; if (on) { o.userData.mat = o.userData.mat || o.material; o.material = Array.isArray(o.material) ? o.material.map(faded) : faded(o.material); o.castShadow = false; }
    else if (o.userData.mat) { o.material = o.userData.mat; o.castShadow = true; } }); }
  function setFocus(deck) { focus = deck && deck.rect ? deck : null; }
  function update(s, dt = 0) {
