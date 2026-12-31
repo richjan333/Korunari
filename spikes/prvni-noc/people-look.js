@@ -10,7 +10,7 @@ window.PeopleLook = (() => {
   obchodnik: {head: 1.55, model: 'starsi', tint: [1.05, .72, .52], trait: {seed: .77, slouch: .06, arms: .02}},
   ota: {head: 1.6, model: 'hrdina', tint: [.72, .84, 1.05], hair: [.5, .5, .55], hide: ['scarf'], trait: {seed: .91, slouch: .05, arms: .03}},
   tomas: {head: 1.55, model: 'mladik', trait: {seed: .29, slouch: .08, arms: -.02}},
-  vera: {model: 'babicka', tint: [1.1, .82, .92], trait: {seed: .36, slouch: .15, arms: .02}},
+  vera: {model: 'babicka', tint: [1.02, .86, .8], trait: {seed: .36, slouch: .15, arms: .02}},
   ruzena: {model: 'babicka', tint: [.75, 1.0, .7], hair: [.8, .72, .62], hide: ['scarf'], trait: {seed: .64, slouch: .09, arms: .03}},
   lenka: {head: 1.5, model: 'stoparka', trait: {seed: .83, slouch: -.01, arms: -.01}},
   kaja: {model: 'dite', trait: {seed: .05, slouch: -.02, arms: .0}},
