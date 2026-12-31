@@ -119,6 +119,7 @@ vec3 koInvTone(vec3 s){ // zobrazená (sRGB) barva → lineární hodnota, ze kt
    c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,look.y),0.);
    c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(.4166667))-.055,step(.0031308,c));
    c=c*gain+lift*(1.-c)*(1.-c); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),look.z); // jemná S křivka
+   { float w=smoothstep(-.03,.05,c.g-c.r)*smoothstep(.08,.28,c.g-c.b)*smoothstep(.42,.8,c.g); c=mix(c,c*vec3(.76,.87,.62),w); } // osluněná tráva a listí drží zelenou, nepřepálí se do bledé žluté
    vec2 v=(vUv-.5)*vec2(min(1.35,view.x/view.y),1.); c*=1.-look.w*smoothstep(.12,.95,dot(v,v)*1.6);
    c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
    gl_FragColor=vec4(c,1.);

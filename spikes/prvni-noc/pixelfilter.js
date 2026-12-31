@@ -4,8 +4,8 @@
 window.makePixelFilter = function (T, renderer, preset) {
  const P = {
   // A: golden autumn – gentle 2× pixels, warm grade, soft posterisation
-  a: {px: 2, levels: 14, mix: .55, dither: .55, edge: .25, sat: 1.18, contrast: 1.08, lift: [.04, .02, -.01], gain: [1.12, 1.02, .82],
-      pal: ['1b1a14', '2f2b1c', '4a3f24', '6d5a2e', '96793a', 'c39c4c', 'e8c66e', 'fff0b0', '22301c', '35502a', '557a34', '86a644', 'b9cf6a', '6a4a32', '9a6a44', 'cf9a62', '2c3a3c', '4f6a6a', '8fa6a0', 'd8dcc8']},
+  a: {px: 2, levels: 16, mix: .42, dither: .55, edge: .25, sat: 1.12, contrast: 1.05, lift: [.022, .016, 0], gain: [1.04, 1.015, .92],
+      pal: ['1b1a14', '2f2b1c', '4a3f24', '6d5a2e', '96793a', 'b8985a', 'd9c582', 'f6ecc4', '22301c', '35502a', '557a34', '86a644', 'b9cf6a', '6a4a32', '9a6a44', 'cf9a62', '2c3a3c', '4f6a6a', '8fa6a0', 'd3e09a']},
   // B: moss & mist – 2.5× pixels, cool shadows, muted green palette
   b: {px: 2.5, levels: 14, mix: .65, dither: .7, edge: .3, sat: .92, contrast: 1.02, lift: [.03, .06, .08], gain: [1.0, 1.1, 1.08],
       pal: ['0e1412', '17221e', '22332a', '2f4733', '3e5d3a', '557545', '718f52', '93a865', 'b6c283', 'dad8a8', '2a2a26', '4a463a', '6e6550', '978a6a', 'c0b48c', '1d2a32', '34505a', '5a7c80', '8fb0a8']},
@@ -64,7 +64,7 @@ window.makePixelFilter = function (T, renderer, preset) {
  // stíny palety se v noci přelijí do modré, teplé tóny (oheň, dřevo ve světle) zůstanou
  const NIGHT_PAL = {'1b1a14': '0b1122', '2f2b1c': '182338', '4a3f24': '33364a', '22301c': '142436', '35502a': '26435a', '557a34': '40667a', '2c3a3c': '263a5e', '4f6a6a': '4a6894', '8fa6a0': '88a6d0'};
  const palDay = pal.map(v => v.clone()), palNight = pal.map((v, i) => preset === 'a' && NIGHT_PAL[P.pal[i]] ? hex(NIGHT_PAL[P.pal[i]]) : v.clone());
- function night(n) { const U = mat.uniforms; U.night.value = n; U.lift.value.set(lift0.x * (1 - n), lift0.y * (1 - n) + .012 * n, lift0.z * (1 - n) + .04 * n); U.gain.value.set(gain0.x * (1 - n) + .98 * n, gain0.y * (1 - n) + .98 * n, gain0.z * (1 - n) + 1.08 * n); U.con.value = con0 * (1 - n) + 1.04 * n;
+ function night(n) { const U = mat.uniforms; U.night.value = n; U.lift.value.set(lift0.x * (1 - n), lift0.y * (1 - n) + .012 * n, lift0.z * (1 - n) + .04 * n); U.gain.value.set(gain0.x * (1 - n) + 1.07 * n, gain0.y * (1 - n) + 1.08 * n, gain0.z * (1 - n) + 1.1 * n); U.con.value = con0 * (1 - n) + 1.01 * n;
   pal.forEach((v, i) => v.copy(palDay[i]).lerp(palNight[i], n)); }
  // vlastní průchod bez stínů: jinak by dvojí volání za snímek rozhodilo střídání stínů v atmosphere.js (slunce by se nepřekreslovalo)
  const blit = () => { const oe = renderer.outputEncoding, sm = renderer.shadowMap, sr = sm.render; sm.render = () => {}; renderer.outputEncoding = T.LinearEncoding; renderer.render(qs, qc); renderer.outputEncoding = oe; sm.render = sr; };
