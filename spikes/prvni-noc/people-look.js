@@ -32,7 +32,8 @@ window.PeopleLook = (() => {
     if (kind === 'cloth' && w.tint) m.color.setRGB(...w.tint); if ((kind === 'hair' || kind === 'brow') && w.hair) m.color.setRGB(...w.hair); if (w.zombie) zombify(m, kind, w.zombie);
     if (m.normalScale && m.normalMap) m.normalScale.setScalar(kind === 'cloth' ? 1.25 : 1); if (m.map) m.map.anisotropy = 4;
     m.onBeforeCompile = patches[p]; m.customProgramCacheKey = () => 'lide-' + p; }
-   o.material = done.get(src); o.castShadow = !/\.(brow|lash|eye)\./.test(src.name); });
+   o.material = done.get(src); o.castShadow = !/\.(brow|lash|eye)\./.test(src.name);
+   if (src.alphaTest && src.map && o.castShadow) { const d = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, map: src.map, alphaTest: src.alphaTest}); d.skinning = !!o.isSkinnedMesh; d.side = T.DoubleSide; o.customDepthMaterial = d; } }); // stín pramenů, ne celých karet
   return root; }
  function zombify(m, kind, c) { if (kind === 'skin') m.color.setRGB(.5 * c[0], .58 * c[1], .44 * c[2]); else if (kind === 'cloth') m.color.setRGB(.62 * c[0], .6 * c[1], .52 * c[2]); m.roughness = Math.min(1, m.roughness + .1); }
  const load = (T, model) => { if (!cache.has(model)) cache.set(model, new Promise((ok, no) => new T.GLTFLoader().load(`art/people/${model}.glb?v=${VER}`, g => { const s = g.scene; s.updateMatrixWorld(true); s.traverse(o => { if (o.isBone && o.name === 'head') s.userData.headY = new T.Vector3().setFromMatrixPosition(o.matrixWorld).y; }); ok(s); }, undefined, no))); return cache.get(model); };

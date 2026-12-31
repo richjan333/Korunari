@@ -40,11 +40,11 @@ window.makeForestScene = function (mount, plan, assets = null) {
  const selfLight = new T.PointLight(col(0xffb27a), 0, 6.5, 1.8); selfLight.castShadow = false; scene.add(selfLight);
  const NIGHT = {sun: col(0x5f78b8), hemiSky: col(0x41537f), hemiGround: col(0x1a1f2c), fill: col(0x4a5f96)}, DAYGROUND = col(0x5a4128), nTmp = new T.Color();
  // Soft bounce from the camera side so trunks facing us keep their bark detail.
- const fill = new T.DirectionalLight(col(0xc9b08a), .75); scene.add(fill, fill.target);
- sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
- Object.assign(sun.shadow.camera, {left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 80}); sun.shadow.bias = -.0004; sun.shadow.normalBias = .035;
- scene.add(sun, sun.target, hemi);
- const sunDir = new T.Vector3(-.62, .43, -1).normalize();
+ const fill = new T.DirectionalLight(col(0xc9b08a), .75); fill.userData.role = 'fill'; sun.userData.role = 'sun';
+ // Pomocná světla slunce (daleký les a pohyblivé postavy) sama nesvítí, nesou jen stínovou mapu; pořadí ve scéně je smlouva s atmosphere.js.
+ const sunFar = new T.DirectionalLight(0, 1), sunMove = new T.DirectionalLight(0, 1);
+ for (const l of [sun, sunFar, sunMove]) { l.castShadow = true; scene.add(l, l.target); }
+ scene.add(fill, fill.target, hemi);
 
  // ---------- procedural alpha cards ----------
  const pick = a => a[Math.floor(rand() * a.length)];
@@ -321,7 +321,7 @@ function glbTree(src, x, z, s, yaw) {
    for (let k = 0; k < 6; k++) { const a = rand() * 6.28; addBough(x, rr(5.2, 13), z, a, rr(.25, .5), rr(2, 3.3)); }
    if (inside && rand() < .3) { const h = rr(.8, 1.7), yx = x + rr(-1.6, 1.6), yz = z + rr(-1.6, 1.6); if (!blockedTree(yx, yz)) for (let k = 0; k < 5; k++) for (let n = 0; n < 5; n++) addBough(yx, h * (.12 + k * .17), yz, n * 1.256 + k * .6, .18, h * (.62 - k * .1)); }
   }
- // Distant trunks do not cast shadows: fewer hard stripes across the clearing.
+ // Vzdálené kmeny vrhají stín; vysoko položené části stíní jen skvrnitě (atmosphere.js), takže mýtinu nerozřežou tvrdé pruhy.
  // Kmeny a větve mezi kamerou a hráčem (a těsně u kamery) se rozpustí ditherem, aby les nezakryl postavu.
  const fadeU = {uPV: {value: new T.Vector3(0, 0, -10)}, uTurn: {value: 0}}; // uTurn 0 = výchozí pohled (původní dither beze změny), 1 = ručně otočená kamera (čistý lokální průhled)
  const nearFade = (m, r0 = 3.5, r1 = 7.5) => { m.userData.nearFade = true; const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); sh.uniforms.uPV = fadeU.uPV; sh.uniforms.uTurn = fadeU.uTurn;
@@ -348,7 +348,7 @@ function glbTree(src, x, z, s, yaw) {
  nearFade(barkPlain); nearFade(glbNeedles); nearFade(barkGlb); nearFade(twigMat); mossFoot(barkGlb);
  const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), mossFoot(nearFade(bgBark.clone())), far.length);
  const barkTones = [[1, 1, 1], [1.18, .98, .84], [.82, .86, .9], [1.02, 1.1, .92], [.86, .76, .68]].map(t => new T.Color(...t));
- far.forEach((m, i) => { farMesh.setMatrixAt(i, m); farMesh.setColorAt(i, barkTones[(i * 7 + (i >> 2)) % barkTones.length]); }); farMesh.castShadow = false; scene.add(farMesh); occluders.push(farMesh);
+ far.forEach((m, i) => { farMesh.setMatrixAt(i, m); farMesh.setColorAt(i, barkTones[(i * 7 + (i >> 2)) % barkTones.length]); }); farMesh.castShadow = true; scene.add(farMesh); occluders.push(farMesh);
  // young spruces
  for (const [l, d, h] of [[4.6, .6, 1.6], [5.4, 3.2, 1.1], [-6.8, 2, 1.7], [-3.6, -3.2, 1.3], [6.8, -2.6, 1.9], [2.6, 6.6, .9], [-7.5, 6, 1.2], [3.4, -3.6, 1.2], [-2.6, 7.8, .8]]) {
   const [x, z] = at(l, d); for (let k = 0; k < 6; k++) { const y = h * (.12 + k * .16), n = 5, len = h * (.62 - k * .09);
@@ -491,7 +491,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   const p = new T.Points(g, new T.PointsMaterial({color: col(0xffd59a), size: .035, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false})); scene.add(p); return p; })();
  // Low sun glowing through the trunks behind the platform.
  const glowTex = canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,236,190,1)'); r.addColorStop(.18, 'rgba(255,196,120,.75)'); r.addColorStop(.5, 'rgba(240,150,70,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
- const sunGlow = new T.Sprite(new T.SpriteMaterial({map: glowTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, opacity: .9})); sunGlow.scale.set(26, 26, 1); scene.add(sunGlow);
+ const sunRig = window.Atmosphere.createSun({T, scene, renderer, sun, far: sunFar, move: sunMove, glowTex, shafts, col}); // stíny, záře a paprsky: atmosphere.js
 
  // ---------- survivor ----------
  const mat = (c, r = .9) => new T.MeshStandardMaterial({color: col(c), roughness: r});
@@ -629,10 +629,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   clipPlane.constant=dDeck&&!dDeck.noClip?dDeck.y+2.4:1e4;
   grid.visible=!!dDeck&&!dDeck.noGrid&&dK>.5; if(!dDeck)preview.visible=false;
   scene.fog.near = rd + 3; scene.fog.far = rd + 42;
-  sun.target.position.copy(rf); sun.position.copy(rf).addScaledVector(sunDir, 40);
-  sunGlow.position.copy(rf).add(new T.Vector3(sunDir.x * 48, 14 + sunDir.y * 8, sunDir.z * 48)); sunGlow.material.opacity = (.85 - .4 * k) * (1 - .94 * nn);
   fill.target.position.copy(rf); fill.position.copy(rf).addScaledVector(rdir, 30).add(new T.Vector3(-6, 4, 0));
-  for (const m of shafts) { m.quaternion.copy(cam.quaternion); m.rotateZ(-.42); m.material.opacity = m.userData.o * (1 - .6 * k) * (1 - .9 * nn); }
   dust.rotation.y = Math.sin(s.time * .05) * .02; dust.position.y = Math.sin(s.time * .3) * .05;
   player.position.set(s.x, s.y, s.z); selfLight.position.set(s.x + .55, s.y + 1.5, s.z + .7); selfLight.intensity = 2.2 * nn;
   const up = anim ? playerLadder(s) : null;
@@ -641,7 +638,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   else { let dh = s.heading - shownHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const h = Math.min(dt, .05); turnV += (dh * 170 - turnV * 24) * h; shownHeading += turnV * h; } // otočení se rozjede a dozní, neskočí
   player.rotation.y = shownHeading;
   contact.position.set(s.x, s.y + (s.level ? .01 : .004), s.z); contact.visible = !s.climbing || s.y < .3;
-  if (grass) grass.update(s.time, player.position); if (day2) day2.update(s, dt, cam.position); const stride = s.moving ? Math.sin(s.time * 14) : 0;
+  if (grass) grass.update(s.time, player.position); if (day2) day2.update(s, dt, cam.position); if (scene.userData.atmosphere) sunRig.place(scene.userData.atmosphere, dt, s.time, rf, rdir, rd, cam); const stride = s.moving ? Math.sin(s.time * 14) : 0;
   const dbg = window.__survivorDebug || null; // QA only: {zoom, pose: 'run'|'pick'|'work'|'climb'}
   // Nejdřív se posadí s pokrčenými koleny, potom se opře a položí.
   const sit = T.MathUtils.smoothstep(s.sleepTime || 0, 0, .75);
@@ -682,13 +679,9 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   for (const m of lodProps) m.count = Math.max(0, Math.round(m.userData.full * lk));
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [0, 1, mobile ? 1.25 : 1.35, mobile ? 1.5 : 1.75, 2][quality.lod])); resize();
   if (init || prev.shadows !== quality.shadows) {
-   const lvl = quality.shadows, size = [0, 1024, 2048, 4096][lvl];
-   renderer.shadowMap.enabled = lvl > 0; sun.castShadow = lvl > 0;
+   const lvl = quality.shadows;
+   renderer.shadowMap.enabled = lvl > 0; sunRig.quality(lvl);
    renderer.shadowMap.type = lvl >= 2 ? T.PCFSoftShadowMap : T.PCFShadowMap;
-   sun.shadow.radius = lvl >= 3 ? 2 : 1;
-   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-   if (lvl) sun.shadow.mapSize.set(size, size);
-   const ext = lvl >= 3 ? 13 : 17; Object.assign(sun.shadow.camera, {left: -ext, right: ext, top: ext, bottom: -ext}); sun.shadow.camera.updateProjectionMatrix();
    scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
    contact.visible = true;
   }
