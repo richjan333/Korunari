@@ -85,9 +85,9 @@ test('Staré savy: bez obsahu regálu nebo bez d2.store se chová jako dřív a 
  for(const store of [undefined,null,{},{shelf2:null},{shelf2:{prkna:'x',klady:-3}}]){const s=mk({prkna:2},{store,shelf1:false});if(store===undefined)delete s.d2.store;C.assign(s,'shelf1');a.equal(C.martaProject(s),'shelf1');run(s,10);a.equal(s.d2.shelf1,true);a.equal(s.inv.prkna,0);}
  const u=mk({},{shelf1:false});delete u.d2.store;C.assign(u,'shelf1');a.equal(C.martaProject(u),null);a.equal(C.martaNeeds(u).ok,false);
 });
-test('Přehled zásob: prkna v regálu u Marty jsou označena jako použitelná pro Martu, ostatní ne',()=>{
- const s=mk({prkna:1},{store:{shelf1:{prkna:4},shelf2:{prkna:3,klady:2,konzervy:5}}});s.world=require('./platforms.js').fresh();C.syncFixtures(s);const o=S.overview(s),r=o.rows.find(x=>x.key==='prkna');
- a.equal(r.usable,1,'pro tvé stavby');a.equal(r.martaUsable,4,'pro Martu: batoh + regál u Marty');a.equal(r.total,8);a.match(o.note,/Marta/);a.match(o.note,/regál u Marty/i);
+test('Přehled zásob: prkna v regálech jsou použitelná pro Martu, pro tvé stavby jen ta u tebe',()=>{
+ const s=mk({prkna:1},{store:{shelf1:{prkna:4},shelf2:{prkna:3,klady:2,konzervy:5}}});s.world=require('./platforms.js').fresh();C.syncFixtures(s);a.equal(C.shelves(s).length,2);const o=S.overview(s),r=o.rows.find(x=>x.key==='prkna');
+ a.equal(r.usable,1,'pro tvé stavby');a.equal(r.martaUsable,8,'pro Martu: batoh + všechny dosažitelné regály');a.equal(r.total,8);a.match(o.note,/Marta/);a.match(o.note,/všech regálů/i);
 });
 test('martaNeeds: bez zakázky null; s aktivní prací popisuje právě ji; fronta jen první položku; bez prken v ceně (instalace) nic nechybí',()=>{
  const s=mk({prkna:9},{shelf1:false});a.equal(C.martaNeeds(s),null);C.assign(s,'shelf1');const m=C.martaNeeds(s);a.equal(m.state,'queue');a.equal(m.key,'shelf1');a.equal(m.ok,true);

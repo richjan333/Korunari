@@ -274,14 +274,17 @@
  // Patří jí regál u Marty (shelf2) a vyrobené regály stojící na Martině plošině. Regál v dílně je mimo tento obecný fond.
  // Pořadí odečtu: nejdřív regál u Marty, zbytek z batohu. Hráč staví vlastní stavby pořád jen z toho, co nese.
  const POOL=['prkna','klady','hrebiky','srot'];
- const martaShelves=s=>{const d=s?.d2,out=[];if(!d)return out;if(d.shelf2)out.push({id:'shelf2',name:'regálu u Marty'});
+ // Nový svět: Martina stará plošina neexistuje, proto Marta (i Jirka) bere ze všech stojících regálů, ke kterým se dá dojít.
+ const martaShelves=s=>{const d=s?.d2,out=[];if(!d)return out;
+  if(s.world){for(const q of shelves(s))if(Object.values(d.store?.[q.id]||{}).some(n=>n>0)&&PLx().reachable(s,q.deck))out.push({id:q.id,name:q.id==='shelf1'?'regálu v dílně':q.id==='shelf2'?'regálu u Marty':`regálu (${PLx().get(s,q.deck)?.name||'plošina'})`});return out;}
+  if(d.shelf2)out.push({id:'shelf2',name:'regálu u Marty'});
   for(const it of d.furnishing?.items||[])if(it?.type==='shelf'&&it.deck==='marta'&&shelfOk(s,it.id))out.push({id:it.id,name:'regálu na Martině plošině'});return out;};
  function martaPool(s,k){const out=[];if(!POOL.includes(k))return out;for(const sh of martaShelves(s)){const n=countOf(s.d2.store?.[sh.id]?.[k]);if(n>0)out.push({id:sh.id,name:sh.name,n});}return out;}
  function martaStock(s,k){const shelves=martaPool(s,k),shelf=shelves.reduce((t,x)=>t+x.n,0),inv=countOf(s.inv?.[k]);return {inv,shelf,shelves,have:inv+shelf};}
  // Pouze hráčem zadaná výroba židle může použít prkna v dílně, až po všech původních zdrojích.
  const workshopChair=k=>k==='make:chair';
  function projectStock(s,project,k){
-  const st=martaStock(s,k),n=workshopChair(project)&&k==='prkna'&&s.d2.shelf1?countOf(s.d2.store?.shelf1?.prkna):0;
+  const st=martaStock(s,k),n=!s.world&&workshopChair(project)&&k==='prkna'&&s.d2.shelf1?countOf(s.d2.store?.shelf1?.prkna):0;
   if(n){st.shelves.push({id:'shelf1',name:'regálu v dílně',n});st.shelf+=n;st.have+=n;}
   return st;
  }
@@ -289,7 +292,7 @@
   const k='make:chair',st=projectStock(s,k,'prkna');let left=makes[k].cost.prkna;
   if(!active(s)||st.have<left)return null;
   const reg=sh=>({slot:s.d2.store[sh.id],n:sh.n});
-  const slots=[...st.shelves.filter(sh=>sh.id!=='shelf1').map(reg),{slot:s.inv,n:st.inv},...st.shelves.filter(sh=>sh.id==='shelf1').map(reg)];
+  const slots=s.world?[...st.shelves.map(reg),{slot:s.inv,n:st.inv}]:[...st.shelves.filter(sh=>sh.id!=='shelf1').map(reg),{slot:s.inv,n:st.inv},...st.shelves.filter(sh=>sh.id==='shelf1').map(reg)];
   const payment=[];
   for(const {slot,n} of slots){const take=Math.min(n,left);if(take){payment.push({slot,after:n-take});left-=take;}}
   return payment;
@@ -307,8 +310,8 @@
    case 'plachty':return s.day>=3?'plachtu najdeš u rezavého plotu u cesty jihozápadně od základny (1× denně), další jsou v lesní kůlně'+(d.shed?'':' (výprava od 5. dne)'):'plachty se dají hledat od 3. dne u rezavého plotu u cesty';
    case 'hrebiky':return s.day>=3?'hřebíky najdeš u rezavého plotu po cestě jihozápadně od základny':'hřebíky najdeš od 3. dne u rezavého plotu po cestě jihozápadně od základny';
    case 'soucastky':return d.salvaged?'součástky padají na šrotu u cesty ke kůlně':'součástky jsou v rozbité dodávce nebo na šrotu u cesty';
-   case 'prkna':return 'prkna dělá Marta z klád u pily; ulož je do regálu u Marty nebo je nes v batohu';
-   case 'klady':return 'klády nasekáš v lese; ulož je do regálu u Marty nebo je nes v batohu';
+   case 'prkna':return 'prkna dělá Marta z klád u pily; ulož je do '+(s.world?'regálu':'regálu u Marty')+' nebo je nes v batohu';
+   case 'klady':return 'klády nasekáš v lese; ulož je do '+(s.world?'regálu':'regálu u Marty')+' nebo je nes v batohu';
    default:return '';}}
  // Důvod mimo materiál (stavba už stojí, žebřík, nábytek v cestě…); null = dá se postavit, pokud je materiál.
  function otherReason(s,k){const d=s.d2;if(isWorldBuild(k)){const r=PLx().checkBuild(s,k.slice(7));return r.ok||r.missing?null:r.reason;}if(isRoofDeck(k)){const id=k.slice(9),dk=roofDeckOf(s,id);if(!dk)return 'Tahle plošina neexistuje.';
@@ -958,17 +961,17 @@ function deckFor(s,id){
   if(d.job?.key===k)return false;const h=crewHolder(s,k);return !h||h===id&&!crewOf(s,id).queue.includes(k)&&crewOf(s,id).job?.key!==k;}
  function crewAssign(s,id,k){if(!crewAssignable(s,id,k))return false;const d=s.d2;d.queue=d.queue.filter(x=>x!==k);crewOf(s,id).queue.push(k);return true;}
  function crewCancel(s,id,k){const c=crewOf(s,id);c.queue=c.queue.filter(x=>x!==k);if(c.job?.key===k)c.job=null;}
- const crewHasStuff=(s,k)=>isWorldBuild(k)?PLx().checkBuild(s,k.slice(7)).ok:workshopChair(k)?!!chairPayment(s):hasMaterials(s,makes[k].cost);
+ const crewHasStuff=(s,k)=>isWorldBuild(k)?asMarta(s,()=>PLx().checkBuild(s,k.slice(7)),false).ok:workshopChair(k)?!!chairPayment(s):hasMaterials(s,makes[k].cost);
  // Co pracovník právě může dělat: rozpracovaná zakázka, jinak první z fronty, na kterou je materiál (chybějící přeskočí, zůstane čekat).
  function crewProject(s,id){if(!s.world||!crewHere(s,id)||!isDay(s))return null;const c=crewOf(s,id);
   if(c.job){prepRoofKey(s,c.job.key);return c.job.key;}
   for(const k of c.queue){prepRoofKey(s,k);if(isWorldBuild(k)&&!PLx().get(s,k.slice(7))){crewCancel(s,id,k);return crewProject(s,id);}if(crewHasStuff(s,k))return k;}return null;}
- function crewWhy(s,id,k){prepRoofKey(s,k);if(isWorldBuild(k)){const r=PLx().checkBuild(s,k.slice(7));return r.ok?'':r.reason;}const b=blockInfo(s,k);return b&&!b.ok?b.text:'';}
+ function crewWhy(s,id,k){prepRoofKey(s,k);if(isWorldBuild(k)){const r=asMarta(s,()=>PLx().checkBuild(s,k.slice(7)),false);return r.ok?'':r.reason;}const b=blockInfo(s,k);return b&&!b.ok?b.text:'';}
  function crewBegin(s,id,k){if(crewProject(s,id)!==k)return false;const c=crewOf(s,id);if(!c.job)c.job={key:k,time:0,duration:builds[k]||2};return true;}
  // Práce na místě; po dokončení: plošina se postaví (s šancí na kládu z větví), kus nábytku přibude do skladu. Vrací {done,key,bonus} nebo null.
  function crewWork(s,id,dt){const c=crewOf(s,id),j=c.job;if(!j)return null;j.time+=dt;if(j.time<j.duration)return null;const k=j.key;c.job=null;
   if(!crewHasStuff(s,k))return {done:false,key:k};let bonus=null;
-  if(isWorldBuild(k)){const r=PLx().build(s,k.slice(7));if(!r.ok)return {done:false,key:k};bonus=r.bonus;}
+  if(isWorldBuild(k)){const r=asMarta(s,()=>PLx().build(s,k.slice(7)),true);if(!r.ok)return {done:false,key:k};bonus=r.bonus;}
   else if(workshopChair(k)){const pay=chairPayment(s);if(!pay)return {done:false,key:k};for(const {slot,after} of pay)slot.prkna=after;recordMade(s.d2,makes[k].type,s);}
   else asMarta(s,()=>{for(const [key,n] of Object.entries(makes[k].cost))s.inv[key]-=n;recordMade(s.d2,makes[k].type,s);},true);
   c.queue=c.queue.filter(x=>x!==k);if(Object.hasOwn(makes,k))syncOrders(s);return {done:true,key:k,bonus};}

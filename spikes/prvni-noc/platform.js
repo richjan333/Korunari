@@ -1107,7 +1107,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   const rows=m.rows.map(r=>{const li=document.createElement('li');li.dataset.ok=r.ok?'1':'0';li.dataset.key=r.key;
    li.append(mk('span',`${r.ok?'✓':'✗'} ${r.label}: `,'bn-k'),mk('b',`${r.have} / ${r.need}`,'bn-n'),mk('small',`batoh ${r.inv}${r.shelves.map(x=>` + ${x.name.replace(/^regálu/,'regál')} ${x.n}`).join('')}`,'bn-src'));return li;});
   const list=document.createElement('ul');list.append(...rows);
-  const foot=mk('small',m.rows.length?(m.ok?'Materiál stačí. Bere se nejdřív z regálu u Marty, pak z batohu.':'Chybí '+m.rows.filter(r=>!r.ok).map(r=>r.shortText.replace(/^(\d+) /,'$1× ')).join(', ')+'.'+(m.where?.length?' Odkud: '+m.where.join('; ')+'.':' Ulož je do regálu u Marty nebo je nes v batohu.')):'Tahle zakázka nepotřebuje materiál.','bn-foot');
+  const foot=mk('small',m.rows.length?(m.ok?'Materiál stačí. Bere se nejdřív z regálů, pak z batohu.':'Chybí '+m.rows.filter(r=>!r.ok).map(r=>r.shortText.replace(/^(\d+) /,'$1× ')).join(', ')+'.'+(m.where?.length?' Odkud: '+m.where.join('; ')+'.':' Ulož je do regálu nebo je nes v batohu.')):'Tahle zakázka nepotřebuje materiál.','bn-foot');
   const wait=(m.waiting||[]).map(w=>mk('small','Čeká: '+w.text,'bn-wait'));wait.forEach(e=>{e.style.display='block';e.dataset.wait='1';});
   if(m.state==='queue'&&!m.ok&&!m.rows.some(r=>!r.ok)){foot.textContent=m.text;}
   needCard.replaceChildren(head,list,foot,...wait);}

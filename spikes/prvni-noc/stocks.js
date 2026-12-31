@@ -2,13 +2,13 @@
 // Přehled zásob základny. Čistá pravidla, jen čtení: nic nemění a nic nevymýšlí.
 // Počítá jen skutečný majetek: batoh/ruce hráče (s.inv), obsah skutečně stojících regálů (s.d2.store) a klády předané Martě k řezání (s.d2.stock).
 // NEpočítá: d2.planks (jen počítadlo vyrobených prken – ta jsou už v inv.prkna), nábytek a dekorace ve skladu, klády na zemi v lese, pozůstatky po zrušených regálech.
-// Pro vlastní stavění platí jen zásoby u hráče (usable); Martiny zakázky čerpají i z regálu u Marty (martaUsable).
+// Pro vlastní stavění platí jen zásoby u hráče (usable); Martiny zakázky čerpají i z regálů, ke kterým se dá dojít (martaUsable).
 (() => {
  const isNode=typeof module!=='undefined';const C=isNode?require('./campaign.js'):window.Campaign;
  const n=v=>Number.isInteger(v)&&v>0?v:0;
  const BASE=[['klady','Klády','ks'],['prkna','Prkna','ks'],['konzervy','Konzervy','ks'],['brambory','Brambory','ks']];
  const OTHER=[['pecene','Pečené brambory','ks'],['osivo','Osivo','ks'],['hrebiky','Hřebíky','ks'],['srot','Šrot','ks'],['plachty','Plachty','ks'],['soucastky','Součástky','ks'],['kabel','Kabel','m'],['voda','Voda','vědro']];
- const NOTE='Pro stavění a výrobu, kterou děláš sám, se počítají jen zásoby u tebe. Na zakázky zadané Martě použije Marta prkna, klády, hřebíky a šrot z batohu a ze zásob v Martině regálu (regál u Marty, nejdřív z něj). Regál v dílně a ostatní regály jsou zvlášť: věci z nich musíš nejdřív vzít. Klády u Marty zpracuje na prkna.';
+ const NOTE='Pro stavění a výrobu, kterou děláš sám, se počítají jen zásoby u tebe. Na zakázky zadané Martě použije Marta prkna, klády, hřebíky a šrot z batohu a ze všech regálů, ke kterým dojde (nejdřív z nich). Pro vlastní stavbu si věci z regálu musíš nejdřív vzít. Klády u Marty zpracuje na prkna.';
  // Regály se zásobami: pevné regály z příběhu i regály postavené v designéru na kterékoli plošině (svět plošin).
  function shelves(s){const CC=C||globalThis.Campaign;if(!s?.world||!CC?.shelves)return [];const P=isNode?require('./platforms.js'):window.Platforms,fix={shelf1:'Regál v dílně',shelf2:'Regál u Marty'};
   return CC.shelves(s).map(q=>({id:q.id,name:fix[q.id]||`Regál (${P?.get(s,q.deck)?.name||'plošina'})`}));}
