@@ -304,6 +304,18 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  const junkG=[0,1].map(n=>{const g=group([0,0,0]);g.visible=false;g.rotation.y=n*2.1+.4;
   box(g,0,.05,0,.7,.1,.45,rust0);box(g,.18,.17,.05,.36,.14,.3,iron);box(g,-.22,.2,-.08,.08,.3,.08,metal);box(g,-.05,.09,.22,.5,.05,.18,rust0);
   const rim=new T.Mesh(new T.TorusGeometry(.17,.025,6,14),iron);rim.position.set(.25,.08,-.15);rim.rotation.x=1.45;g.add(rim);return g;});
+ // Mise (missions.js): nástěnka u žebříku s praporkem za každý stupeň pověsti; v lese bedna s vlajkou, nebo hnízdo. Bez kolize.
+ const boardG=group(window.Missions?window.Missions.HOME:[0,0,0]),noteG=[],pennG=[];boardG.position.z-=.75;boardG.visible=false;
+ { for(const x of [-.6,.6])box(boardG,x,.8,0,.1,1.6,.1,beam);for(let i=0;i<4;i++)box(boardG,0,.72+i*.21,0,1.25,.2,.05,boards[i%3]);box(boardG,0,1.68,.03,1.5,.06,.36,boards[1]);
+  const paper=cloth(0xe6d9b4);for(const [x,y,r] of [[-.36,1.22,.06],[.02,1.06,-.05],[.38,1.24,.04],[-.16,.78,-.03]]){const n=box(boardG,x,y,.035,.26,.32,.012,paper);n.rotation.z=r;noteG.push(n);}
+  [0xa8432f,0xc79a3a,0x4f7a4a,0x44688a].forEach((c,i)=>pennG.push(box(boardG,-.54+i*.36,1.52,.2,.2,.24,.015,cloth(c))));}
+ const flagG=group([0,0,0]),flagBox=new T.Group(),nestG=new T.Group();flagG.add(flagBox,nestG);flagG.visible=false;let flagCloth;
+ { box(flagG,-.75,1.15,-.5,.07,2.3,.07,beam);flagCloth=box(flagG,-.42,2.02,-.5,.6,.36,.02,cloth(0xb8442e));
+  box(flagBox,0,.24,-.5,.72,.48,.5,boards[0]);box(flagBox,0,.5,-.5,.78,.06,.56,boards[2]);box(flagBox,0,.24,-.24,.1,.5,.03,brass);
+  for(let i=0;i<9;i++){const a=i*.7,b=box(nestG,Math.cos(a)*.42,.1+(i%3)*.07,-.5+Math.sin(a)*.42,.62,.07,.09,i%2?beam:boards[i%3]);b.rotation.y=-a+1.2;b.rotation.z=(i%3-1)*.25;}}
+ function updateMissions(s){const M=window.Missions,on=!!M&&M.unlocked(s),f=on?M.flag(s):null;boardG.visible=on;flagG.visible=!!f;
+  if(on){const n=M.offers(s).length,r=M.rank(s);noteG.forEach((x,i)=>x.visible=i<n);pennG.forEach((x,i)=>x.visible=i<r);}
+  if(f){flagG.position.set(f.pos[0],0,f.pos[2]-.6);flagBox.visible=!f.nest;nestG.visible=f.nest;flagCloth.rotation.y=Math.sin(performance.now()*.0022)*.22;}}
  // Večerní světlušky (scrap.js Scrap.glow): malá světélka nad mechem na západním okraji dílny, jen když je příležitost dostupná
  const glowG=group(window.Scrap?window.Scrap.GLOW_POS:[0,0,0]);glowG.visible=false;const glowDots=[];
  for(let i=0;i<14;i++){const m=new T.Mesh(new T.SphereGeometry(.035,6,5),new T.MeshBasicMaterial({color:col(0xf4e08a)}));m.userData={a:i*.9,r:.45+(i%5)*.16,h:.35+(i%4)*.22,sp:.5+(i%3)*.25};glowG.add(m);glowDots.push(m);}
@@ -466,7 +478,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
    if(gl){const t=performance.now()*.001;glowDots.forEach(m=>{const u=m.userData;m.position.set(Math.cos(t*u.sp+u.a)*u.r-.55,u.h+Math.sin(t*1.3+u.a)*.12,Math.sin(t*u.sp*.8+u.a)*u.r);});}}
   wheelG.visible=!!d.wheel;wreckG.visible=s.day>=4&&!!d.wheel&&!d.salvaged;dynamoFind.visible=s.day>=4&&!!d.barrel&&!d.dynamo;
   {const q=d.story;radioG.visible=!!q&&q.stage>=1;parcelG.visible=!!q&&(q.stage===3&&q.stageDay===s.day||!!q.pending);}
-  updateDefense(s);updateVoice(s);
+  updateDefense(s);updateVoice(s);updateMissions(s);
   {const q=d.depot?.stage;roadG.visible=q===1;infirmG.visible=q===4;}
   {const b=d.beacon,on=!!b&&(!!b.attempt||b.doneDay!=null),night=Math.max(0,Math.min(1,(s.dark-.3)/.4));beaconG.visible=!!b&&b.stage>=2;beaconRefl.visible=!!b&&b.stage>=3;
    beaconBulbM.color.setHex(on?0xffe9b0:0x4a3f30);beaconLight.intensity=on?.7+2.6*night:0;if(on)beaconRefl.rotation.y=(performance.now()*.0004)%(Math.PI*2);}

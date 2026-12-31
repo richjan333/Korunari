@@ -291,3 +291,14 @@ footer .mission .d2say{border-radius:var(--radius-sm)}
 #treedeck .floors-info b{color:#f4bd60}
 /* otevřená stavba: řeč nahoře, aby nezakryla tlačítka dialogu */
 body.wires-open .d2say{top:max(12px,env(safe-area-inset-top))!important;bottom:auto!important}
+/* Mise (missions.js): nástěnka v panelu rozhovoru a odpočet běhu s balíčkem */
+#community-dialog .ms-row{align-items:flex-start;padding:10px 0}
+#community-dialog .ms-row p{font-size:.9rem}
+#community-dialog .ms-row button{flex:none;min-height:44px;padding-inline:14px;cursor:pointer}
+#community-dialog .ms-row .ms-reward{color:var(--gold)}
+#community-dialog h3{margin:.8rem 0 .2rem;font-family:var(--serif);color:var(--gold);font-size:1.1rem}
+#missions-panel p{margin:.2rem 0 .5rem;font-size:.86rem;line-height:1.35}
+#missions-panel button{min-height:40px;width:100%;cursor:pointer}
+#mission-timer{position:fixed;z-index:6;top:72px;left:50%;transform:translateX(-50%);padding:8px 18px;color:var(--gold);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius);font:700 1.25rem var(--serif);pointer-events:none}
+#mission-timer.low{color:var(--danger);border-color:var(--danger)}
+#community-dialog .cd-actions.ms-places{position:static}#community-dialog .cd-actions.ms-places button{min-height:36px;flex-basis:9rem;font-size:.9rem}

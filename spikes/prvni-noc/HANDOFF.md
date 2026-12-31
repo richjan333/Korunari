@@ -1,3 +1,10 @@
+## Generované mise (31. 12. 2026)
+- **`missions.js` (`s.d2.missions`):** od 6. dne, když stojí střecha a postele a Marta je v osadě. Nástěnka u žebříku nabízí každé ráno tři mise (lehká, střední, těžká), přijatá je jen jedna. Druhy: zásoby, hostina, výroba, pátrání, kurýr, krysí hnízdo, velký nájezd.
+- **Zadání se neukládá**, vzniká z `make(seed, den, stupeň, pořadí)`. Úprava generátoru proto změní i rozdělanou misi v savu.
+- **Pověst** má pět stupňů s trvalými výhodami: batoh (`Campaign.pack.cap` se nastavuje v `update2`), rychlost, obrana +1, větší odměny. Odměna nesmí být nic, co bere obchodník (hlídá test).
+- **Save** nově platí do 9999. dne (dřív 99).
+- **Testy:** `missions.test.cjs`, `missions-smoke.cjs` (přípravek: 9. den, přesuny; kurýr běží klávesami). Noc s velkým nájezdem je krytá jen unit testem.
+
 ## Výkon kreslení (31. 12. 2026)
 - **Kvádry po skupinách (`box-batch.js`):** prkna, trámy a nábytek z `box()` se pro hlavní kameru kreslí jako instance podle materiálu (u dílny 570 → 433 volání). Předměty zůstávají ve scéně samostatné kvůli logice, paprskům a stínům; vrstvu 0 opustí jen po dobu vykreslení. `?kvadry=0` to vypne pro srovnání obrazu.
 - **`Spans.anyStation`:** levný dotaz pro nabídku akcí; celý seznam stanic se v každém snímku počítat nesmí.

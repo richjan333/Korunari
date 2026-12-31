@@ -114,7 +114,7 @@
  // Kód starého světa (větve !s.world a jeho moduly) se už nespouští a postupně se maže (PLOSINY.md, etapa 5).
  function withWorld(st){if(!st.world){st.world=Platforms.fresh();if(st.day===1&&!st.built)st.world.platforms[0].state='planned';}return st;}
  const saveKey='korunari.prvniNoc.save',savedStatus=$('saveStatus');
- const validSaveState=v=>v&&Number.isInteger(v.day)&&v.day>=1&&v.day<=99&&!!v.world&&Platforms.valid(v.world)&&(v.level===0||v.world.platforms.some(p=>p.n===v.level))&&
+ const validSaveState=v=>v&&Number.isInteger(v.day)&&v.day>=1&&v.day<=9999&&!!v.world&&Platforms.valid(v.world)&&(v.level===0||v.world.platforms.some(p=>p.n===v.level))&&
   ['x','y','z','heading','zdravi','sytost','time'].every(k=>Number.isFinite(v[k]))&&
   ['escape','wood','build','climb','sleep','settling','search','caught','done'].includes(v.stage)&&
   v.intro&&Array.isArray(v.intro.rats)&&Array.isArray(v.intro.zombies)&&v.inv&&
@@ -181,6 +181,7 @@
   if(window.Depot)Depot.migrate(st);
   if(window.Beacon)Beacon.migrate(st); // signální světlo: jen vyčistí poškozený stav, nic nepřipisuje
   if(window.Trader)Trader.migrate(st); // obchodník: jen denní limity výměn
+  if(window.Missions)Missions.migrate(st); // mise: ukládá se jen postup, zadání vzniká znovu ze stejného čísla
   if(window.Defense)Defense.migrate(st); // obrana: starý save dostane rozvrh s předstihem, poškozený stav se vyčistí
   if(window.Roles)Roles.migrate(st); // role obyvatel: neznámé role pryč, dnešní ráno se nezopakuje
   if(window.Wires)Wires.migrate(st); // kabely: nic nepřepisuje, jen vyčistí osiřelé/poškozené spoje
@@ -201,6 +202,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
  if(window.Defense)for(const [id,q] of Object.entries(Defense.PARTS))sites['defense:'+id]=q.pos;
  if(window.Scrap)for(const x of Scrap.SITES)sites['scrap:'+x.id]=x.pos;if(window.Scrap)for(const x of Scrap.FOREST)sites['les:'+x.id]=x.pos;
  Object.defineProperty(sites,'visitor',{enumerable:true,get:()=>{const v=s.d2?.community?.visitor;return v?.stage==='waiting'?[v.x,0,v.z]:null;}});
+ if(window.Missions){Missions.setFast(fast);sites['mise:nastenka']=Missions.HOME;for(const id of Missions.IDS)sites['misto:'+id]=Missions.SITES[id].pos;}
  if(window.Voice)Object.defineProperty(sites,'voiceMount',{enumerable:true,get:()=>s.d2&&Voice.nextMount(s)?.at||null});
  if(window.Depot){Depot.setFast(fast);Object.defineProperty(sites,'patient',{enumerable:true,get:()=>{const a=s.d2&&Depot.actor(s);return a?[a.x,a.y,a.z]:null;}});}
  for(const k of ['garden','plant','waterGarden'])Object.defineProperty(sites,k,{enumerable:true,get:()=>C.gardenPlace(s).site});
@@ -216,6 +218,8 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
   if(focus==='junk'){const L=window.ForestJunk?ForestJunk.list(s):[];if(L.length){const b=L.reduce((a,x)=>Math.hypot(x.x-s.x,x.z-s.z)<Math.hypot(a.x-s.x,a.z-s.z)?x:a);return [b.x,0,b.z];}focus=null;}
   if(focus==='tarpScrap'){const x=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done);if(x)return x.pos;focus=null;}
   if(focus?.startsWith('les:')){const x=window.Scrap&&Scrap.forest(s).find(x=>'les:'+x.id===focus&&!x.wait);if(x)return x.pos;focus=null;}
+  if(focus==='mise'){const t=window.Missions?.target(s);if(t)return sites[Missions.key(t)];focus=null;}
+  if(focus?.startsWith('misto:')||focus==='mise:nastenka')return sites[focus]||null;
   if(focus==='visitor'){const v=s.d2.community?.visitor;return v&&v.stage==='waiting'?[v.x,0,v.z]:null;}
   if(focus&&C.can(s,focus))return sites[focus];
   // Bez zvoleného cíle vede značka k dalšímu rozumnému kroku (campaign.js → next).
@@ -251,7 +255,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    if(f.type==='shelf'){const key=f.fix||f.id,nm=f.fix?shelfName[f.fix]:'regál',n=Object.values((d.store||{})[key]||{}).reduce((a,b)=>a+b,0);add(n?`Otevřít ${nm} (${n} ks)`:`Otevřít ${nm}`,()=>{d.talking=d.assigning=false;d.shelfOpen=key;});} // pevný regál příběhu má zásoby pod shelf1/shelf2
    else if(furnLabel[f.type]&&(f.type!=='table'||((inv.konzervy>0||inv.brambory>0||inv.pecene>0)&&s.sytost<95)))add(furnLabel[f.type],()=>{const r=C.useFurniture(s,f.id);if(r.text)say2('Ty',r.text,3500);});
   }
-  if(!s.level){const r=nearestRat(1.5);if(r)add('Udeřit klackem',()=>{s.swing=.35;s.heading=Math.atan2(r.x-s.x,r.z-s.z);r.hp--;r.stun=.9;const dd=Math.hypot(r.x-s.x,r.z-s.z)||1;r.kx=(r.x-s.x)/dd*4;r.kz=(r.z-s.z)/dd*4;if(r.hp<=0){r.dead=1.6;d.ratsKilled++;}});}
+  if(!s.level){const r=nearestRat(1.5);if(r)add('Udeřit klackem',()=>{s.swing=.35;s.heading=Math.atan2(r.x-s.x,r.z-s.z);r.hp--;r.stun=.9;const dd=Math.hypot(r.x-s.x,r.z-s.z)||1;r.kx=(r.x-s.x)/dd*4;r.kz=(r.z-s.z)/dd*4;if(r.hp<=0){r.dead=1.6;d.ratsKilled++;const q=window.Missions?.ratKilled(s,r);if(q)missionResult(q);}});}
   if(!s.level&&near(points.climb,.83))add('Vylézt nahoru',climbUp);
   const bedPos=WorldGame.bedOf(s,'playerBed')?.site||sites.sleep;
   if(C.isDay(s)&&!d.carryOwnBed&&!d.job&&near(sites.sleep,d.ownBed?1.05:.65))add('Ukončit den dříve',()=>{
@@ -322,6 +326,8 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    if(q.stage===1&&!s.level&&near(sites.depotRoad,1.6))add(q.trip?Depot.labels.resume:Depot.labels.road,()=>{clear();const r=Depot.check(s,'road');if(r.ok)openDialog({mode:'depot',pos:{x:s.x,z:s.z,level:s.level}});else say(r.reason);});
    const a=Depot.actor(s);if(a&&!s.climbing&&!s.down&&(a.level||0)===s.level&&Math.hypot(a.x-s.x,a.z-s.z)<1.6&&Depot.check(s,'treat').ok)add(Depot.treatLabel(s),()=>{clear();const r=Depot.treat(s);if(r.ok&&r.first)openDialog({mode:'result',title:'Horečka klesla',text:r.text});else say(r.ok?r.text:r.reason);});
    if(q.stage===3&&near(sites.infirmary,1)&&Depot.check(s,'build').ok)add(Depot.labels.build,()=>{clear();const r=Depot.build(s);if(!r.ok){say(r.reason);return;}const ep=Depot.epilogue(s);q.seen=true;d.depot.seen=true;openDialog({mode:'result',title:ep.title,text:r.text+'\n\n'+ep.text});});}
+  if(window.Missions&&!s.level&&!d.job&&!d.talking&&C.isDay(s)&&Missions.unlocked(s)){for(const x of Missions.actions(s))add(x.label,()=>{clear();const r=Missions.act(s,x.op,x.site);if(r.ok&&x.op==='search'&&!r.wrong&&focus?.startsWith('misto:'))focus=null;missionResult(r);});
+   if(near(Missions.HOME,1.5)&&!d.missions?.active?.run)add('Nástěnka s misemi',openMissions);}
   if(window.Defense&&!s.level&&!d.job&&!d.talking)for(const [id,q] of Object.entries(Defense.PARTS))if(near(q.pos,1)&&Defense.check(s,id).ok)add(Defense.label(s,id),()=>{clear();const r=Defense.apply(s,id);say2('Ty',r.ok?r.text:r.reason,5000);});
   if(wiresUI&&(d.wheel||inv.kabel>0)&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&!s.wlink&&(s.level>0||near(sites.wheel,2.2)))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
@@ -364,7 +370,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
   if(s.fireSit){if(dx||dz||atNight())s.fireSit=false;else{s.moving=false;return;}}
   if(s.wgoal){if(dx||dz){delete s.wgoal;s.wplan=null;s.wplanKey=null;} // hráč převzal řízení
    else{const r=WorldWalk.go(s,s,s.wgoal,dt,3.45*(1-d.fatigue*.45));if(r)delete s.wgoal;else if(!s.wlink&&s.wplan===null&&s.wplanKey){delete s.wgoal;say2('Ty','Odtud k žebříku nedojdu, něco mi stojí v cestě. Popojdu sám.',3500);}return;}}
-  const speed=3.45*(1-d.fatigue*.45)*(C.pack.over(s.inv)?.68:1)*dt/Math.max(1,Math.hypot(dx,dz)),[wx,wz]=art.cameraMovement?.(dx,dz)||[.786*dx+.618*dz,-.618*dx+.786*dz],ox=s.x,oz=s.z;
+  const speed=3.45*(window.Missions?.speed(s)||1)*(1-d.fatigue*.45)*(C.pack.over(s.inv)?.68:1)*dt/Math.max(1,Math.hypot(dx,dz)),[wx,wz]=art.cameraMovement?.(dx,dz)||[.786*dx+.618*dz,-.618*dx+.786*dz],ox=s.x,oz=s.z;
   if(s.wbridge){WorldWalk.bridgeStep(s,wx*speed,wz*speed);return;}
   if(s.level){const v=Platforms.byLevel(s,s.level);if(!v){s.level=0;s.y=0;return;}if((dx||dz)&&WorldWalk.bridgeEnter(s,s,wx*speed,wz*speed))return;[s.x,s.z]=WorldWalk.walk(s,s.level,s.x,s.z,wx*speed,wz*speed);s.y=v.y;}
   else{s.x=clamp(s.x+wx*speed,WORLD[0],WORLD[2]);s.z=clamp(s.z+wz*speed,WORLD[1],WORLD[3]);collide();s.y=0;}
@@ -808,16 +814,34 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    kids.push(el('h2',v.title),...v.text.map(t=>el('p',t,'cd-say')));if(st.note)kids.push(el('p',st.note,'cd-why'));
    for(const c of v.choices)acts.append(btn(c.label+(c.reason?` (${c.reason})`:''),()=>{const r=Depot.choose(s,c.id);dlgState=r.end?{mode:'result',title:r.title,text:r.text}:{...st,note:r.ok?r.text:r.reason};renderDialog();},!c.ok));
    if(!s.d2.depot.trip)acts.append(btn('Ještě ne',closeDialog));}
+  else if(st.mode==='missions'){const v=window.Missions?.status(s);if(!v){closeDialog();return;}missionView(st,v,kids,acts);}
   else if(st.mode==='trade'){kids.push(...tradeView(st));acts.append(btn('Zavřít',closeDialog));}
   else{kids.push(el('h2',st.title||''));for(const para of String(st.text||'').split('\n\n'))kids.push(el('p',para,'cd-say'));kids.push(el('p',comLine(Com.status(s)),'cd-status'));acts.append(btn('Zavřít',closeDialog));}
-  dlg.setAttribute('aria-label',st.mode==='trade'?'Obchod s pocestným':'Rozhovor s přeživším');dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
+  dlg.setAttribute('aria-label',st.mode==='trade'?'Obchod s pocestným':st.mode==='missions'?'Nástěnka s misemi':'Rozhovor s přeživším');dlg.hidden=false;dlg.replaceChildren(...kids,acts);}
+ // ----- nástěnka s misemi (missions.js) v témže panelu -----
+ function openMissions(){openDialog({mode:'missions',pos:{x:s.x,z:s.z,level:s.level}});dlg.scrollTop=0;}
+ // Výsledek kroku mise: důležité věci v panelu, průběžné jako hláška.
+ function missionResult(r){if(!r.ok){say2('Ty',r.reason||'Tohle teď nejde.',4500);return;}
+  if(r.done!==undefined||r.clue){if(r.done!==undefined)focus=null;openDialog({mode:'result',title:r.title,text:r.text});}else say2('Ty',r.text,r.wrong?7500:3500);}
+ function missionView(st,v,kids,acts){const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n),level={1:'lehká',2:'střední',3:'těžká'},a=v.active;
+  kids.push(el('h2','Mise pro sousedy'),el('p',`${v.name} · pověst ${v.rep}${v.next?` z ${v.next.at}`:''} · splněno ${v.done}${v.streak>1?` · ${v.streak} v řadě`:''}${v.best>1?` (nejvíc ${v.best})`:''}`,'cd-status'));
+  if(v.perks.length)kids.push(el('p','Výhody: '+v.perks.join(' '),'cd-trait'));if(v.next)kids.push(el('p',`Další stupeň ${v.next.name}: ${v.next.perk}`,'cd-trait'));
+  if(a){kids.push(el('h3',`${stars(a.stars)} ${a.title}`),el('p',a.progress,'cd-status'),el('p',a.when,'cd-why'),el('p',a.text,'cd-say'),el('p',`Odměna: ${Missions.rewardText(a.reward)} · pověst +${a.rep}`,'cd-trait'));
+   const go=k=>{focus=k;closeDialog();menu.open=false;};
+   if(a.kind==='patrani'){acts.classList.add('ms-places');kids.push(el('p','Kam to podle vzkazu vypadá? Vyber místo a značka tě tam dovede.','cd-trait'));for(const id of Missions.IDS)if(!a.tried.includes(id)&&!a.steps.slice(0,a.got).includes(id))acts.append(btn(Missions.SITES[id].name,()=>go('misto:'+id)));}
+   else if(Missions.target(s))acts.append(btn('Ukázat cestu',()=>go('mise')));
+   acts.append(btn(st.sure?'Opravdu vzdát (konec řady, pověst −1)':'Vzdát misi',()=>{if(!st.sure){dlgState={...st,sure:true};renderDialog();return;}missionResult(Missions.abandon(s));}));}
+  else{if(!v.offers.length)kids.push(el('p','Dnes už tu nic nevisí. Ráno přibudou nové prosby.','cd-trait'));else kids.push(el('p','Najednou zvládneš jednu misi. Zbylé lístky ráno nahradí nové.','cd-trait'));
+   for(const o of v.offers){const row=el('div',null,'tr-row ms-row'),text=el('div'),b=btn('Přijmout',()=>{const r=Missions.accept(s,o.idx);if(r.ok)focus=null;dlgState={...st,note:r.ok?'':r.reason};renderDialog();dlg.scrollTop=0;},!C.isDay(s));b.dataset.mission=o.idx;b.setAttribute('aria-label',`Přijmout misi: ${o.title}`);
+    text.append(el('b',`${stars(o.stars)} ${o.title}`),el('small',`${level[o.stars]} · ${o.limit}`),el('p',o.text),el('small',`Odměna: ${o.rewardText} · pověst +${o.rep}`,'ms-reward'));row.append(text,b);kids.push(row);}}
+  if(st.note)kids.push(el('p',st.note,'cd-why'));acts.append(btn('Zavřít',closeDialog));}
  // ----- pocestný obchodník (trader.js) v témže panelu -----
  function tradeView(st){const out=[el('h2','Pocestný obchodník'),el('p','Do setmění. Vrátí se za tři dny.','cd-trait')],N=Trader.NAMES;
   for(const o of Trader.status(s).offers){const row=el('div',null,'tr-row'),text=el('div'),b=btn('Vyměnit',()=>{const r=Trader.apply(s,o.id);st.note=r.ok?`Máš: ${N[o.get].toLowerCase()} +${o.getN}.`:r.reason;renderDialog();(dlg.querySelector(`[data-offer="${o.id}"]:not(:disabled)`)||dlg.querySelector('.cd-actions button')).focus();},!o.ok);
    b.dataset.offer=o.id;b.setAttribute('aria-label',`Vyměnit: ${o.giveN} ${N[o.give]} za ${o.getN} ${N[o.get]}`);
    text.append(el('b',`${N[o.give]} ${o.giveN} → ${N[o.get]} ${o.getN}`),el('small',`máš ${o.have} · dnes zbývá ${o.left}/${o.limit}`));if(!o.ok)text.append(el('small',o.reason,'cd-why'));row.append(text,b);out.push(row);}
   if(st.note){const n=el('p',st.note,'cd-status');n.setAttribute('role','status');out.push(n);}return out;}
- addEventListener('keydown',e=>{if(e.code==='Escape'&&dlgState?.mode==='trade'&&panel.hidden){e.preventDefault();e.stopPropagation();closeDialog();}},true);
+ addEventListener('keydown',e=>{if(e.code==='Escape'&&['trade','missions'].includes(dlgState?.mode)&&panel.hidden){e.preventDefault();e.stopPropagation();closeDialog();}},true);
  function communityActions(add){
   const c=Com.ensure(s),v=c.visitor;
   if(v&&v.stage==='waiting'&&!s.level&&dist2(v,s)<1.7)add(`Promluvit s přišedším: ${Com.byId(v.id).name}`,()=>openDialog({mode:'visitor',id:v.id}));
@@ -905,6 +929,10 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
     d.rats.push({id:++d.ratSeq,x:e[0],z:e[1],home:e,heading:0,hp:2,stun:0,kx:0,kz:0,bite:.6,dead:0,gone:false,flee:0,moving:false});
     if(!d.warned){d.warned=true;say2(d.marta.level?'Marta':'Ty',d.marta.level?'Za tebou! Ke žebříku, rychle!':'To je krysa? Málem jako pes. Klacek, nebo zpátky k žebříku.',5200);}}
   }
+  // Hnízdo z mise: krysy vybíhají z okruhu kolem něj, dokud jich nepadne tolik, kolik chce zadání.
+  const nest=onGround&&!night?window.Missions?.nest(s):null;
+  if(nest)for(let i=0;i<nest.n;i++){const a=(d.ratSeq+1)*2.399,x=clamp(nest.pos[0]+Math.cos(a)*5,WORLD[0]+.5,WORLD[2]-.5),z=clamp(nest.pos[2]+Math.sin(a)*5,WORLD[1]+.5,WORLD[3]-.5);
+   d.rats.push({id:++d.ratSeq,nest:true,x,z,home:[x,z],heading:0,hp:2,stun:0,kx:0,kz:0,bite:.6+i*.3,dead:0,gone:false,flee:0,moving:false});}
   for(const r of d.rats){
    if(r.gone)continue;
    if(r.dead){r.dead=Math.max(0,r.dead-dt);if(!r.dead)r.gone=true;continue;}
@@ -933,6 +961,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   if(s.world){if(window.ForestJunk&&window.NpcIdle&&s.day>=ForestJunk.DAY&&s.d2.junk?.day!==s.day)ForestJunk.ensure(s,(x,z)=>groundSafe([x,z],[x,z]));
    const fs=WorldGame.items(s).filter(i=>i.type==='fire');if(fs.length>1){let best=null,bd=1e9;for(const i of fs){const v=Platforms.get(s,i.pl);if(!v)continue;const [x,z]=WorldGame.centre(v,i),dd=Math.hypot(x-s.x,z-s.z)+(v.n===s.level?0:50);if(dd<bd){bd=dd;best=[x,v.y,z];}}if(best){P.fire[0]=best[0];P.fire[1]=best[1];P.fire[2]=best[2];}}}} /* více ohnišť: akce u nejbližšího */
  function update2(dt){
+  if(window.Missions){C.pack.cap=Missions.cap(s);const late=Missions.tick(s,dt);if(late)say2('Ty',late,6000);} // pověst zvětšuje batoh; běh s balíčkem má čas
   syncFixtures();s.time+=dt;s.moving=false;s.harvesting=false;const d=s.d2,P=plan.day2;
   if(d.gardenDeck&&!d.bridgeEast&&d.gardenHome!=='marta')d.bridgeEast=true;d.gardenDeck=!!d.bridgeEast; // pěstební plošina = lávka bridgeEast
   const playerJob=d.job&&!d.job.actor;
@@ -1090,6 +1119,12 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  const section=(id,title)=>{const e=document.createElement('section');e.id=id;e.hidden=true;const h=document.createElement('h3');h.className='menu-h';h.textContent=title;e.append(h);menuBody.append(e);return [e,h];};
  const [guide,guideTitle]=section('campaign-guide','Kompas');
  [comPanel,comTitle]=section('community-panel','Komunita');comBody=document.createElement('div');roleBox=document.createElement('div');roleBox.id='role-list';roleBox.hidden=true;comPanel.append(roleBox,comBody);
+ // Mise: stav a tlačítko do nástěnky odkudkoli.
+ const [missionPanel]=section('missions-panel','Mise pro sousedy'),missionLine=document.createElement('p'),missionOpen=document.createElement('button');missionOpen.type='button';missionOpen.textContent='Otevřít nástěnku';missionPanel.append(missionLine,missionOpen);
+ missionOpen.onclick=()=>{menu.open=false;openMissions();};
+ const missionTimer=document.createElement('div');missionTimer.id='mission-timer';missionTimer.hidden=true;missionTimer.setAttribute('role','timer');document.body.append(missionTimer);
+ function updateMissions(){const v=window.Missions?.status(s);missionPanel.hidden=!v;const left=window.Missions?.timer(s);missionTimer.hidden=left==null||!!s.d2dead;if(left!=null){const t=`Balíček: ${left} s`;if(missionTimer.textContent!==t)missionTimer.textContent=t;missionTimer.classList.toggle('low',left<=8);}
+  if(!v)return;const t=v.active?`${v.active.title}: ${v.active.progress} ${v.active.when}`:`${v.name}, pověst ${v.rep}. ${v.offers.length?`Čeká ${v.offers.length===1?'1 mise':v.offers.length<5?v.offers.length+' mise':v.offers.length+' misí'}.`:'Další mise přibudou ráno.'}`;if(missionLine.textContent!==t)missionLine.textContent=t;}
  const [opportunities,opportunitiesTitle0]=section('opportunities','Volitelné příležitosti');
  const opportunitiesTitle=opportunitiesTitle0,opportunitiesList=document.createElement('div'),opportunitiesHelp=document.createElement('small');opportunitiesHelp.textContent='Seznam lze posouvat ↓';opportunitiesHelp.style.cssText='color:#cabb97';opportunitiesList.style.cssText='max-height:24vh;overflow:auto;font-size:.86rem';opportunitiesList.setAttribute('aria-label','Seznam příležitostí, posuň pro další');opportunitiesList.tabIndex=0;opportunities.append(opportunitiesHelp,opportunitiesList);
  let opportunitiesSignature='';
@@ -1164,12 +1199,12 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  objectiveMenu.addEventListener('change',()=>{focus=objectiveMenu.value||null;window.D2UI?.closeStocks();menu.open=false;menuSummary.focus();}); // po výběru cíle menu zmizí z výhledu
  let menuKey='';
  function updateObjectives(){
-  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(window.ForestJunk&&ForestJunk.list(s).length?[['junk','Šrot v lese']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
+  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(window.Missions?.unlocked(s)?[...(Missions.target(s)?[['mise','Mise: '+Missions.active(s).title]]:[]),['mise:nastenka','Nástěnka s misemi']]:[]),...(focus?.startsWith('misto:')?[[focus,'Pátrání: '+Missions.SITES[focus.slice(6)].name]]:[]),...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(window.ForestJunk&&ForestJunk.list(s).length?[['junk','Šrot v lese']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
   guide.hidden=!opts.length;const key=JSON.stringify(opts);if(key===menuKey)return;menuKey=key;
   objectiveMenu.replaceChildren(new Option('Ukázat cestu…',''),...opts.map(([k,label])=>new Option(label,k)));objectiveMenu.value=focus||'';
  }
  function uiDay2(){
-  updateObjectives();updateQueue();updateNeed();updateOpportunities();updateCommunityMenu();menu.hidden=!hud?.desktop.matches&&guide.hidden&&opportunities.hidden&&queuePanel.hidden&&comPanel.hidden;
+  updateObjectives();updateQueue();updateNeed();updateOpportunities();updateMissions();updateCommunityMenu();menu.hidden=!hud?.desktop.matches&&guide.hidden&&opportunities.hidden&&queuePanel.hidden&&comPanel.hidden;
   const options=nearbyActions(),t=options[0],job=s.d2.job,d=s.d2;
   const advice=C.isDay(s)?C.next(s)?.text||'':'';
   const num2=[s.deathWhy,...options.map(a=>a.label),job?.key,job?.actor,s.stage2,advice,s.d2dead>0].join('|');

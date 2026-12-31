@@ -3,7 +3,7 @@
 // Hráč i lidé jsou nahoře vždy v bezpečí; nájezd může vzít jen část zásob a pokazit náladu. Žádná náhoda: noc i síla plynou ze dne.
 (() => {
  const isNode=typeof module!=='undefined';
- const CM=()=>isNode?require('./campaign.js'):window.Campaign,COM=()=>isNode?require('./community.js'):window.Community,ROL=()=>isNode?require('./roles.js'):window.Roles; // líně kvůli kruhové závislosti
+ const CM=()=>isNode?require('./campaign.js'):window.Campaign,COM=()=>isNode?require('./community.js'):window.Community,MIS=()=>isNode?require('./missions.js'):window.Missions,ROL=()=>isNode?require('./roles.js'):window.Roles; // líně kvůli kruhové závislosti
  const UNLOCK_DAY=5,FIRST_RAID=7,NOTICE=2,EVERY=3,MAX_STRENGTH=6,MOOD_LOSS=8;
  // points = body nové zábrany; opotřebení ubírá po bodu, repair je cena jednoho bodu. Místa jsou na zemi vedle nástupu k žebříku.
  const PARTS={
@@ -30,7 +30,7 @@
  function ensure(s){if(!obj(s?.d2))return null;const d=read(s);return obj(s.d2.defense)?Object.assign(s.d2.defense,d):s.d2.defense=d;}
  function migrate(s){if(obj(s?.d2))s.d2.defense=read(s);return s;}
  const open=s=>!!(obj(s?.d2)&&s.day>=UNLOCK_DAY);
- const pointsOf=d=>IDS.reduce((n,id)=>n+(d.parts[id]||0),0),guard=s=>ROL()?.guard(s)||0,points=s=>pointsOf(read(s))+guard(s); // hlídka (roles.js) se neopotřebuje
+ const pointsOf=d=>IDS.reduce((n,id)=>n+(d.parts[id]||0),0),guard=s=>(ROL()?.guard(s)||0)+(MIS()?.guard(s)||0),points=s=>pointsOf(read(s))+guard(s); // hlídka (roles.js) se neopotřebuje
  // Pevný rozvrh: první nájezd, pak každá třetí noc; síla 2, 2, 3, 3, … nejvýš 6 (plná obrana má 8).
  const raidOn=(d,day)=>day>=d.first&&(day-d.first)%EVERY===0;
  const strengthOn=(d,day)=>raidOn(d,day)?Math.min(MAX_STRENGTH,2+Math.floor((day-d.first)/EVERY/2)):0;
@@ -90,6 +90,6 @@
   // Bez materiálu radí kůly: klády jsou u padlých kmenů každý den.
   const x=todo.find(x=>x.p.id==='stakes')||todo[0];
   return {key:x?.p.id==='stakes'?'wood':null,text:x?`${head} ${x.p.name}: ${x.c.reason}`:head};}
- const api={PARTS,MAX,UNLOCK_DAY,FIRST_RAID,EVERY,MAX_STRENGTH,MOOD_LOSS,fresh,ensure,migrate,points,upcoming,strengthOn:(s,day)=>strengthOn(read(s),day),check,apply,label,morning,dusk,status,hud,next};
+ const api={wear:(s,n)=>wear(ensure(s),n),PARTS,MAX,UNLOCK_DAY,FIRST_RAID,EVERY,MAX_STRENGTH,MOOD_LOSS,fresh,ensure,migrate,points,upcoming,strengthOn:(s,day)=>strengthOn(read(s),day),check,apply,label,morning,dusk,status,hud,next};
  if(isNode)module.exports=api;else window.Defense=api;
 })();
