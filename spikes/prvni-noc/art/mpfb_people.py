@@ -19,7 +19,7 @@ MAN = lambda **k: {'gender': 1.0, 'age': .6, 'muscle': .6, 'weight': .5, 'height
 WOMAN = lambda **k: {'gender': 0.0, 'age': .6, 'muscle': .5, 'weight': .5, 'height': .45, **k}
 C = {
  'hrdina': dict(macro=MAN(age=.6, muscle=.68, weight=.52, height=.56), skin='middleage_caucasian_male', hair=('short02', (.27, .19, .12)), brow='eyebrow001',
-   cloth=[('male_worksuit01', (.37, .34, .24))], shoes=('shoes06', (.2, .13, .08)), shirt=(.47, .26, .18), extra=[('scarf', (.42, .2, .13)), ('belt', (.23, .15, .09)), ('pack', (.42, .35, .23))]),
+   cloth=[('male_worksuit01', (.37, .34, .24))], shoes=('shoes06', (.2, .13, .08)), shirt=(.36, .165, .125), extra=[('scarf', (.42, .2, .13)), ('belt', (.23, .15, .09)), ('pack', (.42, .35, .23))]),
  'marta': dict(macro=WOMAN(age=.58, muscle=.62, weight=.5, height=.46), skin='middleage_caucasian_female', hair=('ponytail01', (.36, .19, .11)), brow='eyebrow010',
    cloth=[('male_worksuit01', (.27, .33, .39))], shoes=('shoes06', (.17, .12, .08)), shirt=(.62, .57, .46), extra=[('belt', (.3, .19, .11)), ('kerchief', (.5, .22, .16), (.66, .30, -.1))]),
  'drevorubec': dict(macro=MAN(age=.6, muscle=.82, weight=.72, height=.6), skin='middleage_caucasian_male', hair=('short04', (.24, .16, .1)), brow='eyebrow006',
@@ -135,12 +135,14 @@ for kind, color, *arg in C['extra']:
         mesh_from('hood', rr, color, bonew='spine_03')
     if kind == 'pack':  # batoh: měkký vak, víko, kapsa, srolovaná deka a popruhy vedené po povrchu trupu
         zc = bone('spine_03')[2] - .02; back = tors[(np.abs(tors[:, 2] - zc) < .12) & (np.abs(tors[:, 0]) < .09)][:, 1].max(); leather = tuple(np.array((.3, .2, .12)))
-        def sack(name, cx, cy, cz, w, h, d, col, pw=3.2, puff=.0, ru=.92):
-            n = 28; rows = []
-            for j in range(13):
-                e = -math.pi / 2 + (j + .5) / 13 * math.pi; ce, se = math.cos(e), math.sin(e); s1 = abs(ce) ** (2 / pw); sz = math.copysign(abs(se) ** (2 / pw), se); row = []
+        solids = []
+        def sack(name, cx, cy, cz, w, h, d, col, pw=3.2, puff=.0, ru=.92, wr=1.):
+            solids.append((cx, cy, cz, w / 2, d / 2, h / 2, pw))
+            n = 40; rows = []
+            for j in range(19):
+                e = -math.pi / 2 + (j + .5) / 19 * math.pi; ce, se = math.cos(e), math.sin(e); s1 = abs(ce) ** (2 / pw); sz = math.copysign(abs(se) ** (2 / pw), se); row = []
                 for t in circ(n):
-                    ct, st = math.cos(t), math.sin(t); x = math.copysign(abs(ct) ** (2 / pw), ct) * s1; y = math.copysign(abs(st) ** (2 / pw), st) * s1; sag = 1 + puff * (.5 - .5 * sz) + .025 * math.sin(5 * t + 3 * sz)
+                    ct, st = math.cos(t), math.sin(t); x = math.copysign(abs(ct) ** (2 / pw), ct) * s1; y = math.copysign(abs(st) ** (2 / pw), st) * s1; sag = 1 + puff * (.5 - .5 * sz) + wr * (.03 * math.sin(5 * t + 3 * sz) + .022 * math.sin(11 * sz + 2 * math.sin(2 * t)) + .035 * math.sin(13 * t) * max(0, sz) ** 2)
                     row.append((cx + x * w / 2 * sag, cy + y * d / 2 * (sag if y > 0 else 1), cz + sz * h / 2))
                 rows.append(row)
             o = mesh_from(name, [[tuple(np.mean(rows[0], 0) * .98 + np.array(q) * .02) for q in rows[0]]] + rows, col, cap=True, bonew='spine_03', rough=ru); return o
@@ -148,6 +150,16 @@ for kind, color, *arg in C['extra']:
         rr = []
         for i in range(17):
             x = -.19 + .38 * i / 16; rr.append([(x, back + .08 + math.cos(t) * (.056 + .004 * math.sin(3 * t + i)), zc + .225 + math.sin(t) * (.056 + .003 * math.sin(4 * t + i * 2))) for t in circ(18)])
+        shade = lambda k: tuple(np.array(color) * k)
+        for sg in (1, -1): sack('pack_side' + 'ab'[sg > 0], sg * .152, back + .08, zc - .09, .075, .17, .11, shade(.88), pw=2.6, puff=.15); sack('pack_sideflap' + 'ab'[sg > 0], sg * .156, back + .08, zc - .015, .08, .035, .118, shade(.6), wr=.4)
+        sack('pack_pocketflap', 0, back + .172, zc - .028, .2, .05, .062, shade(.66), wr=.4); sack('pack_seam', 0, back + .075, zc + .088, .305, .02, .19, shade(.5), wr=.2)
+        def out(x, z): return max([cy + b * max(0, 1 - abs((x - cx) / a) ** pw - abs((z - cz) / c) ** pw) ** (1 / pw) for cx, cy, cz, a, b, c, pw in solids if abs(x - cx) < a and abs(z - cz) < c] or [back + .06])
+        for sg, nm in ((1, 'a'), (-1, 'b')):  # řemeny přes víko s přezkami
+            zs = np.linspace(zc + .172, zc - .15, 22); ys = np.array([out(sg * .062, z) for z in zs])
+            for _ in range(2): ys[1:-1] = np.maximum(ys[1:-1], (ys[:-2] + ys[2:]) / 2)
+            mesh_from('pack_belt' + nm, [[(sg * .062 + a, y + o, z) for a, o in ((-.013, .002), (-.012, .012), (.012, .012), (.013, .002))] for y, z in zip(ys, zs)], leather, bonew='spine_03', rough=.6)
+            zb = zc + .062; yb = out(sg * .062, zb) + .014; mesh_from('pack_buckle' + nm, [[(sg * .062 + a, yb + o, zb + dz) for a, o in ((-.019, 0), (-.018, .007), (.018, .007), (.019, 0))] for dz in (-.016, -.015, .015, .016)], (.5, .43, .3), cap=True, bonew='spine_03', rough=.4)
+            mesh_from('pack_tie' + nm, [[(sg * .105 + dx, back + .08 + math.cos(t) * R, zc + .225 + math.sin(t) * R) for t in circ(18)] for dx, R in ((-.011, .056), (-.01, .066), (.01, .066), (.011, .056))], leather, bonew='spine_03', rough=.6)
         c0 = lambda r, k: [tuple(np.mean(r, 0) * (1 - k) + np.array(q) * k) for q in r]
         mesh_from('pack_roll', [c0(rr[0], .05), c0(rr[0], .6)] + rr + [c0(rr[-1], .6), c0(rr[-1], .05)], (.34, .37, .26), bonew='spine_03')
         for sg, nm in ((1, 'pack_strap_l'), (-1, 'pack_strap_r')):
@@ -256,7 +268,7 @@ for idx, (o, kind, color) in enumerate(parts):
     if fabric:
         h = bake(o, 'EMIT', size, lambda nt: emit(nt, height(nt, 1)))[..., :1]; rgb = rgb * np.clip(.80 + .34 * h, .72, 1.14)  # údolí záhybů tmavší, hřbety vyšisované
         def bump(nt):
-            b = nt.nodes.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .75; b.inputs['Distance'].default_value = .011 if kind == 'cloth' else .007; nt.links.new(height(nt, 1), b.inputs['Height'])
+            b = nt.nodes.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .75; b.inputs['Distance'].default_value = .012 if kind == 'cloth' or o.name == 'pack' else .007; nt.links.new(height(nt, 1), b.inputs['Height'])
             if nrm: t = nt.nodes.new('ShaderNodeTexImage'); t.image = nrm; nrm.colorspace_settings.name = 'Non-Color'; nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
             d = nt.nodes.new('ShaderNodeBsdfDiffuse'); nt.links.new(b.outputs[0], d.inputs['Normal']); nt.links.new(d.outputs[0], nt.nodes.new('ShaderNodeOutputMaterial').inputs[0])
         normal = bake(o, 'NORMAL', size, bump)

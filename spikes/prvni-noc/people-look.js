@@ -5,19 +5,21 @@ window.PeopleLook = (() => {
  // head = výška hlavové kosti před look.scale (m), tint násobí barvu oblečení, hair barvu vlasů; hide = doplňky, které tenhle člověk nenosí; trait = držení těla pro people-motion.js
  const WHO = {
   jirka: {head: 1.6, model: 'drevorubec', tint: [.86, .92, .8], trait: {seed: .13, slouch: .02, arms: .05}},
-  bohous: {head: 1.6, model: 'drevorubec', tint: [1.18, .98, .72], hair: [1.5, 1.35, 1.2], hide: ['beanie'], trait: {seed: .42, slouch: .07, arms: .06}},
-  hruby: {head: 1.55, model: 'starsi', tint: [1.35, 1.36, 1.36], hide: ['scarf'], trait: {seed: .58, slouch: .03, arms: -.01}},
+  bohous: {head: 1.6, model: 'drevorubec', tint: [1.18, .98, .72], hair: [.62, .5, .42], hide: ['beanie'], trait: {seed: .42, slouch: .07, arms: .06}},
+  hruby: {head: 1.55, model: 'starsi', tint: [1.12, 1.05, .92], hide: ['scarf'], trait: {seed: .58, slouch: .03, arms: -.01}},
   obchodnik: {head: 1.55, model: 'starsi', tint: [1.05, .72, .52], trait: {seed: .77, slouch: .06, arms: .02}},
   ota: {head: 1.6, model: 'hrdina', tint: [.72, .84, 1.05], hair: [.5, .5, .55], hide: ['scarf'], trait: {seed: .91, slouch: .05, arms: .03}},
   tomas: {head: 1.55, model: 'mladik', trait: {seed: .29, slouch: .08, arms: -.02}},
   vera: {model: 'babicka', tint: [1.02, .86, .8], trait: {seed: .36, slouch: .15, arms: .02}},
-  ruzena: {model: 'babicka', tint: [.75, 1.0, .7], hair: [.8, .72, .62], hide: ['scarf'], trait: {seed: .64, slouch: .09, arms: .03}},
+  ruzena: {model: 'babicka', tint: [.86, .92, .74], hair: [.8, .72, .62], hide: ['scarf'], trait: {seed: .64, slouch: .09, arms: .03}},
   lenka: {head: 1.5, model: 'stoparka', trait: {seed: .83, slouch: -.01, arms: -.01}},
   kaja: {model: 'dite', trait: {seed: .05, slouch: -.02, arms: .0}},
  };
  const VER = 1, cache = new Map();
  // jeden přidaný úsek shaderu pro všechny postavy: obrys proti obloze roste s okolním světlem, v noci tedy nesvítí
- const patch = (skin, k) => s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+ // nulová normála na zavřeném konci sítě by dala NaN a záře z postprocessu by z něj udělala skvrnu; tam se použije směr ke kameře
+ const SAFE = n => `if (!(dot(${n}, ${n}) > .25 && dot(${n}, ${n}) < 4.)) ${n} = normalize(vViewPosition);`;
+ const patch = (skin, k) => s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n ${SAFE('normal')} ${SAFE('geometryNormal')}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n ${SAFE('normal')}`).replace('#include <tonemapping_fragment>', `if (!(dot(gl_FragColor.rgb, vec3(1.)) >= 0. && dot(gl_FragColor.rgb, vec3(1.)) < 1e4)) gl_FragColor.rgb = diffuseColor.rgb * .2;\n #include <tonemapping_fragment>`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
    { float nv = saturate(dot(normal, normalize(vViewPosition))), up = .55 + .45 * normal.y, rim = pow(1. - nv, 3.2) * up;
      reflectedLight.indirectDiffuse += irradiance * rim * ${k.toFixed(2)} * (diffuseColor.rgb * .8 + .07);
      ${skin ? 'reflectedLight.indirectDiffuse += irradiance * diffuseColor.rgb * vec3(.10, .035, .02) * (1. - nv * .5);' : ''} }`); };
