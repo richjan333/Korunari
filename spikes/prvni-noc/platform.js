@@ -285,7 +285,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    const gl=Scrap.glow(s);if(gl.available&&s.level===1&&near(gl.pos,1.7))add('Posadit se a dívat se na světlušky',()=>{const r=Scrap.watch(s);say2(d.marta.here?'Marta':'Ty',r.ok?(d.marta.here?'Marta si sedne vedle tebe a nic neříká. Světlušky se vznášejí nad mechem. Za chvíli se oběma dýchá lehčeji.':r.text):r.reason,7000);});}
   const m=d.marta;
   if(m.arrival==='waiting'&&C.isDay(s)&&!s.climbing&&!s.down&&Math.hypot(s.x-m.x,s.z-m.z)<2.8)add('Promluvit s Martou u žebříku',()=>openDialog({mode:'martaArrival'}));
-  if(m.here&&m.level===s.level&&(m.level>0||d.deck2)&&!m.climbing&&!m.link&&!m.tour&&!m.carryBed&&near([m.x,m.y,m.z],1.2)&&!atNight()&&(!d.job||d.job.actor==='marta')){
+  if(m.here&&m.level===s.level&&(m.level>0||Com.settled(s))&&!m.climbing&&!m.link&&!m.tour&&!m.carryBed&&near([m.x,m.y,m.z],1.2)&&!atNight()&&(!d.job||d.job.actor==='marta')){
    if(d.talking&&d.catalog){for(const [type,item] of Object.entries(C.catalog)){const k=type==='planter'?'garden':'make:'+type;
      if(item.discovery)continue;
      if(type==='planter'&&d.garden)continue;
@@ -297,8 +297,8 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
     if(d.queue.includes(k))add('Zrušit: '+name,()=>{C.cancel(s,k);say2('Marta','Dobře, nechám to být.',4000);});
     else if(C.assignable(s,k))add('Zadat: '+name,()=>{if(C.assign(s,k))say2('Marta',C.canMarta(s,k)?'Beru. Pustím se do toho.':'Beru. Jakmile bude materiál, pustím se do toho.',5500);d.talking=d.assigning=false;});
    }add('Zpět k rozhovoru',()=>{d.assigning=false;});}else{
-    if(d.deck2&&C.catalog)add('Co umíš vyrobit?',()=>{d.catalog=true;d.assigning=false;const f=d.furnishing?.stock||{},n=Object.values(f).reduce((a,b)=>a+b,0);say2('Marta','Židli, stůl, regál, louč, palandu pro dva a, když bude hlína, i záhonek. Hotové kusy ti nechám u kozlíku – rozestavíš si je v designéru plošiny.'+(n?` Teď tam čeká ${n} ks.`:''),9000);});
-    if(d.deck2)add('Zadat Martě stavbu',()=>{d.assigning=true;say2('Marta',`Co mám postavit? Věci pro sebe dělám jen z přebytku, ${C.reserve} prkna nechávám tobě.`,9000);});
+    if(Com.settled(s)&&C.catalog)add('Co umíš vyrobit?',()=>{d.catalog=true;d.assigning=false;const f=(s.world?s.world.stock:d.furnishing?.stock)||{},n=Object.values(f).reduce((a,b)=>a+b,0);say2('Marta','Židli, stůl, regál, louč, palandu pro dva a, když bude hlína, i záhonek. Hotové kusy ti nechám u kozlíku – rozestavíš si je v designéru plošiny.'+(n?` Teď tam čeká ${n} ks.`:''),9000);});
+    if(Com.settled(s))add('Zadat Martě stavbu',()=>{d.assigning=true;say2('Marta',`Co mám postavit? Věci pro sebe dělám jen z přebytku, ${C.reserve} prkna nechávám tobě.`,9000);});
     for(const [id,title,from=2] of martaTopics)if(s.day>=from)add(title,()=>talkMarta(id));
    }add('Ukončit rozhovor',()=>{d.talking=d.assigning=d.catalog=false;m.gestureTime=0;say2('Marta','');});}
    else add('Promluvit s Martou',()=>{d.talking=true;d.catalog=false;talkMarta(s.day===2?'roof':s.day===4?'water':s.day===5?'trip':'food');});
@@ -747,7 +747,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
  // ----- nenápadné bubliny mezi existujícími postavami (npc-chat.js): jen zobrazení, nic nezamyká a neukládá se -----
  const chat=window.NpcChat?NpcChat.fresh():null;let chatShown=[];
  const chatActors=()=>{const d=s.d2,out=[],m=d.marta;
-  if(m?.here&&Number.isFinite(m.x)&&(m.level>0||d.deck2))out.push({id:'marta',name:'Marta',x:m.x,y:m.y||0,z:m.z,level:m.level||0,pose:m.pose,moving:!!m.moving,climbing:m.climbing||m.carryBed||m.tour,link:m.link,
+  if(m?.here&&Number.isFinite(m.x)&&(m.level>0||Com.settled(s)))out.push({id:'marta',name:'Marta',x:m.x,y:m.y||0,z:m.z,level:m.level||0,pose:m.pose,moving:!!m.moving,climbing:m.climbing||m.carryBed||m.tour,link:m.link,
    busy:!m.fireSit&&(!!d.job||['work','saw','bedwork'].includes(m.pose)||!!C.martaProject(s))});
   for(const x of Com?.ensure(s)?.members||[]){const k=Com.byId(x.id);if(!k||!Number.isFinite(x.x))continue;
    out.push({id:x.id,name:k.name,x:x.x,y:x.y||0,z:x.z,level:x.level||0,pose:x.pose,moving:!!x.moving,climbing:x.climbing,link:x.link,busy:!!x.haul||(x.carry|0)>0||!!(x.work&&x.work.ph&&x.work.ph!=='idle')||!!x.bridgeVisit||!!x.veraWork});}
@@ -836,7 +836,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
   if(roleNote){const n=el('p',roleNote,'cd-why');n.setAttribute('role','status');roleBox.append(n);}
   if(focused)$('role-'+focused)?.focus();}
  function updateCommunityMenu(){
-  const d=s.d2,c=Com.ensure(s),on=!!(d.beds&&d.deck2&&s.day>=Com.FIRST_DAY)||c.members.length>0;comPanel.hidden=!on;if(!on)return;
+  const d=s.d2,c=Com.ensure(s),on=!!(d.beds&&Com.settled(s)&&s.day>=Com.FIRST_DAY)||c.members.length>0;comPanel.hidden=!on;if(!on)return;
   updateRoles();const st=Com.status(s),v=Com.overview(s),p=v.supplies,rows=[[comLine(st)],[st.hint],
    ['Hráč – skutečný stav',`Zdraví: ${v.player.zdravi===null?'–':Math.round(v.player.zdravi)+' %'} · sytost: ${v.player.sytost===null?'–':Math.round(v.player.sytost)+' %'}`],
    ['Věci u hráče',`Klády: ${p.klady} · prkna: ${p.prkna} · konzervy: ${p.konzervy} · brambory: ${p.brambory} · voda: ${p.voda}`],
@@ -1098,7 +1098,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  const hud=window.TopStatus;
  hud?.init({mission:document.querySelector('footer .mission'),nav:campaignNav,need:needCard,power:powerHud,gear,camera:$('camera-controls')});
  let needSig='';
- function updateNeed(){const m=s.day>=2&&s.d2?.deck2&&s.d2.marta?.here&&C.isDay(s)&&!s.d2dead?C.martaNeeds(s):null;
+ function updateNeed(){const m=s.day>=2&&Com.settled(s)&&s.d2.marta?.here&&C.isDay(s)&&!s.d2dead?C.martaNeeds(s):null;
   const sig=JSON.stringify(m&&[m.key,m.state,m.ok,m.text,m.rows.map(r=>[r.key,r.need,r.inv,r.shelves.map(x=>[x.id,x.n])]),(m.waiting||[]).map(w=>w.text)]);if(sig===needSig)return;needSig=sig;
   needCard.hidden=!m;if(!m){needCard.replaceChildren();return;}
   needCard.dataset.ok=m.ok?'1':'0';needCard.dataset.state=m.state;
@@ -1148,7 +1148,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  const queueList=document.createElement('ol');queuePanel.append(queueList);
  let queueSignature='';
  function updateQueue(){const d=s.d2,j=d.job;
-  queuePanel.hidden=!d.deck2||!d.marta.here;
+  queuePanel.hidden=!Com.settled(s)||!d.marta.here;
   if(queuePanel.hidden)return;
   const rows=C.queueStatus(s).map(q=>[q.name,q.status]);
   const sig=JSON.stringify(rows);if(sig===queueSignature)return;queueSignature=sig;

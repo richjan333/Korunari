@@ -34,6 +34,20 @@ test('Objednávka na kteroukoli plošinu: Marta kus vyrobí a nainstaluje, surov
  a.equal(s.world.orders.length,0);a.equal(s.inv.prkna,p0-2);a.equal(s.world.stock.chair|0,0);
  a.match(C.orderStatus(s,{type:'torch',pl,col:0,row:0,rot:0}),/./);
 });
+test('Naplánovaný kus jde zrušit před výrobou, během ní i po ní; ostatní objednávky a záhonek zůstanou v pořádku',()=>{
+ const s=mk({saw:true,soil:true});const pl=forest(s),put=type=>{const r=C.applyFurniture(s,{op:'order',type,deck:pl,...spot(s,type,pl)});a.ok(r.ok,r.reason);return r.id||W.orders(s).find(o=>o.garden).id;};
+ const drop=id=>{const r=C.applyFurniture(s,{op:'cancelOrder',id});a.ok(r.ok,r.reason);a.ok(!W.orders(s).some(o=>o.id===id));},p0=s.inv.prkna;
+ drop(put('chair'));a.deepEqual(s.d2.queue,[],'nic se nevyrábí');a.match(C.applyFurniture(s,{op:'cancelOrder',id:'o1'}).reason,/neexistuje/);
+ const c1=put('chair'),c2=put('chair');drop(c1);a.deepEqual(s.d2.queue,['make:chair','install'],'druhá židle se vyrobí dál');
+ a.ok(marta(s,4000,x=>x.d2.job?.key==='make:chair')>=0);drop(c2);a.equal(s.d2.job,null);a.deepEqual(s.d2.queue,[]);a.equal(s.inv.prkna,p0,'suroviny zůstaly');
+ const c3=put('chair');a.ok(marta(s,4000,x=>x.d2.job?.key==='install')>=0);drop(c3);a.equal(s.d2.job,null);a.equal(s.world.stock.chair,1,'hotový kus zůstal ve skladu');
+ const g=put('planter');a.ok(s.d2.queue.includes('garden'));drop(g);a.ok(!s.d2.queue.includes('garden'));a.equal(s.d2.gardenSpot,null);
+});
+test('Zrušení objednávky u Jirky zastaví i jeho výrobu',()=>{
+ const s=mk({saw:true});const pl=forest(s);require('./community.js').ensure(s).members.push({id:'jirka',level:1,x:0,y:0,z:0});
+ const r=C.applyFurniture(s,{op:'order',type:'chair',maker:'jirka',deck:pl,...spot(s,'chair',pl)});a.ok(r.ok,r.reason);a.equal(C.crewHolder(s,'make:chair'),'jirka');
+ a.ok(C.applyFurniture(s,{op:'cancelOrder',id:r.id}).ok);a.equal(C.crewHolder(s,'make:chair'),null);a.deepEqual(s.d2.queue,[]);
+});
 test('Zablokované místo objednávky: Marta kus postaví na nejbližší volné místo téže plošiny',()=>{
  const s=mk({saw:true});const pl=forest(s),p=spot(s,'chair',pl);a.ok(C.applyFurniture(s,{op:'order',type:'chair',deck:pl,...p}).ok);
  const o=s.world.orders[0];s.world.stock.torch=1;s.world.orders=[];s.world.rev++; // kus položený přes rezervaci (simulace starého stavu)
@@ -102,4 +116,14 @@ test('Uložený svět projde kontrolou savu; poškozený ne',()=>{
 test('Sud na dešťovou vodu je vybavení nového světa: stojí na volném místě dílny, místa práce (sud, čerpání) ho následují',()=>{
  const s=mk({collector:true});C.syncFixtures(s);const it=W.fixture(s,'collector');a.ok(it&&it.type==='barrel'&&it.pl===home(s));
  const c=W.fixturePos(s,'collector');a.deepEqual([C.sites.collector[0],C.sites.collector[2]],c);a.equal(C.sites.collector[1],P.get(s,it.pl).y);a.deepEqual(C.sites.drawTank,C.sites.collector);
+});
+test('Nový svět bez Martiny staré plošiny (deck2 se nikdy nenastaví): od 4. dne přijde Jirka a s palandou zůstane',()=>{
+ const K=require('./community.js'),s=mk({saw:true,deck2:false,clock:20});const pl=forest(s);
+ s.day=3;s.stage2='d3day';a.equal(K.arrivalDue(s),false,'3. den ještě nikdo');a.ok(K.settled(s),'zakázky u Marty už jdou');a.equal(C.assignable(s,'shelf2'),false,'regál na staré plošině se nenabízí');
+ s.day=4;s.stage2='d4day';a.equal(K.arrivalDue(s),true);a.equal(K.pickNext(s),'jirka');a.ok(K.spawnVisitor(s,'jirka').ok);
+ a.match(K.admit(s,'jirka').reason,/lůžko/);
+ s.world.stock.bed=1;s.d2.community.visitor=null;a.match(K.growth(s,20).text,/hotová/,'hotová palanda ve skladu světa');s.d2.community.visitor={id:'jirka',stage:'waiting',x:0,y:0,z:0};
+ const p=spot(s,'bed',pl,'place');a.ok(p);a.ok(C.applyFurniture(s,{op:'place',type:'bed',deck:pl,...p}).ok);
+ a.ok(K.admit(s,'jirka').ok);a.ok(s.d2.community.members.some(m=>m.id==='jirka'));
+ const old={day:4,stage2:'d4day',d2:{...C.fresh(),beds:true,clock:20}};a.equal(K.arrivalDue(old),false,'starý svět dál čeká na Martinu plošinu');
 });

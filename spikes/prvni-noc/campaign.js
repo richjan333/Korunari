@@ -137,7 +137,7 @@
  for(const [old,k] of [['gardenDeck','bridgeEast'],['make:planter','garden']])for(const map of [sites,labels,builds,projects,martaNames])
   Object.defineProperty(map,old,{value:map[k],enumerable:map===sites&&old==='gardenDeck'});
  const active=s=>s.day>=3&&isDay(s)&&(s.world||s.d2?.deck2)&&s.d2?.marta?.here; // nový svět: Marta pracuje i bez vlastní plošiny (domov řeší etapa 4)
- function assignable(s,k){k=orderKey(k);prepRoofKey(s,k);const d=s.d2;if(d?.freePlatforms&&fixedPlatformJobs.has(k))return false;return !!(k!=='install'&&active(s)&&Object.hasOwn(projects,k)&&(!Object.hasOwn(makes,k)||!makes[k].requires||d[makes[k].requires])&&!d[k==='roof'?'cover':k]&&d.job?.key!==k&&
+ function assignable(s,k){k=orderKey(k);prepRoofKey(s,k);const d=s.d2;if(d?.freePlatforms&&fixedPlatformJobs.has(k)||k==='shelf2'&&s.world&&!d?.deck2)return false;/* regál na staré Martině plošině; nový svět má obyčejný regál */return !!(k!=='install'&&active(s)&&Object.hasOwn(projects,k)&&(!Object.hasOwn(makes,k)||!makes[k].requires||d[makes[k].requires])&&!d[k==='roof'?'cover':k]&&d.job?.key!==k&&
   (!Object.hasOwn(makes,k)||!d.queue.includes(k))&&(k!=='roof'||!d.tarp||d.ownBed)&&(k!=='garden'||gardenReady(d)));}
  function assign(s,k){k=orderKey(k);const d=s.d2;if(!assignable(s,k)||d.queue.includes(k))return false;{const h=crewHolder(s,k);if(h)crewCancel(s,h,k);}
   if(d.job?.personal)d.job=null;d.queue.push(k);return true;}
@@ -390,6 +390,7 @@ function deckFor(s,id){
  // ----- nový svět: nábytek, objednávky a střechy jdou přes platforms.js (cmd.deck = id plošiny 'plN') -----
  function worldCheck(s,cmd){const W=WGx(),Pl=PLx(),d=s.d2,op=cmd?.op,it=cmd?.id!=null?W.item(s,cmd.id):null,pl=cmd?.deck??it?.pl;
   if(op==='roof')return checkRoof(s,pl);
+  if(op==='cancelOrder')return W.orders(s).some(o=>o.id===cmd.id)?{ok:true,id:cmd.id}:reject('Tato objednávka už neexistuje.');
   if(op==='order'){
    if(cmd.type==='planter'){if(!d||s.day<3)return reject('Záhonek půjde založit od třetího dne.');if(d.garden)return reject('Záhonek už stojí – v designéru ho přesuneš jako jiný kus nábytku.');
     if(!Pl.get(s,pl)||!Pl.reachable(s,pl))return reject('Na tuto plošinu se nedostaneš (chybí žebřík nebo lávka).');const g=W.orders(s).find(o=>o.garden);
@@ -403,6 +404,7 @@ function deckFor(s,id){
    if(it.type==='shelf'&&shelfContents(s,it.id).total>0)return reject('Nejdřív regál vyprázdni.');}
   return Pl.checkItem(s,{op,type:cmd.type,id:cmd.id,pl,col:cmd.col,row:cmd.row,rot:cmd.rot??it?.rot??0,ignoreOrder:cmd.ignoreOrder});}
  function worldApply(s,cmd){const r=worldCheck(s,cmd);if(!r.ok)return r;const Pl=PLx(),d=s.d2,w=s.world;
+  if(cmd.op==='cancelOrder')return cancelOrder(s,cmd.id);
   if(cmd.op==='roof'){const id=cmd.deck,home=Pl.all(s)[0]?.id===id&&!d.cover,cost=home?{klady:2}:roofCost(id);
    for(const [k,n] of Object.entries(cost))s.inv[k]=(s.inv[k]||0)-n;if(home)d.cover=true;else (d.roofs||={})[id]=true;
    const rec=w.platforms.find(p=>p.id===id);if(rec)rec.roof=true;w.rev=(w.rev|0)+1;return {ok:true,roof:true};}
@@ -495,7 +497,11 @@ function deckFor(s,id){
   return checkFurniture(s,{op:'place',type:'planter',deck,col,row,rot:0,order:true,gardenSpot:true});}
  function placeOrder(s,cmd){const r=checkOrder(s,cmd);if(!r.ok)return r;const f=s.d2.furnishing,id='o'+((f.orderSerial=(f.orderSerial|0)+1));
   (f.orders||=[]).push({id,type:cmd.type,deck:cmd.deck,col:cmd.col,row:cmd.row,rot:cmd.rot});syncOrders(s);return {ok:true,id};}
- function cancelOrder(s,id){if(s.world){const o=WGx().orders(s).find(x=>x.id===id);if(o?.garden){s.d2.gardenSpot=null;cancel(s,'garden');}PLx().cancelOrder(s,id);syncOrders(s);return {ok:true,id};}const f=s.d2.furnishing,o=orderOf(s,id);if(o&&o.haul>0)f.stock[o.type]=(f.stock[o.type]||0)+1; // kus, který nese Jirka nebo leží na místě, se vrací do skladu
+ function cancelOrder(s,id){if(s.world){const o=WGx().orders(s).find(x=>x.id===id);if(o?.garden){s.d2.gardenSpot=null;cancel(s,'garden');}
+   const short=()=>o&&!o.garden&&WGx().orders(s).filter(x=>!x.garden&&x.type===o.type).length>(s.world.stock[o.type]||0),was=short();PLx().cancelOrder(s,id);
+   if(s.d2.job?.key==='install'&&s.d2.job.order===id)s.d2.job=null;
+   if(was&&!short()){const k='make:'+o.type,h=crewHolder(s,k);cancel(s,k);if(h)crewCancel(s,h,k);} // kus už nikdo nechce: nevyrábět (suroviny se odečítají až při dokončení)
+   syncOrders(s);return {ok:true,id};}const f=s.d2.furnishing,o=orderOf(s,id);if(o&&o.haul>0)f.stock[o.type]=(f.stock[o.type]||0)+1; // kus, který nese Jirka nebo leží na místě, se vrací do skladu
   f.orders=(f.orders||[]).filter(o=>o.id!==id);syncOrders(s);return {ok:true,id};}
  const orderSpace=(s,o)=>checkFurniture(s,{op:'place',type:o.type,deck:o.deck,col:o.col,row:o.row,rot:o.rot,order:true,ignoreOrder:o.id});
  // První objednávka, kterou může Marta teď instalovat: kus je ve skladu, místo je pořád volné a plošina dosažitelná.
