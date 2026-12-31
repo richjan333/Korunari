@@ -65,7 +65,7 @@
  float kDapple(vec3 w, vec3 l, vec3 k, float shade, float crown) { vec2 p = w.xz + l.xz / max(l.y, .18) * (11. - w.y); p += .05 * vec2(sin(k.y * .9 + p.y), cos(k.y * .7 + p.x));
   float n = kNoise(p * 1.15) * .62 + kNoise(p * 2.7 + 7.) * .38, e = .07 + k.z * 1.2; float open = mix(1., .16 + 1.12 * smoothstep(.5 - e, .5 + e, n), k.x * smoothstep(9., 6., w.y));
   // koruna vysoko nad místem není deska: propouští skvrny světla; kmeny, plošiny a postavy níž stíní naplno
-  return mix(shade * open, max(shade * open, (.1 + smoothstep(.53 - e, .53 + e, n)) * (1. - .45 * k.x * k.z * 10.)), crown); }
+  return mix(shade * open, max(shade * open, (.32 + .68 * smoothstep(.53 - e, .53 + e, n)) * (1. - .45 * k.x * k.z * 10.)), crown); }
 #endif
 `;
  function patchLights(T) {
