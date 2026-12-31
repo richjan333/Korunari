@@ -2,7 +2,7 @@
 // node grafika-smoke.cjs URL   (PW, CHROME)
 const assert=require('node:assert');const {chromium}=require(process.env.PW||'playwright');
 (async()=>{const U=process.argv[2],b=await require('./smoke-launch.cjs')(chromium);try{
- const open=async(ctx,q='',init)=>{const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/404/.test(m.text()))errors.push(m.text().slice(0,400));});if(init)await p.addInitScript(init);
+ const open=async(ctx,q='',init)=>{const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(120000);/* první přepnutí překládá shadery */p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/404/.test(m.text()))errors.push(m.text().slice(0,400));});if(init)await p.addInitScript(init);
   await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();await r.fulfill({response:res,body:src.replace('window.secondDay=','window.__t={art:()=>art};window.secondDay=')});});
   await p.goto(U+'?den=5&rychle=1'+q);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:90000});await p.waitForTimeout(500);
   p.fx=()=>p.evaluate(()=>({...__t.art().effects(),ui:document.getElementById('efektyV').textContent,dis:document.getElementById('efekty').disabled,filtrUi:document.getElementById('filtr').checked,saved:JSON.parse(localStorage.getItem('korunari.prvniNoc.grafika')||'null')}));

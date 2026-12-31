@@ -220,7 +220,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  obstacles.push({x:sites.collector[0],z:sites.collector[2],r:.26,lv:1,d2:true,need:'collector'});
  // Vodní kolo s dynamem u potoka: kolo stojí v proudu (osa napříč, otáčí se), dynamo s mosazným konektorem na břehu (svorka zdroje).
  const brass=surf.dress(new T.MeshStandardMaterial({color:col(0xc79a3a),roughness:.4,metalness:.7}),{wet:.1});
- const rust0=surf.paint(0x7d4e3c,{tile:[1.1,1.1]}),wheelG=group(sites.wheel);wheelG.visible=false;let wheelRot=null;
+ const rust0=surf.paint(0x7d4e3c,{tile:[1.1,1.1]}),wreckPaint=surf.paint(0x6d7a70,{tile:[1.1,1.1],paint:.8}),wheelG=group(sites.wheel);wheelG.visible=false;let wheelRot=null;
  { box(wheelG,.05,.14,0,.5,.28,.34,iron);box(wheelG,.05,.3,0,.36,.04,.26,metal);box(wheelG,.32,.2,0,.5,.05,.07,beam);
    const term=new T.Mesh(new T.SphereGeometry(.05,10,8),brass);term.position.set(.05,.45,0);wheelG.add(term);box(wheelG,.05,.38,0,.04,.14,.04,metal);
    box(wheelG,.62,.12,0,.08,.24,.5,beam);box(wheelG,1.3,.12,0,.08,.24,.5,beam);
@@ -274,7 +274,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   beaconLight.position.set(0,3.7,0);beaconG.add(beaconLight);}
  // Rozbitá dodávka na kraji mýtiny: jednorázový nález součástek (konečný zdroj)
  const wreckG=group([sites.salvage[0],0,sites.salvage[2]-1.2]);wreckG.visible=false;
- { box(wreckG,0,.28,0,1.9,.7,.95,rust0);box(wreckG,-.45,.98,0,.9,.4,.9,rust0);box(wreckG,.55,.05,.5,.3,.3,.3,iron);box(wreckG,-.6,.05,-.5,.3,.3,.3,iron);const gl=new T.Mesh(new T.TorusGeometry(.1,.025,6,12),brass);gl.position.set(.5,.95,.5);gl.rotation.x=1.2;wreckG.add(gl);}
+ { box(wreckG,0,.28,0,1.9,.7,.95,wreckPaint);box(wreckG,-.45,.98,0,.9,.4,.9,wreckPaint);box(wreckG,.55,.05,.5,.3,.3,.3,iron);box(wreckG,-.6,.05,-.5,.3,.3,.3,iron);const gl=new T.Mesh(new T.TorusGeometry(.1,.025,6,12),brass);gl.position.set(.5,.95,.5);gl.rotation.x=1.2;wreckG.add(gl);}
  obstacles.push({x:sites.salvage[0],z:sites.salvage[2]-1.2,r:.95,lv:0,d2:true,need:'wheel'});
  // Naplavené dřevo u potoka s leskem dynama (místo nálezu).
  const dynamoFind=group(sites.dynamo);dynamoFind.visible=false;
