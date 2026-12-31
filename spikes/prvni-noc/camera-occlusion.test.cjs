@@ -3,7 +3,7 @@
 const {test}=require('node:test');const a=require('node:assert/strict');const fs=require('fs');
 const src=fs.readFileSync(__dirname+'/forest.js','utf8');
 test('Kmeny GLB smrků mají vlastní klon kůry s fade; sdílený barkMat (procedurální stromy, day2) se nemění',()=>{
- a.match(src,/const barkGlb = barkMat\.clone\(\)/);a.match(src,/\/trunk\/\.test\(m\.name\) \? barkGlb : barkPlain/);
+ a.match(src,/const barkGlb = bark\(/);a.match(src,/\/trunk\/\.test\(m\.name\) \? barkGlb : barkPlain/);
  a.doesNotMatch(src,/nearFade\(barkMat\)/);a.doesNotMatch(src,/barkMat\.(transparent|opacity|visible)\s*=/);
 });
 test('Rozpouštění v pruhu kamera→hráč platí pro kmen, větve i jehličí; je čistě shaderové (žádné transparent/opacity na materiálech stromů)',()=>{

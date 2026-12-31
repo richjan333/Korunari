@@ -1,0 +1,22 @@
+// Nastavení vzhledu: přepínač filtru a „Stínění a záře“ (uložení mezi spuštěními), ?filtr=, nízký detail, návrat bez WebGL 2 a bez plovoucích cílů.
+// node grafika-smoke.cjs URL   (PW, CHROME)
+const assert=require('node:assert');const {chromium}=require(process.env.PW||'playwright');
+(async()=>{const U=process.argv[2],b=await require('./smoke-launch.cjs')(chromium);try{
+ const open=async(ctx,q='',init)=>{const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/404/.test(m.text()))errors.push(m.text().slice(0,400));});if(init)await p.addInitScript(init);
+  await p.route(/\/platform\.js\?/,async r=>{const res=await r.fetch(),src=await res.text();await r.fulfill({response:res,body:src.replace('window.secondDay=','window.__t={art:()=>art};window.secondDay=')});});
+  await p.goto(U+'?den=5&rychle=1'+q);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:90000});await p.waitForTimeout(500);
+  p.fx=()=>p.evaluate(()=>({...__t.art().effects(),ui:document.getElementById('efektyV').textContent,dis:document.getElementById('efekty').disabled,filtrUi:document.getElementById('filtr').checked,saved:JSON.parse(localStorage.getItem('korunari.prvniNoc.grafika')||'null')}));
+  p.lum=()=>p.evaluate(()=>new Promise(res=>{const A=__t.art(),o=A.render;A.render=function(...a){o.apply(this,a);A.render=o;const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.drawImage(document.querySelector('#view canvas'),0,0,16,16);const d=g.getImageData(0,0,16,16).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;res(s/256);};}));
+  p.done=async()=>{assert.deepStrictEqual(errors,[]);await p.close();};return p;};
+ const ctx=await b.newContext({viewport:{width:1280,height:800}});
+ let p=await open(ctx),f=await p.fx();assert(f.dostupne&&f.zapnute&&f.filtr&&f.filtrUi&&f.ui==='Zapnuté','výchozí: filtr i efekty zapnuté '+JSON.stringify(f));const l0=await p.lum();assert(l0>15&&l0<190,'jas '+l0);
+ await p.click('#gear');await p.click('label[for=filtr]');await p.waitForTimeout(300);f=await p.fx();assert(!f.filtr&&f.zapnute&&f.saved.filtr===0);const l1=await p.lum();assert(Math.abs(l1-l0)<30,`bez filtru stejně laděné: ${l0} / ${l1}`);
+ await p.click('label[for=efekty]');await p.waitForTimeout(300);f=await p.fx();assert(!f.zapnute&&f.saved.efekty===0&&f.ui==='Vypnuté');const l2=await p.lum();assert(Math.abs(l2-l1)<30,`bez efektů podobný jas: ${l1} / ${l2}`);await p.done();
+ p=await open(ctx);f=await p.fx();assert(!f.filtr&&!f.zapnute,'volby přežily nové spuštění');await p.click('#gear');await p.click('label[for=efekty]');
+ await p.locator('#lod').fill('1');await p.waitForTimeout(300);f=await p.fx();assert(!f.zapnute&&/nízký/.test(f.ui),'nízký detail vypíná efekty');await p.locator('#lod').fill('2');await p.waitForTimeout(300);f=await p.fx();assert(f.zapnute);assert.strictEqual(f.samples,1);await p.lum();await p.locator('#lod').fill('3');await p.done();
+ p=await open(ctx,'&filtr=1');f=await p.fx();assert(f.filtr&&f.saved.filtr===0,'?filtr=1 zapne, uložená volba zůstane');await p.click('#gear');await p.locator('#shadows').fill('1');f=await p.fx();assert.strictEqual(f.saved.filtr,0);await p.done();
+ p=await open(ctx,'&filtr=0');f=await p.fx();assert(!f.filtr);await p.click('#gear');await p.click('label[for=filtr]');f=await p.fx();assert(f.filtr&&f.saved.filtr===1,'přepínač funguje i s ?filtr=0');await p.done();await ctx.close();
+ for(const [name,init] of [['bez WebGL 2',()=>{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return t==='webgl2'?null:g.call(this,t,...a);};}],['bez plovoucích cílů',()=>{const g=WebGL2RenderingContext.prototype.getExtension;WebGL2RenderingContext.prototype.getExtension=function(n){return n==='EXT_color_buffer_float'?null:g.call(this,n);};}]]){
+  const c=await b.newContext({viewport:{width:1280,height:800}});for(const q of ['&filtr=1','&filtr=0']){p=await open(c,q,init);f=await p.fx();assert(!f.dostupne&&!f.zapnute&&f.dis&&f.ui==='Prohlížeč neumí',name+JSON.stringify(f));const l=await p.lum();assert(l>15&&l<190,name+' jas '+l);console.log(name,q,'jas',l.toFixed(1));await p.done();}await c.close();}
+ console.log('PASS grafika',{filtr:l0.toFixed(1),bezFiltru:l1.toFixed(1),bezEfektu:l2.toFixed(1)});
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
