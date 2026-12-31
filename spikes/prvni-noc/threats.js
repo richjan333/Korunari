@@ -64,7 +64,7 @@ window.makeThreats = function ({T, scene, col, shadeTex, rand}) {
   if (zLoading || !T.GLTFLoader || !window.makeSurvivorAnimator) return; zLoading = true;
   const PL = window.PeopleLook; if (!PL) return; // různé tóny kůže a hadrů, jiná výška a jiné kulhání
   [[1, 1, 1], [.85, .95, 1.1], [1.15, .95, .8], [.9, 1.05, .85]].forEach((tint, i) => PL.load(T, 'nakazeny').then(src => {
-   const g = PL.cloneSkinned(T, src); g.scale.setScalar(.86 * (.98 + (i * 7 % 4) * .035)); PL.dress(T, g, {zombie: tint}); g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.frustumCulled = false; } });
+   const g = PL.cloneSkinned(T, src); g.scale.setScalar(.86 * (.98 + (i * 7 % 4) * .035)); g.scale.x *= .93; g.scale.y *= 1.03; PL.dress(T, g, {zombie: tint, hide: i % 2 ? ['hood'] : []}); // vychrtlí, každý druhý s kapucí g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.frustumCulled = false; } });
    const z = new T.Group(), body = new T.Group(); z.add(body); body.add(g); root.add(z); z.visible = false;
    const anim = window.makeSurvivorAnimator(T, g, {seed: .17 + i * .23, slouch: .1}), bones = {};
    g.traverse(o => { if (o.isBone) bones[o.name] = o; });

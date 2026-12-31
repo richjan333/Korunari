@@ -22,6 +22,6 @@ for (const [v1f, v2f] of [['survivor_rig.glb', 'survivor_rig_v2.glb'], ['marta_r
  });
 test('platform.js: ?modely=v2 přepne plošinu, ?modely=v1 vrátí původní postavy, výchozí jsou art/people', () => {
  const s = fs.readFileSync(path.join(__dirname, 'platform.js'), 'utf8');
- a.match(s, /get\('modely'\)==='v2'/); a.match(s, /platform:v2\?'platform_v2':'platform'/); a.match(s, /survivorRig:v1\?'survivor_rig':'people\/hrdina'/); a.match(s, /marta:v1\?'marta_rig':'people\/marta'/);
+ a.match(s, /v2=modely==='v2',v1=modely==='v1'/); a.match(s, /platform:v2\?'platform_v2':'platform'/); a.match(s, /survivorRig:v1\?'survivor_rig':'people\/hrdina'/); a.match(s, /marta:v1\?'marta_rig':'people\/marta'/);
  a.match(s, /spruce:'spruce',spruceB:'spruce_b'/, 'stromy se nemění');
 });

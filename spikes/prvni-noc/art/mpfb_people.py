@@ -21,21 +21,21 @@ C = {
  'hrdina': dict(macro=MAN(age=.6, muscle=.68, weight=.52, height=.56), skin='middleage_caucasian_male', hair=('short02', (.27, .19, .12)), brow='eyebrow001',
    cloth=[('male_worksuit01', (.37, .34, .24))], shoes=('shoes06', (.2, .13, .08)), shirt=(.47, .26, .18), extra=[('scarf', (.42, .2, .13)), ('belt', (.23, .15, .09)), ('pack', (.42, .35, .23))]),
  'marta': dict(macro=WOMAN(age=.58, muscle=.62, weight=.5, height=.46), skin='middleage_caucasian_female', hair=('ponytail01', (.36, .19, .11)), brow='eyebrow010',
-   cloth=[('male_worksuit01', (.27, .33, .39))], shoes=('shoes06', (.17, .12, .08)), shirt=(.62, .57, .46), extra=[('belt', (.3, .19, .11)), ('kerchief', (.5, .22, .16), (.40, .02, .10))]),
+   cloth=[('male_worksuit01', (.27, .33, .39))], shoes=('shoes06', (.17, .12, .08)), shirt=(.62, .57, .46), extra=[('belt', (.3, .19, .11)), ('kerchief', (.5, .22, .16), (.66, .30, -.1))]),
  'drevorubec': dict(macro=MAN(age=.6, muscle=.82, weight=.72, height=.6), skin='middleage_caucasian_male', hair=('short04', (.24, .16, .1)), brow='eyebrow006',
    cloth=[('male_casualsuit04', (.42, .4, .3))], shoes=('shoes06', (.16, .11, .08)), extra=[('beanie', (.45, .25, .14)), ('belt', (.2, .13, .08))]),
- 'starsi': dict(macro=MAN(age=.8, muscle=.42, weight=.46, height=.54), skin='old_caucasian_male', hair=('short01', (.56, .53, .49)), brow='eyebrow009',
+ 'starsi': dict(macro=MAN(age=.8, muscle=.42, weight=.46, height=.54), skin='old_caucasian_male', hair=('short01', (.42, .40, .37)), brow='eyebrow009',
    cloth=[('male_casualsuit02', (.5, .47, .4))], shoes=('shoes04', (.2, .15, .11)), extra=[('scarf', (.3, .34, .3))]),
  'mladik': dict(macro=MAN(age=.44, muscle=.45, weight=.36, height=.58), skin='young_caucasian_male', hair=('short03', (.22, .16, .12)), brow='eyebrow002',
    cloth=[('male_casualsuit06', (.36, .4, .43))], shoes=('shoes02', (.3, .27, .22)), extra=[('hood', (.36, .37, .3))]),
  'babicka': dict(macro=WOMAN(age=.82, muscle=.4, weight=.68, height=.34), skin='old_caucasian_female', hair=('ponytail01', (.5, .48, .45)), brow='eyebrow010',
-   cloth=[('male_casualsuit03', (.45, .36, .36))], shoes=('shoes04', (.22, .16, .12)), extra=[('kerchief', (.52, .3, .22), (.42, -.55, -.75)), ('scarf', (.4, .36, .26))]),
+   cloth=[('male_casualsuit03', (.38, .33, .28))], shoes=('shoes04', (.22, .16, .12)), extra=[('kerchief', (.52, .3, .22), (.86, .1, -.5)), ('scarf', (.4, .36, .26))]),
  'stoparka': dict(macro=WOMAN(age=.5, muscle=.58, weight=.4, height=.56), skin='young_caucasian_female', hair=('braid01', (.38, .2, .12)), brow='eyebrow010',
    cloth=[('female_casualsuit01', (.38, .33, .22))], shoes=('shoes06', (.2, .14, .09)), extra=[('hood', (.34, .37, .22)), ('belt', (.22, .14, .08)), ('pack', (.33, .3, .24))]),
  'dite': dict(macro=WOMAN(age=.27, muscle=.45, weight=.45, height=.5), skin='young_caucasian_female', hair=('short04', (.4, .26, .15)), brow='eyebrow010',
    cloth=[('male_casualsuit02', (.52, .36, .22))], shoes=('shoes02', (.3, .24, .18)), extra=[('scarf', (.33, .42, .4))]),
  'nakazeny': dict(macro=MAN(age=.72, muscle=.3, weight=.2, height=.62), skin='old_caucasian_male', hair=('short01', (.2, .19, .16)), brow='eyebrow009',
-   cloth=[('male_casualsuit03', (.3, .29, .24))], shoes=('shoes04', (.15, .12, .1)), ragged=True, extra=[]),
+   cloth=[('male_casualsuit03', (.3, .29, .24))], shoes=('shoes04', (.15, .12, .1)), ragged=True, extra=[('hood', (.17, .155, .125))]),
 }[WHO]
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 AssetService.update_all_asset_lists()
@@ -217,7 +217,7 @@ def attr(nt): v = nt.nodes.new('ShaderNodeAttribute'); v.attribute_name = 'col';
 fabric_extra = lambda k: k.startswith('extra')
 def unprint(rgb):  # potisk a barevné pruhy (sytě oranžová loga MakeHuman) zamalovat okolní látkou
     m = ((rgb[..., 0] - rgb[..., 2]) > .2) & (rgb[..., 0] > .35); g = m.copy()
-    for _ in range(5): g = g | np.roll(g, 1, 0) | np.roll(g, -1, 0) | np.roll(g, 1, 1) | np.roll(g, -1, 1)
+    for _ in range(7): g = g | np.roll(g, 1, 0) | np.roll(g, -1, 0) | np.roll(g, 1, 1) | np.roll(g, -1, 1)
     if not m.any() or m.mean() > .3: return rgb
     w = (~g).astype(np.float32)[..., None]; a, b = rgb * w, w.copy()
     for r in (1, 2, 4, 8, 12, 12):
@@ -248,6 +248,7 @@ for idx, (o, kind, color) in enumerate(parts):
     if kind in ('skin', 'cloth', 'shoe', 'hair') or fabric:
         for q, k2, _ in parts: q.hide_render = k2.startswith('extra') and not fabric_extra(kind)  # doplněk se dá ve hře skrýt, stín po něm by na oblečení zůstal
         ao = bake(o, 'AO', min(size, 512), lambda nt: nt.links.new(nt.nodes.new('ShaderNodeBsdfDiffuse').outputs[0], nt.nodes.new('ShaderNodeOutputMaterial').inputs[0]))[..., :1]
+        for q, _, _ in parts: q.hide_render = False
         f = size // ao.shape[0]; ao = np.repeat(np.repeat(ao, f, 0), f, 1)
         if f > 1: ao = (ao + np.roll(ao, 1, 0) + np.roll(ao, 1, 1) + np.roll(ao, (1, 1), (0, 1))) / 4
         s = {'skin': .55, 'hair': .5}.get(kind, .8); rgb = rgb * (1 - s + s * np.clip(ao * 1.12, 0, 1) ** 1.15)
