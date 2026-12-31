@@ -81,13 +81,13 @@ window.makeSurvivorAnimator = function (T, root) {
 
  const w = {run: 0, climb: 0, pick: 0, work: 0}, acc = zero();
  // Doplňkové vrstvy s plynulým náběhem/doběhem (dřív se zapínaly skokem): řezání pilou, drobné činnosti (chore), rozhovor, nesení.
- const layer = {saw: 0, chore: 0, talk: 0, carry: 0, eat: 0, sit: 0}; let lastChore = null, lastChorePhase = .5;
+ const layer = {saw: 0, chore: 0, talk: 0, carry: 0, eat: 0, sit: 0, floorSit: 0}; let lastChore = null, lastChorePhase = .5;
  let CURL_SIGN = 1;
  const e = new T.Euler(), qa = new T.Quaternion(), D = new Map(), I = new T.Quaternion(), tq = new T.Quaternion(), tq2 = new T.Quaternion();
  let phase = 0, lastX = null, lastZ = null, speedS = 0, clock = 0;
  const approach = (v, t, r) => v + (t - v) * Math.min(1, r);
 
- // st: {x, y, z, moving, climbing (0..1), climbPhase, harvesting, working, dt}
+ // st: {x, y, z, moving, climbing (0..1), climbPhase, harvesting, working, floorSit, dt}
  function update(st) {
   const dt = st.dt; clock += dt;
   let d = 0; if (lastX !== null && !st.climbing) d = Math.hypot(st.x - lastX, st.z - lastZ); lastX = st.x; lastZ = st.z;
@@ -108,6 +108,19 @@ window.makeSurvivorAnimator = function (T, root) {
   const eating = st.meal && st.meal.phase === 'eat' && still;
   const we = ease('eat', eating, 5), seat = ease('sit', eating && !st.meal.standing, 5);
   if (seat > .002) { for (const s of ['l','r']) { acc['thigh_'+s][0] += (-1.45 - acc['thigh_'+s][0]) * seat; acc['calf_'+s][0] += (1.5 - acc['calf_'+s][0]) * seat; acc['foot_'+s][0] -= .1 * seat; } acc.lift -= .43 * seat; }
+  // Posez na podlaze, ne jídlo na stoličce: pánev nízko, kolena před tělem, podrážky u podlahy.
+  // Rozběh ani leh si zbytkovou polohu pánve nesmějí přičíst ke své animaci.
+  if (!still || st.pose) layer.floorSit = 0;
+  const floor = ease('floorSit', st.floorSit && still && !st.pose, 9);
+  if (floor > .002) {
+   const aim = (bone, axis, angle) => { const a = acc[bone]; a[axis] += (angle - a[axis]) * floor; };
+   acc.lift += (-.85 - acc.lift) * floor;
+   aim('pelvis', 2, 0); aim('spine_01', 0, -.06); aim('spine_01', 2, 0);
+   for (const [s, sign] of [['l', 1], ['r', -1]]) {
+    aim('thigh_'+s, 0, -1.98); aim('calf_'+s, 0, .94); aim('foot_'+s, 0, .98);
+    aim('upperarm_'+s, 0, -.30); aim('upperarm_'+s, 2, sign * .10); aim('lowerarm_'+s, 0, -.37);
+   }
+  }
   if (we > .002) { const bite = .5 + .5 * Math.sin(clock * 4); acc.upperarm_r[0] -= (.65 + .45 * bite) * we; acc.lowerarm_r[0] -= (1 + .6 * bite) * we; acc.head[0] += .15 * we; }
   if(ws>.002){const a=Math.sin(clock*8);acc.spine_02[0]+=.32*ws;acc.spine_02[1]+=.14*a*ws;acc.upperarm_r[0]-=(.8+.42*a)*ws;acc.lowerarm_r[0]-=(.53-.29*a)*ws;acc.upperarm_l[0]-=.58*ws;acc.lowerarm_l[0]-=.42*ws;}
   // nesení (Marta nese postel, …): obě paže před tělem, lokty pokrčené, trup se mírně zaklání proti váze

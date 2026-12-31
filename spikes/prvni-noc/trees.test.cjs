@@ -64,7 +64,7 @@ test('Kmen v rohu: osa v rohu odsazená v obou osách; volné jsou konektory ven
 test('Vyložení: malá plošina bez vzpěr, větší se vzpěrami (klády + hřebíky navíc), přes mez zamítnuto; roh vyloží víc než střed', () => {
  const small = T.place({tree: 'main', y: 8.6, mode: 'center', w: 3, d: 3}), big = T.place({tree: 'main', y: 8.6, mode: 'center', w: 4, d: 4});
  a.ok(small.reach <= T.REACH && !small.braced); a.ok(big.ok && big.braced && big.reach > T.REACH && big.braces.length === 4);
- a.equal(big.cost.klady - small.cost.klady, 4); a.equal(big.cost.hrebiky - small.cost.hrebiky, 8); a.match(big.text, /4 vzpěry/);
+ a.equal(big.cost.klady - small.cost.klady, 4); a.equal(small.cost.hrebiky, 1); a.equal(big.cost.hrebiky, 2, 'hřebíků je málo: 1 na dvě vzpěry'); a.match(big.text, /4 vzpěry/);
  const cc = T.place({tree: 'main', y: 8.6, mode: 'corner', w: 3, d: 3, side: 1}); a.ok(cc.ok && cc.reach > small.reach && cc.braced);
  const no = T.place({tree: 'main', y: 8.6, mode: 'corner', w: 4, d: 3.5, side: 1}); a.equal(no.ok, false); a.match(no.reason, /Vyložení .* je moc/); a.ok(no.reach > T.REACH_BRACED);
 });
@@ -98,7 +98,7 @@ test('Stav hry: nepostavená plošina nepřekáží; vlastní plošiny (decks) p
  a.deepEqual(T.freeConnectors('main', 8.6, [mine]).length, 0); a.equal(T.freeConnectors('main', 8.6, []).length, 8);
 });
 
-test('Pojmenované kotvy: jediný zdroj pro trámy i kabely, id jedinečná, polohy u kmene; Beams i Wires je berou odsud beze změny', () => {
+test('Pojmenované kotvy: jediný zdroj pro trámy i kabely, id jedinečná, polohy u kmene; kabely (Wires) je berou odsud beze změny', () => {
  const all = T.anchors(), ids = all.map(x => x.id); a.equal(new Set(ids).size, ids.length);
  a.equal(T.anchors('beam').length, 7 + TR.fixed().length); a.deepEqual(T.anchors('wire').map(x => x.id), ['anchor:main', 'anchor:west', 'anchor:far']);
  for (const x of all) { const t = T.tree(x.tree); a.ok(t, `${x.id} sedí na stromě`); const d = Math.hypot(x.pos[0] - x.at[0], x.pos[2] - x.at[1]);
@@ -111,7 +111,6 @@ test('Pojmenované kotvy: jediný zdroj pro trámy i kabely, id jedinečná, pol
  a.ok(T.anchors('beam', {d2: {bridgeWest: true, bridgeFar: true}}).some(x => x.id === 'beam:west-up'));
  // kopie: úprava výsledku nezmění zdroj
  const c = T.anchors('beam')[0]; c.pos[1] = 99; a.notEqual(T.anchor(c.id).pos[1], 99);
- const Bm = require('./beams.js'), W = require('./wires.js'), s = {day: 5, d2: {wheel: true, bridgeWest: true, bridgeFar: true, bridgeEast: true}};
- for (const x of Bm.anchors(s)) a.deepEqual(x.pos, T.anchor(x.id).pos);
+ const W = require('./wires.js'), s = {day: 5, d2: {wheel: true, bridgeWest: true, bridgeFar: true, bridgeEast: true}};
  for (const x of W.terminals(s).filter(t => t.kind === 'junction')) a.deepEqual(x.pos, T.anchor(x.id).pos);
 });

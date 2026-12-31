@@ -26,10 +26,10 @@ test('Nová hra / starý save bez komunity: ensure doplní prázdnou komunitu; p
  const st=K.status(s);a.equal(st.count,2);a.equal(st.capacity,2,'bez dalšího lůžka jen hráč a Marta');a.equal(st.free,0);a.equal(st.max,10);a.match(st.hint,/lůžk/i);
  const n=mk({beds:false});a.equal(K.status(n).capacity,0,'bez postelí není kapacita');
 });
-test('Lůžko je nábytek: Marta ho vyrobí, jde postavit na všechny nezahradní plošiny a ne na pěstební; nezavře cesty',()=>{
- a.ok(C.catalog.bed);a.match(C.catalog.bed.name,/Palanda/);a.ok(!C.catalog.bed.allowed.includes('garden'));a.ok(C.catalog.bed.allowed.includes('west'));a.ok(C.labels['make:bed']&&C.projects['make:bed']);
+test('Lůžko je nábytek: Marta ho vyrobí, jde postavit na kteroukoli plošinu včetně pěstební; nezavře cesty',()=>{
+ a.ok(C.catalog.bed);a.match(C.catalog.bed.name,/Palanda/);a.ok(C.fitsDeck('bed','garden'));a.ok(C.catalog.bed.allowed.includes('west'));a.ok(C.labels['make:bed']&&C.projects['make:bed']);
  const s=mk();s.inv.prkna=40;a.ok(C.assign(s,'make:bed'));a.ok(C.can(s,'make:bed'));
- give(s,'bed',3);a.match(C.checkFurniture(s,{op:'place',type:'bed',deck:'garden',col:0,row:0,rot:0}).reason,/nepatří/);
+ give(s,'bed',3);a.doesNotMatch(C.checkFurniture(s,{op:'place',type:'bed',deck:'garden',col:0,row:0,rot:0}).reason||'',/nepatří/);
  const fits={};for(const deck of ['workshop','marta','player','west','far'])fits[deck]=[...scan(s,'bed',deck,0),...scan(s,'bed',deck,1)].length;
  for(const deck of ['workshop','player','far'])a.ok(fits[deck]>0,'palanda se vejde na '+deck+' '+JSON.stringify(fits));
  for(const deck of ['marta','west'])a.ok(fits[deck]>=0,'zaplněná plošina palandu bez pádu odmítne');

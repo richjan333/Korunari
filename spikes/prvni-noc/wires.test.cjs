@@ -16,8 +16,8 @@ test('Dynamo: nalezne se u potoka až po sudu, dá dynamo + 30 m kabelu, jen jed
  const d4=mk({barrel:true});d4.day=3;a.equal(C.can(d4,'dynamo'),false,'odemčeno až od 4. dne');
  a.ok(C.sites.wheel&&C.sites.dynamo&&C.labels.wheel&&C.labels.dynamo);
 });
-test('Lampa: nábytek 1×1 za prkno + 2 hřebíky; vyrobit ji jde až když stojí kolo; patří na plošiny kromě pěstební',()=>{
- a.ok(C.catalog.lamp);a.deepEqual(C.catalog.lamp.cost,{prkna:1,hrebiky:2});a.ok(!C.catalog.lamp.allowed.includes('garden'));
+test('Lampa: nábytek 1×1 za prkno + 2 hřebíky; vyrobit ji jde až když stojí kolo; patří na kteroukoli plošinu',()=>{
+ a.ok(C.catalog.lamp);a.deepEqual(C.catalog.lamp.cost,{prkna:1,hrebiky:2});a.ok(C.fitsDeck('lamp','garden'));
  const s=mk();a.equal(C.can(s,'make:lamp'),false,'bez kola není co zapojit');withWheel(s);a.equal(C.can(s,'make:lamp'),true);
  s.inv.hrebiky=1;a.equal(C.can(s,'make:lamp'),false);a.match(C.labels['make:lamp'],/hřebík/i);
 });

@@ -6,7 +6,6 @@
  const C=isNode?require('./campaign.js'):window.Campaign,E=isNode?require('./energy.js'):window.Energy;
  const MAX_LEN=24,SAG=.06,SOURCE_POWER=3,LOAD_POWER=1,SOLAR_POWER=2,TURBINE_MAX=3,BATTERY_CAPACITY=120,BATTERY_RATE=2,WIND=[0,1,2,3,2,1,1,0,2,3],WIND_STEP=30;
  const PARTS={lamp:['load','Lampa',.55],solar:['source','Solární panel',.3],turbine:['source','Větrná turbína',1.35],battery:['battery','Baterie',.5]};
-const BL=isNode?require('./base-layout.js'):window.BaseLayout;
  const wires=s=>s.d2?.wires||[];
  // Mezikotvy = spojovací uzly (svorky na kmenech skutečných plošin, poloha z base-layout 'trunk'); nejsou ani zdroj, ani odběr.
  // dir = směr od osy kmene, kde svorka sedí; výška nad palubou plošiny. Dostupná, jen když plošina stojí.
@@ -17,7 +16,7 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
  // Svorka zdroje je na dynamu u kola; svorka lampy nad jejím tělem. Typ portu: zdroj 'out', lampa 'in'.
  function terminals(s){const d=s.d2,out=[];if(!d?.wheel)return out;
   const [x,,z]=C.sites.wheel;out.push({id:'wheel',kind:'source',port:'out',label:'Dynamo u kola',pos:[x+.05,.45,z]});
-  for(const deck of ['workshop','player','marta','west','far'])for(const v of C.furnitureView(s,deck)){const q=PARTS[v.type];if(q)out.push({id:v.type+':'+v.id,kind:q[0],port:q[0]==='source'?'out':q[0]==='load'?'in':'any',label:q[1],deck,type:v.type,pos:[v.x,v.y+q[2],v.z]});}
+  for(const deck of s.world&&s.world.platforms?s.world.platforms.map(p=>p.id):['workshop','player','marta','west','far'])for(const v of C.furnitureView(s,deck)){const q=PARTS[v.type];if(q)out.push({id:v.type+':'+v.id,kind:q[0],port:q[0]==='source'?'out':q[0]==='load'?'in':'any',label:q[1],deck,type:v.type,pos:[v.x,v.y+q[2],v.z]});}
   out.push(...anchors(s));return out;}
  const byId=(s,id)=>terminals(s).find(t=>t.id===id);
  // Křivka: kvadratický oblouk s průvěsem úměrným délce; body i délka vznikají stejným výpočtem (náhled = výsledek).
@@ -36,7 +35,6 @@ const BL=isNode?require('./base-layout.js'):window.BaseLayout;
   if(!portsOk(A,B))return {ok:false,reason:'Zdroj nejde spojit se zdrojem.'};
   if(wires(s).some(w=>(w.a===A.id&&w.b===B.id)||(w.a===B.id&&w.b===A.id)))return {ok:false,reason:'Tyto svorky už spojuje kabel.'};
   const c=curve(A.pos,B.pos),cost=Math.ceil(c.length-1e-9),res={ok:true,length:c.length,cost,points:c.points,a:A.id,b:B.id};
-  const U=isNode?require('./upper-build.js'):window.UpperBuild;if(U?.present(s)&&curve(A.pos,B.pos,64).points.some(U.pointConflict))return {...res,ok:false,reason:'Kabel by křížil horní žebřík nebo plošinu.'};
   if(c.length>MAX_LEN)return {...res,ok:false,reason:`Kabel by byl delší než ${MAX_LEN} m (${c.length.toFixed(1)} m). Dej lampu blíž nebo veď kabel přes jinou lampu.`};
   const have=s.inv?.kabel||0;if(have<cost)return {...res,ok:false,reason:`Chybí ${cost-have} m kabelu (potřeba ${cost} m, máš ${have} m).`};
   return res;}

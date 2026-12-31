@@ -57,7 +57,7 @@
  const byId = id => CANDIDATES.find(c => c.id === id) || null;
  const countOf = (n, d = 0) => Number.isFinite(n) ? n : d;
  const phase = s => /(day|night|rest)$/.exec(s.stage2 || '')?.[1];
- const SLOTS = 2, bedItems = s => (s.d2?.furnishing?.items || []).filter(i => i.type === 'bed');
+ const SLOTS = 2, bedItems = s => s?.world ? (s.world.items || []).filter(i => i.type === 'bed').map(i => ({...i, deck: i.pl})) : (s.d2?.furnishing?.items || []).filter(i => i.type === 'bed');
  const bedSlots = s => bedItems(s).flatMap(i => Array.from({length: SLOTS}, (_, k) => ({id: i.id + '#' + k, item: i.id, deck: i.deck, slot: k})));
  const holderOfItem = (s, itemId) => ensure(s).members.find(m => typeof m.bed === 'string' && m.bed.split('#')[0] === itemId) || null;
  function fresh() { return {members: [], visitor: null, declined: {}, nextArrival: FIRST_DAY, arrivals: 0, morningMsg: []}; }
@@ -70,7 +70,7 @@
   const hint = full ? 'Komunita je plná: víc než 10 lidí se na základnu nevejde.'
    : !d.beds ? 'Zatím nemáte postele. Nejdřív je postaví Marta.'
    : free > 0 ? 'Máte volné lůžko, můžeš přijmout dalšího člověka.'
-   : 'Nové místo: požádej Martu o výrobu „Palandy“ (5 prken, 2 lůžka) a postav ji v „Navrhnout plošinu“ (ne na pěstební).';
+   : 'Nové místo: požádej Martu o výrobu „Palandy“ (5 prken, 2 lůžka) a postav ji v „Navrhnout plošinu“ na kterékoli plošině.';
   return {count, capacity: cap, max: MAX, free, full, members: c.members.length, hint}; }
  // Hunger counts consecutive unfed days; mood is a 0–100 score, initially 50.
  const moodOf = (s,id) => {const n=s.d2?.community?.foodMood?.[id];return Number.isFinite(n)?Math.max(0,Math.min(100,n)):50;};
@@ -155,6 +155,9 @@
   const people=[...(d.marta?.here?[{id:'marta',actor:d.marta}]:[]),...c.members.map(actor=>({id:actor.id,actor}))];
   for(const {id,actor} of people){const served=c.foodServed?.[id]===s.day;c.foodHunger[id]=served?0:(c.foodHunger[id]||0)+1;
    c.foodMood ||= {};c.foodMood[id]=Math.max(0,Math.min(100,moodOf(s,id)+(served?5:-10)));
+  // Odchod odlož, dokud Jirka nesloží skutečný náklad nebo nedokončí spoj.
+  if(id==='jirka'&&(actor.plankCargo||actor.plankTransit))continue;
+  if(id==='jirka'&&c.foodHunger[id]>=FOOD_LEAVE_DAYS&&d.plankDelivery?.status==='reserved')delete d.plankDelivery;
    if(c.foodHunger[id]>=FOOD_LEAVE_DAYS){releaseFood(s,id);departed.push(id);if(!c.foodAbsent.includes(id))c.foodAbsent.push(id);if(id==='marta'){d.marta.here=false;if(d.job?.actor==='marta')d.job=null;}else {if(Number.isInteger(actor.carry)&&actor.carry>0)d.stock=(d.stock||0)+actor.carry;releaseHaul(d,actor);const meal=savedMeal(actor.meal);if(meal?.carrying){c.foodPending ||= {};c.foodPending[id]=meal;}c.members.splice(c.members.indexOf(actor),1);}}
   }return {departed}; }
  // available is a forecast of physically available portions, not a consumption.
@@ -171,14 +174,6 @@
   for (const m of Array.isArray(raw?.members) ? raw.members : []) { if (!m || !byId(m.id) || c.members.some(x => x.id === m.id) || c.members.length >= MAX_MEMBERS) continue;
    const bed = typeof m.bed === 'string' && beds.has(m.bed) && !used.has(m.bed) ? m.bed : null; if (bed) used.add(bed);
    const member={id: m.id, bed, joined: countOf(m.joined, 0), x: countOf(m.x), y: countOf(m.y), z: countOf(m.z), level: Number.isInteger(m.level) ? m.level : 0, heading: countOf(m.heading), moving: false, pose: 'idle', link: null};
-  // Souřadnice konců a průvěs obnoví TreeDecks až po kontrole uložených palub.
-  const link=m.link;
-  if(/^tree:p[1-9]\d*$/.test(link?.bridge)&&Number.isFinite(link.t)&&link.t>=0&&link.t<=1&&Number.isInteger(link.level))
-   member.link={bridge:link.bridge,level:link.level,t:link.t,duration:link.duration};
-  const R=typeof module!=='undefined'?require('./npc-bridge-routes.js'):window.NpcBridgeRoutes;
-  if(m.bridge!=null){if(R?.validState(m.bridge)){const b=m.bridge;member.bridge={v:b.v,id:b.id,dir:b.dir,d:b.d,len:b.len,a:{level:b.a.level,pos:b.a.pos.slice()},b:{level:b.b.level,pos:b.b.pos.slice()}};}else member.bridgeDamaged=true;}
-  if(Number.isInteger(m.bridgeDay)&&m.bridgeDay>=0&&m.bridgeDay<=s.day)member.bridgeDay=m.bridgeDay;
-  const v=m.bridgeVisit;if(v&&typeof v.id==='string'&&Number.isInteger(v.home)&&['approach','out','wait','back'].includes(v.phase)&&Number.isInteger(v.day)&&v.day>=0&&v.day<=s.day)member.bridgeVisit={id:v.id,home:v.home,phase:v.phase,day:v.day,wait:Number.isFinite(v.wait)?Math.max(0,Math.min(v.wait,2)):0};
   if(Number.isInteger(m.carry)&&m.carry>=0&&m.carry<=2&&m.carry>0)member.carry=m.carry; // náklad klád v rukou (member-work.js)
   const meal=savedMeal(m.meal);if(meal)member.meal=meal;
   const hl=m.haul;if(hl&&typeof hl==='object'&&typeof hl.id==='string'&&/^o\d{1,6}$/.test(hl.id)&&typeof hl.type==='string'&&hl.type.length<=24)member.haul={id:hl.id,type:hl.type}; // nesený hotový kus nábytku (campaign.js haulReconcile ho po načtení ověří)

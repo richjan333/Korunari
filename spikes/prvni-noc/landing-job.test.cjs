@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict'),C=require('./campaign.js');
+function state(){return {day:4,stage2:'d4day',zdravi:100,sytost:80,inv:{klady:0,prkna:2,konzervy:0,brambory:0,hrebiky:0,soucastky:0},d2:{...C.fresh(),clock:1,deck2:true,beds:true,saw:true,shelf1:false,shelf2:true,martaStool:true,martaChest:true,tarp:true,marta:{here:true,level:2},store:{}}};}
+test('pending landing cancels near-complete Marta job without spending and leaves queue for physical rescheduling',()=>{let s=state();a.ok(C.assign(s,'shelf1'));a.ok(C.beginMarta(s,'shelf1'));s.d2.job.time=s.d2.job.duration-.01;s.d2.marta.ladderLanding={level:2,end:[0,0,0]};s=JSON.parse(JSON.stringify(s));C.tick(s,2,true);a.equal(s.d2.shelf1,false);a.equal(s.inv.prkna,2);a.equal(s.d2.job,null);a.deepEqual(s.d2.queue,['shelf1']);a.match(C.queueStatus(s)[0].status,/žebřík/i);delete s.d2.marta.ladderLanding;a.equal(C.martaProject(s),'shelf1');});
