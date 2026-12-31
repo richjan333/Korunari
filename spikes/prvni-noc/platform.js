@@ -880,6 +880,13 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   const box=s.d2.store[sh.id],item=mealItems.find(k=>box[k]>0);
   if(!item||!Com.foodServe(s,m.id))return false;box[item]--;Object.assign(m.meal,{phase:'eat',carrying:true,standing:true,t:0,wait:0});
   say2(m.id==='marta'?'Marta':Com.byId(m.id).name,'Přes nábytek se k regálu nedostanu. Podejte mi to, prosím. A nechte tu uličku.',7000);return true;}
+ // Volná místa paluby rozdělí na souvislé části; vrátí nejbližší bod části u regálu, jinak té největší.
+ function openSpot(here,dk,boxes,trees){const N=window.NpcIdle,[l,b,r,f]=dk.rect,S=.2,ok=(p,q)=>N.safePath(p,q,dk.rect,boxes,trees),pts=[];
+  for(let x=l+.24;x<=r-.24;x+=S)for(let z=b+.24;z<=f-.24;z+=S)if(ok([x,z],[x,z]))pts.push([x,z]);
+  const shelves=foodShelves(s).filter(q=>q.deck===dk.id).map(q=>q.kind==='fixed'?q.at:(v=>v&&[v.x,v.z])(C.furnitureView(s,dk.id).find(v=>v.id===q.id))).filter(Boolean),left=new Set(pts);let best=null;
+  while(left.size){const part=[],todo=[left.values().next().value];left.delete(todo[0]);while(todo.length){const p=todo.pop();part.push(p);for(const q of [...left])if(Math.hypot(p[0]-q[0],p[1]-q[1])<S*1.5&&ok(p,q)){left.delete(q);todo.push(q);}}
+   const score=part.length+(part.some(p=>shelves.some(h=>Math.hypot(p[0]-h[0],p[1]-h[1])<1.3))?1e4:0);if(!best||score>best.score)best={score,part};}
+  return best&&best.part.sort((p,q)=>Math.hypot(p[0]-here[0],p[1]-here[1])-Math.hypot(q[0]-here[0],q[1]-here[1]))[0];}
  function updateMeal(m,dt){if(m===s.d2.marta)m.id='marta';if(!window.NpcMeal||!Com||atNight()||s.day<Com.FIRST_DAY||s.d2dead||m.pose==='sleep'||Array.isArray(m.idleWake)||m.bridge||m.bridgeVisit||m.haul||m.carry||s.d2.foodWork?.[m.id]?.cargo||s.d2.job?.actor===m.id||(m.id==='marta'&&(s.d2.talking||m.carryBed||m.tour))||(dlgState&&dlgState.id===m.id))return false;
   const c=Com.ensure(s);if(c.foodServed?.[m.id]===s.day&&!m.meal?.carrying)return false;
   if(!m.meal||m.meal.phase==='done'){if(!mealStock())return false;NpcMeal.start(m);}
@@ -924,11 +931,13 @@ ${tdMarta?'':`${built?`<h3>Postavené plošiny na stromech</h3>${built}`:''}<p c
   if(N&&N.escape&&m.pose!=='sleep'&&!Array.isArray(m.idleWake)&&!N.safePath(here,here,bv.deck.rect,boxes,trees)){m.idleTarget=null;m.pose='idle';const e=N.escape(here,bv.deck.rect,boxes,trees);if(e){const dx=e.to[0]-m.x,dz=e.to[1]-m.z,dd=Math.hypot(dx,dz),st=Math.min(dd,(fast?2.45:1.2)*dt);if(dd>1e-6){m.x+=dx/dd*st;m.z+=dz/dd*st;m.heading=Math.atan2(dx,dz);m.moving=true;}else m.moving=false;}else m.moving=false;return;}
   if(window.NpcBridgeVisit){m.bridgeDelay=(m.bridgeDelay??(15+(m.idleIndex||0)%7))-dt;if(m.bridgeDelay<=0&&NpcBridgeVisit.tick(s,m,memberBridgeContext(m),dt))return;}
   // Spánek končí uvnitř vlastní palandy. Povol jen odchod z ní; všechny ostatní překážky a cílový bod stále kontroluj.
-  if(m.pose==='sleep'){m.idleWake=[];m.idleWakeRetry=0;m.idleTarget=null;}
+  if(m.pose==='sleep'){m.idleWake=[];m.idleWakeRetry=0;m.idleWakeFails=0;delete m.idleClimb;m.idleTarget=null;}
+  // Odříznutá postel: po třech marných pokusech přeleze pelest na volné místo (jinak by vstával navždy a nejedl ani nepracoval).
+  if(m.idleClimb){m.pose='idle';if(moveToward(m,[m.idleClimb[0],bv.view.y,m.idleClimb[1]],dt,fast?2.45:1.2)){delete m.idleClimb;delete m.idleWake;m.idleWakeFails=0;}return;}
   // Palanda může být blízko další překážky: běžná cesta začíná uvnitř její bezpečnostní rezervy a nikdy neprojde. Bezpečná záchrana umí opustit všechny počáteční překážky bez průchodu novou.
   if(Array.isArray(m.idleWake)&&N?.escape&&!safe(here)&&N.escape(here,bv.deck.rect,boxes,trees)){delete m.idleWake;m.pose='idle';m.moving=false;return;}
   if(Array.isArray(m.idleWake)&&N){if(safe(here))delete m.idleWake;else{const other=memberObstacles(bv.deck,bv.view.id),valid=p=>p&&N.safePath(p,p,bv.deck.rect,boxes,trees)&&N.safePath(here,p,bv.deck.rect,other,trees);let target=m.idleWake.length===2?m.idleWake:null;
-   if(!valid(target)){if((m.idleWakeRetry||0)>0){m.idleWakeRetry=Math.max(0,m.idleWakeRetry-dt);m.moving=false;m.pose='idle';return;}const pts=[[bv.view.site[0],bv.view.site[2]]];for(let x=l+.25;x<=r-.25;x+=.25)for(let z=b+.25;z<=f-.25;z+=.25)pts.push([x,z]);pts.sort((a,b)=>Math.hypot(a[0]-m.x,a[1]-m.z)-Math.hypot(b[0]-m.x,b[1]-m.z));target=pts.find(valid)||null;m.idleWake=target||[];if(!target)m.idleWakeRetry=1;}
+   if(!valid(target)){if((m.idleWakeRetry||0)>0){m.idleWakeRetry=Math.max(0,m.idleWakeRetry-dt);m.moving=false;m.pose='idle';return;}const pts=[[bv.view.site[0],bv.view.site[2]]];for(let x=l+.25;x<=r-.25;x+=.25)for(let z=b+.25;z<=f-.25;z+=.25)pts.push([x,z]);pts.sort((a,b)=>Math.hypot(a[0]-m.x,a[1]-m.z)-Math.hypot(b[0]-m.x,b[1]-m.z));target=pts.find(valid)||null;m.idleWake=target||[];if(!target){m.idleWakeRetry=1;m.idleWakeFails=(m.idleWakeFails||0)+1;if(m.idleWakeFails>=3){const out=openSpot(here,bv.deck,boxes,trees);if(out){m.idleClimb=out;return;}}}}
    if(target)moveToward(m,[target[0],bv.view.y,target[1]],dt,fast?2.45:1.2);else m.moving=false;m.pose='idle';return;}}
   if(m.idleTarget&&!safe(m.idleTarget))m.idleTarget=null;
   if(!m.idleTarget){const pts=[];for(let x=l+.4;x<=r-.4;x+=.5)for(let z=b+.4;z<=f-.4;z+=.5)if(Math.hypot(x-m.x,z-m.z)>.65)pts.push([x,z]);
