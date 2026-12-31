@@ -21,7 +21,7 @@
  function take(s, id, packLoad, cap) { const x = list(s).find(q => q.id === id); if (!x) return {ok: false, reason: 'Tady už nic není.'};
   const inv = s.inv || (s.inv = {}); if (packLoad && packLoad({...inv, srot: (inv.srot || 0) + x.n}) > cap + 1e-9) return {ok: false, reason: 'Batoh je plný. Šrot je těžký, nejdřív něco ulož do regálu.'};
   inv.srot = (inv.srot || 0) + x.n; x.taken = true; const t = TEXTS[hash(s.day * 7 + id.length + x.n + Number(id.slice(1))) % TEXTS.length];
-  return {ok: true, n: x.n, text: `${t} Beru ${x.n === 1 ? 'jeden kus šrotu' : 'dva kusy šrotu'}. Ze tří kusů se dá udělat ohniště.`}; }
+  return {ok: true, n: x.n, text: `${t} Beru ${x.n === 1 ? 'jeden kus šrotu' : 'dva kusy šrotu'}. Máš ${inv.srot}. Ze tří kusů je ohniště, hodí se i na solární panel a turbínu.`}; }
  function migrate(d, day) { const j = d && d.junk; if (!j) return; if (!(Number.isInteger(j.day) && j.day <= day && Array.isArray(j.spots))) { delete d.junk; return; }
   j.spots = j.spots.filter(x => x && typeof x.id === 'string' && Number.isFinite(x.x) && Number.isFinite(x.z) && (x.n === 1 || x.n === 2)).map(x => ({id: x.id, x: x.x, z: x.z, n: x.n, taken: x.taken === true})); }
  const api = {DAY, PER_DAY, W, SPOTS, ensure, list, take, migrate};

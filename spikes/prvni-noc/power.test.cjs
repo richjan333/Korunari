@@ -9,9 +9,9 @@ const place=(s,type,deck='workshop',skip=0)=>{const st=s.d2.furnishing.stock;st[
 const conn=(s,x,y)=>{const r=W.apply(s,{op:'connect',a:x,b:y});if(!r.ok)throw new Error(r.reason);return r;};
 const night=s=>{s.stage2='d5night';return s;},day=s=>{s.stage2='d5day';return s;};
 test('Katalog a výroba: solární panel, větrná turbína a baterie mají ceny, patří na kteroukoli plošinu a jdou vyrobit až po vodním kole',()=>{
- for(const [t,cost] of [['solar',{prkna:1,soucastky:2}],['turbine',{prkna:2,hrebiky:3,soucastky:3}],['battery',{prkna:1,hrebiky:2,soucastky:2}]]){
+ for(const [t,cost] of [['solar',{prkna:1,srot:1,soucastky:2}],['turbine',{prkna:2,srot:2,hrebiky:3,soucastky:3}],['battery',{prkna:1,hrebiky:2,soucastky:2}]]){
   a.ok(C.catalog[t],t);a.deepEqual(C.catalog[t].cost,cost);a.ok(C.fitsDeck(t,'garden'));a.equal(C.catalog[t].requires,'wheel');a.ok(C.labels['make:'+t]);
-  const s=mk({},{soucastky:9});a.equal(C.can(s,'make:'+t),true);s.d2.wheel=false;a.equal(C.can(s,'make:'+t),false,'bez kola ne');const p=mk({},{soucastky:1});a.equal(C.can(p,'make:'+t),false,'chybí součástky');}
+  const s=mk({},{soucastky:9,srot:2});a.equal(C.can(s,'make:'+t),true);s.d2.wheel=false;a.equal(C.can(s,'make:'+t),false,'bez kola ne');const p=mk({},{soucastky:1,srot:2});a.equal(C.can(p,'make:'+t),false,'chybí součástky');}
  a.match(C.labels['make:solar'],/součástk/i);
 });
 test('Součástky jsou konečný, skutečně získatelný zdroj: jedna výprava k vraku, jen po vodním kole, jen jednou, 8 kusů',()=>{

@@ -56,8 +56,8 @@ test('Katalog: názvy, ceny, půdorysy, povolené plošiny a účinky',()=>{cons
   ['bed','Palanda',{prkna:5},[1,3],ALL,'sleep'],
   ['arcbench','Lavice kolem kmene',{prkna:4},[3,3],ALL,'rest'],
   ['lamp','Elektrická lampa',{prkna:1,hrebiky:2},[1,1],ALL,'light'],
-  ['solar','Solární panel',{prkna:1,soucastky:2},[2,1],ALL,'power'],
-  ['turbine','Větrná turbína',{prkna:2,hrebiky:3,soucastky:3},[1,1],ALL,'power'],
+  ['solar','Solární panel',{prkna:1,srot:1,soucastky:2},[2,1],ALL,'power'],
+  ['turbine','Větrná turbína',{prkna:2,srot:2,hrebiky:3,soucastky:3},[1,1],ALL,'power'],
   ['battery','Baterie',{prkna:1,hrebiky:2,soucastky:2},[1,1],ALL,'power'],
   ['fire','Ohniště',{srot:3},[2,2],ALL,'fire'],
   ['planter','Záhonek',{prkna:2},[2,1],['garden'],'crop']]);

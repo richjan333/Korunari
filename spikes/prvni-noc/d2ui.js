@@ -6,7 +6,7 @@
  let card = null, bubble = null, timer = 0, last = '', speech = null;
  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
  // Položky s třetím prvkem true se ukazují jen tehdy, když je hráč má (aby karta na mobilu nerostla).
- const items = [['klady', 'Klády'], ['prkna', 'Prkna'], ['konzervy', 'Konzervy'], ['brambory', 'Brambory'], ['pecene', 'Pečené brambory', true], ['voda', 'Voda', true], ['osivo', 'Osivo', true], ['hrebiky', 'Hřebíky', true], ['plachty', 'Plachty', true], ['kabel', 'Kabel (m)', true], ['soucastky', 'Součástky', true], ['dynamo', 'Dynamo', true]];
+ const items = [['klady', 'Klády'], ['prkna', 'Prkna'], ['konzervy', 'Konzervy'], ['brambory', 'Brambory'], ['pecene', 'Pečené brambory', true], ['voda', 'Voda', true], ['osivo', 'Osivo', true], ['hrebiky', 'Hřebíky', true], ['srot', 'Šrot', true], ['plachty', 'Plachty', true], ['kabel', 'Kabel (m)', true], ['soucastky', 'Součástky', true], ['dynamo', 'Dynamo', true]];
  // ---------- zásoby základny: stálý souhrn v kartě + rozkliknutelný detail (#stocks); data dodává stocks.js, tady jen vykreslení ----------
  let panel = null, toggle = null;
  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));

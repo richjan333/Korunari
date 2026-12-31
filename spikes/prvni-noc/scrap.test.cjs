@@ -25,7 +25,7 @@ test('Přesná ekonomika: žádný zdroj mimo tabulku, cena = sytost, denní lim
 test('Denní obnova: nový den = všechna místa znovu, předchozí den nic nenasčítá; 20 dní deterministicky, součty odpovídají tabulce',()=>{
  const s=mk(5);let total={hrebiky:0,soucastky:0,plachty:0},banked=0; // FIXTURE: hřebíky se každý den odloží do regálu (batoh má strop 3 kg)
  for(let day=5;day<25;day++){s.day=day;s.stage2=`d${day}day`;s.sytost=100;for(const x of S.SITES){const r=S.apply(s,x.id);a.ok(r.ok,`${day}/${x.id}`);const L=S.lootFor(x.id,day);for(const k of Object.keys(total))total[k]+=L[k]||0;}
-  a.ok(S.status(s).every(x=>x.done));a.equal(S.apply(s,'far').ok,false);banked+=s.inv.hrebiky;s.inv.hrebiky=0;}
+  a.ok(S.status(s).every(x=>x.done));a.equal(S.apply(s,'far').ok,false);banked+=s.inv.hrebiky;s.inv.hrebiky=0;s.inv.srot=0;}
  a.equal(banked,total.hrebiky);a.equal(s.inv.soucastky||0,total.soucastky);a.equal(s.inv.plachty||0,total.plachty);
  a.ok(total.hrebiky>=20*7&&total.hrebiky<=20*12,'hřebíky '+total.hrebiky);a.ok(total.soucastky>=3&&total.soucastky<=10,'součástky '+total.soucastky);a.ok(total.plachty>=22&&total.plachty<=25,'plachty '+total.plachty);
  const x=mk(7),y=mk(7);S.apply(x,'far');S.apply(y,'far');a.deepEqual(x.inv,y.inv,'deterministické podle dne');

@@ -43,8 +43,8 @@
   martaCot: {name: 'Martina postel', cost: {}, cells: [1, 2], effect: 'sleep', sleeps: 1, discovery: true, owner: 'marta'},
   playerCot: {name: 'Tvoje postel', cost: {}, cells: [1, 2], effect: 'sleep', sleeps: 1, discovery: true, owner: 'player'},
   lamp: {name: 'Elektrická lampa', cost: {prkna: 1, hrebiky: 2}, cells: [1, 1], effect: 'light', requires: 'wheel'},
-  solar: {name: 'Solární panel', cost: {prkna: 1, soucastky: 2}, cells: [2, 1], effect: 'power', requires: 'wheel'},
-  turbine: {name: 'Větrná turbína', cost: {prkna: 2, hrebiky: 3, soucastky: 3}, cells: [1, 1], effect: 'power', requires: 'wheel'},
+  solar: {name: 'Solární panel', cost: {prkna: 1, srot: 1, soucastky: 2}, cells: [2, 1], effect: 'power', requires: 'wheel'},
+  turbine: {name: 'Větrná turbína', cost: {prkna: 2, srot: 2, hrebiky: 3, soucastky: 3}, cells: [1, 1], effect: 'power', requires: 'wheel'},
   battery: {name: 'Baterie', cost: {prkna: 1, hrebiky: 2, soucastky: 2}, cells: [1, 1], effect: 'power', requires: 'wheel'}
  };
  for (const [type, name, price] of [['crate', 'Dřevěná bedýnka', 2], ['stool', 'Nízká stolička', 2], ['rack', 'Věšák na oblečení', 2], ['boxseat', 'Truhla na sezení', 3],

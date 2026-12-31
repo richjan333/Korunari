@@ -20,8 +20,8 @@
    bed:{type:'bed',name:'Palanda',cost:{prkna:5},cells:[1,3],allowed:everywhere,effect:'sleep'},
    arcbench:{type:'arcbench',name:'Lavice kolem kmene',cost:{prkna:4},cells:[3,3],shape:[[2,0],[2,1],[2,2],[0,2],[1,2]],hugsTrunk:true,allowed:everywhere,effect:'rest'},
    lamp:{type:'lamp',name:'Elektrická lampa',cost:{prkna:1,hrebiky:2},cells:[1,1],allowed:everywhere,effect:'light',requires:'wheel'},
-   solar:{type:'solar',name:'Solární panel',cost:{prkna:1,soucastky:2},cells:[2,1],allowed:everywhere,effect:'power',requires:'wheel'},
-   turbine:{type:'turbine',name:'Větrná turbína',cost:{prkna:2,hrebiky:3,soucastky:3},cells:[1,1],allowed:everywhere,effect:'power',requires:'wheel'},
+   solar:{type:'solar',name:'Solární panel',cost:{prkna:1,srot:1,soucastky:2},cells:[2,1],allowed:everywhere,effect:'power',requires:'wheel'},
+   turbine:{type:'turbine',name:'Větrná turbína',cost:{prkna:2,srot:2,hrebiky:3,soucastky:3},cells:[1,1],allowed:everywhere,effect:'power',requires:'wheel'},
    battery:{type:'battery',name:'Baterie',cost:{prkna:1,hrebiky:2,soucastky:2},cells:[1,1],allowed:everywhere,effect:'power',requires:'wheel'},
    fire:{type:'fire',name:'Ohniště',cost:{srot:3},cells:[2,2],allowed:everywhere,effect:'fire'}, // ze šrotu z lesa (forest-junk.js)
    planter:{type:'planter',name:'Záhonek',cost:{prkna:2},cells:[2,1],allowed:['garden'],effect:'crop'}
@@ -131,7 +131,7 @@
  sites.install=[saw[0],decks.workshop.y,saw[1]];labels.install='Instalovat objednaný nábytek';
  for(const [k,item] of Object.entries(makes)){
   builds[k]=1.7;sites[k]=[saw[0],decks.workshop.y,saw[1]];
-  labels[k]=`Vyrobit: ${item.name} (${[item.cost.prkna&&`${item.cost.prkna} ${item.cost.prkna===1?'prkno':'prkna'}`,item.cost.klady&&'1 kláda',item.cost.hrebiky&&`${item.cost.hrebiky} hřebíky`,item.cost.soucastky&&`${item.cost.soucastky} součástky`].filter(Boolean).join(' + ')})`;
+  labels[k]=`Vyrobit: ${item.name} (${[item.cost.prkna&&`${item.cost.prkna} ${item.cost.prkna===1?'prkno':'prkna'}`,item.cost.klady&&'1 kláda',item.cost.srot&&`${item.cost.srot} ${item.cost.srot===1?'kus':'kusy'} šrotu`,item.cost.hrebiky&&`${item.cost.hrebiky} hřebíky`,item.cost.soucastky&&`${item.cost.soucastky} součástky`].filter(Boolean).join(' + ')})`;
  }
  // Aliasy nejsou další projekty; sites musí starý cíl zachovat i při kopii přes {...C.sites}.
  for(const [old,k] of [['gardenDeck','bridgeEast'],['make:planter','garden']])for(const map of [sites,labels,builds,projects,martaNames])
@@ -273,7 +273,7 @@
  // Pravidla: Marta z regálu čerpá JEN na zakázky, které jí zadal hráč (fronta, objednávky nábytku); vlastní osobní stavby a automatické střechy sahají jen do batohu.
  // Patří jí regál u Marty (shelf2) a vyrobené regály stojící na Martině plošině. Regál v dílně je mimo tento obecný fond.
  // Pořadí odečtu: nejdřív regál u Marty, zbytek z batohu. Hráč staví vlastní stavby pořád jen z toho, co nese.
- const POOL=['prkna','klady','hrebiky'];
+ const POOL=['prkna','klady','hrebiky','srot'];
  const martaShelves=s=>{const d=s?.d2,out=[];if(!d)return out;if(d.shelf2)out.push({id:'shelf2',name:'regálu u Marty'});
   for(const it of d.furnishing?.items||[])if(it?.type==='shelf'&&it.deck==='marta'&&shelfOk(s,it.id))out.push({id:it.id,name:'regálu na Martině plošině'});return out;};
  function martaPool(s,k){const out=[];if(!POOL.includes(k))return out;for(const sh of martaShelves(s)){const n=countOf(s.d2.store?.[sh.id]?.[k]);if(n>0)out.push({id:sh.id,name:sh.name,n});}return out;}
@@ -303,7 +303,7 @@
  // Zdroje pro doplnění; plachty/hřebíky/součástky jsou konečné nebo vzácné, takže hráč musí vědět, kde je hledat.
  function sourceHint(s,k){const d=s.d2||{};
   switch(k){
-   case 'srot':return 'šrot leží každý den na dvou místech v lese (od 3. dne), vyhazují ho tam zahrádkáři; v nabídce Ukázat cestu vyber „Šrot v lese“';
+   case 'srot':return 'šrot leží každý den na dvou místech v lese (od 3. dne), vyhazují ho tam zahrádkáři, další je na vracích u cesty; v nabídce Ukázat cestu vyber „Šrot v lese“';
    case 'plachty':return s.day>=3?'plachtu najdeš u rezavého plotu u cesty jihozápadně od základny (1× denně), další jsou v lesní kůlně'+(d.shed?'':' (výprava od 5. dne)'):'plachty se dají hledat od 3. dne u rezavého plotu u cesty';
    case 'hrebiky':return s.day>=3?'hřebíky najdeš u rezavého plotu po cestě jihozápadně od základny':'hřebíky najdeš od 3. dne u rezavého plotu po cestě jihozápadně od základny';
    case 'soucastky':return d.salvaged?'součástky padají na šrotu u cesty ke kůlně':'součástky jsou v rozbité dodávce nebo na šrotu u cesty';
@@ -625,10 +625,10 @@ function deckFor(s,id){
  // ---------- regály: seznam, obsah a podoba (zásoby v regálu → kusy na polici) ----------
  const countOf=v=>Number.isInteger(v)&&v>0?v:0;
  function shelfContents(s,id){const st=s?.d2?.store?.[id]||{},out={konzervy:countOf(st.konzervy),brambory:countOf(st.brambory),osivo:countOf(st.osivo),hrebiky:countOf(st.hrebiky),prkna:countOf(st.prkna),klady:countOf(st.klady)},pecene=countOf(st.pecene);
-  const korinky=countOf(st.korinky),maso=countOf(st.maso);
-  return {...out,...(pecene?{pecene}:{}),...(korinky?{korinky}:{}),...(maso?{maso}:{}),total:out.konzervy+out.brambory+pecene+korinky+maso+out.osivo+out.hrebiky+out.prkna+out.klady};}
+  const korinky=countOf(st.korinky),maso=countOf(st.maso),srot=countOf(st.srot);
+  return {...out,...(pecene?{pecene}:{}),...(korinky?{korinky}:{}),...(maso?{maso}:{}),...(srot?{srot}:{}),total:out.konzervy+out.brambory+pecene+korinky+maso+out.osivo+out.hrebiky+out.prkna+out.klady+srot};}
  // Konzervy po jedné (max 9), bedny brambor po 3 (max 3), pytlíky osiva po 2 (max 3), krabičky hřebíků po 6 (max 2), prkna po 4 (hromádka, max 6), klády po 2 (špalky, max 4).
- const shelfVisual=c=>({cans:Math.min(9,countOf(c?.konzervy)),crates:Math.min(3,Math.ceil((countOf(c?.brambory)+countOf(c?.pecene)+countOf(c?.korinky)+countOf(c?.maso))/3)),seeds:Math.min(3,Math.ceil(countOf(c?.osivo)/2)),nails:Math.min(2,Math.ceil(countOf(c?.hrebiky)/6)),planks:Math.min(6,Math.ceil(countOf(c?.prkna)/4)),logs:Math.min(4,Math.ceil(countOf(c?.klady)/2))});
+ const shelfVisual=c=>({cans:Math.min(9,countOf(c?.konzervy)),crates:Math.min(3,Math.ceil((countOf(c?.brambory)+countOf(c?.pecene)+countOf(c?.korinky)+countOf(c?.maso))/3)),seeds:Math.min(3,Math.ceil(countOf(c?.osivo)/2)),nails:Math.min(2,Math.ceil(countOf(c?.hrebiky)/6)),planks:Math.min(6,Math.ceil(countOf(c?.prkna)/4)),logs:Math.min(4,Math.ceil(countOf(c?.klady)/2)),scrap:Math.min(3,Math.ceil(countOf(c?.srot)/2))});
  function shelves(s){const d=s?.d2,out=[];if(!d)return out;
   if(s.world){const W=WGx();return W.items(s).filter(i=>i.type==='shelf').map(i=>{const v=PLx().get(s,i.pl);if(!v)return null;const at=W.centre(v,i);
    return i.fix?{id:i.fix,kind:'fixed',deck:i.pl,at,rot:i.rot|0,movable:true,item:i.id}:{id:i.id,kind:'crafted',deck:i.pl,col:i.col,row:i.row,rot:i.rot|0,movable:true};}).filter(Boolean);}

@@ -26,7 +26,7 @@ test('Vizuál: prkna jako hromádka (max 6, po 4), klády jako špalky (max 4, p
  const v=(p,k)=>C.shelfVisual({prkna:p,klady:k});
  a.deepEqual([v(0,0).planks,v(0,0).logs],[0,0]);a.deepEqual([v(1,1).planks,v(1,1).logs],[1,1]);
  a.equal(v(4,0).planks,1);a.equal(v(5,0).planks,2);a.equal(v(99,0).planks,6);a.equal(v(0,3).logs,2);a.equal(v(0,99).logs,4);
- a.deepEqual(C.shelfVisual({konzervy:9,brambory:3,osivo:2,hrebiky:6,prkna:8,klady:2}),{cans:9,crates:1,seeds:1,nails:1,planks:2,logs:1});
+ a.deepEqual(C.shelfVisual({konzervy:9,brambory:3,osivo:2,hrebiky:6,prkna:8,klady:2}),{cans:9,crates:1,seeds:1,nails:1,planks:2,logs:1,scrap:0});
 });
 test('Neplatné množství prkna/klád v savu se při migraci vyčistí (starý save bez nich funguje)',()=>{
  const s=mk();s.d2.store={shelf1:{konzervy:2,prkna:-3,klady:1.5},f1:{prkna:5}};C.migrate(s);

@@ -54,12 +54,12 @@ test('Seznam všech regálů: původní i vyrobené; každý jde přesunout a dr
 });
 test('Obsah regálu: skutečné zásoby → viditelné kusy (konzervy, bedny brambor, pytlíky osiva, krabičky hřebíků)',()=>{
  const s=mk();a.deepEqual(C.shelfContents(s,'shelf1'),{konzervy:0,brambory:0,osivo:0,hrebiky:0,prkna:0,klady:0,total:0});
- a.deepEqual(C.shelfVisual(C.shelfContents(s,'shelf1')),{cans:0,crates:0,seeds:0,nails:0,planks:0,logs:0});
+ a.deepEqual(C.shelfVisual(C.shelfContents(s,'shelf1')),{cans:0,crates:0,seeds:0,nails:0,planks:0,logs:0,scrap:0});
  s.d2.store={shelf1:{konzervy:4,brambory:7,osivo:3,hrebiky:12},f1:{konzervy:1}};
  a.deepEqual(C.shelfContents(s,'shelf1'),{konzervy:4,brambory:7,osivo:3,hrebiky:12,prkna:0,klady:0,total:26});
- a.deepEqual(C.shelfVisual(C.shelfContents(s,'shelf1')),{cans:4,crates:3,seeds:2,nails:2,planks:0,logs:0});
- a.deepEqual(C.shelfVisual(C.shelfContents(s,'f1')),{cans:1,crates:0,seeds:0,nails:0,planks:0,logs:0},'vyrobený regál má vlastní obsah');
- const big=C.shelfVisual({konzervy:99,brambory:99,osivo:99,hrebiky:99,prkna:99,klady:99});a.deepEqual(big,{cans:9,crates:3,seeds:3,nails:2,planks:6,logs:4},'strop viditelných kusů');
+ a.deepEqual(C.shelfVisual(C.shelfContents(s,'shelf1')),{cans:4,crates:3,seeds:2,nails:2,planks:0,logs:0,scrap:0});
+ a.deepEqual(C.shelfVisual(C.shelfContents(s,'f1')),{cans:1,crates:0,seeds:0,nails:0,planks:0,logs:0,scrap:0},'vyrobený regál má vlastní obsah');
+ const big=C.shelfVisual({konzervy:99,brambory:99,osivo:99,hrebiky:99,prkna:99,klady:99});a.deepEqual(big,{cans:9,crates:3,seeds:3,nails:2,planks:6,logs:4,scrap:0},'strop viditelných kusů');
  let prev=-1;for(let n=0;n<=12;n++){const v=C.shelfVisual({konzervy:n,brambory:0,osivo:0,hrebiky:0}).cans;a.ok(v>=prev);prev=v;}
  a.equal(C.shelfVisual({konzervy:1}).cans,1,'i jedna konzerva je vidět');a.equal(C.shelfVisual({konzervy:0}).cans,0);
  a.deepEqual(C.shelfContents(s,'neexistuje'),{konzervy:0,brambory:0,osivo:0,hrebiky:0,prkna:0,klady:0,total:0});

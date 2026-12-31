@@ -10,6 +10,8 @@
   people:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 2.5-6 6-6s6 2 6 6M16 5.5a3 3 0 0 1 0 5.5M18 14.5c2 .8 3 2.6 3 5.5"/>',
   wood:'<ellipse cx="6" cy="12" rx="3" ry="5"/><path d="M6 7h12c1.7 0 3 2.2 3 5s-1.3 5-3 5H6"/>',
   boards:'<path d="M3 6h18v5H3ZM3 13h18v5H3ZM7 8.5h.01M17 15.5h.01"/>',
+  nails:'<path d="M8 4h8M12 4v13l-1 4-1-4M10 8h4"/>',
+  scrap:'<path d="M4 17 7 8l6-3 7 5-2 9-7 1ZM7 8l5 5 8-3M12 13l-1 7"/>',
   safety:'<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z"/>',
   mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.4 2 4 2s3-.5 4-2M9 9h.01M15 9h.01"/>'};
  const icon=(key,cls)=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[key]}</svg>`;
@@ -24,7 +26,7 @@
   row.innerHTML=`${icon(key,'top-status-icon')}<span class="top-status-label">${name}</span><b data-value="${key}"></b>`+(METERS.includes(key)?'<small class="top-status-warn"></small><span class="top-status-meter" aria-hidden="true"><i></i></span>':'');
   fields[key]={row,value:row.querySelector('b')};bar.append(row);
  }
- for(const [key,name] of [['people','Obyvatelé'],['wood','Klády'],['boards','Prkna'],['food','Jídlo (ks)'],['safety','Obrana'],['mood','Spokojenost']]){
+ for(const [key,name] of [['people','Obyvatelé'],['wood','Klády'],['boards','Prkna'],['nails','Hřebíky'],['scrap','Šrot'],['food','Jídlo (ks)'],['safety','Obrana'],['mood','Spokojenost']]){
   const row=document.createElement('div');row.className='settlement-row';row.dataset.stat=key;
   row.innerHTML=`<dt>${icon(key,'stat-icon')}${name}</dt><dd><b></b></dd>`;statFields[key]={row,value:row.querySelector('b')};stats.append(row);
  }
@@ -36,7 +38,7 @@
  function set({phase,health,food,fatigue,pack,boards,seconds,stock,people,mood,safety}){
   const timer=Number.isFinite(seconds)?` · ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`:'';
   const values={phase:phase+(desktop.matches?timer:''),health:percent(health),food:percent(food),fatigue:percent(fatigue),pack:pack?`${pack.load.toFixed(1).replace('.', ',')}/${pack.cap} kg${pack.load>pack.cap+1e-9?' !':''}`:null,boards};
-  const settlement={people,wood:stock?.klady,boards:stock?.prkna,food:stock?.jidlo,safety,mood:percent(mood)};
+  const settlement={people,wood:stock?.klady,boards:stock?.prkna,nails:stock?.hrebiky,scrap:stock?.srot,food:stock?.jidlo,safety,mood:percent(mood)};
   const sig=JSON.stringify([values,settlement]);if(sig===last)return;last=sig;
   for(const [key,{row,value}] of Object.entries(fields)){
    row.hidden=values[key]==null;value.textContent=values[key]??'';

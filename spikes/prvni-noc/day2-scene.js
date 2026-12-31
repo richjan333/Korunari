@@ -490,7 +490,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  }
  // ---------- obsah regálů: skutečné zásoby (Campaign.shelfContents) → konzervy, bedny brambor, pytlíky osiva, krabičky hřebíků ----------
  const canM=surf.metal(0xb9b4a4,{paint:.3}),canTop=surf.metal(0xd8d3c4,{paint:.1}),crateM=wood(0xb89468),potM=surface(0xb08a52),bagM=cloth(0xc8b27a),nailM=surface(0x5b5f66),canGeo=new T.CylinderGeometry(.04,.04,.11,10),plankM=wood(0xc6a474),shelfLogM=surf.bark(0xa08e78,{rep:[1,1],trunk:0}),shelfLogGeo=new T.CylinderGeometry(.04,.04,.3,8);
- function shelfLoad(g,tops,w){const grp=new T.Group(),k=w/.7,cans=[],crates=[],seeds=[],nails=[],planks=[],logs=[];g.add(grp);
+ function shelfLoad(g,tops,w){const grp=new T.Group(),k=w/.7,cans=[],crates=[],seeds=[],nails=[],planks=[],logs=[],scrap=[];g.add(grp);
   for(let i=0;i<9;i++){const c=new T.Mesh(canGeo,canM);c.position.set(((i%3)-1)*.2*k,tops[0]+.055,(Math.floor(i/3)-1)*.1);c.castShadow=true;grp.add(c);cans.push(c);}
   for(let i=0;i<3;i++){const cr=new T.Group();cr.position.set((i-1)*.23*k,tops[1],0);box(cr,0,.06,0,.2*Math.min(1.3,k),.12,.2,crateM);for(const [px,pz] of [[-.05,-.04],[.05,.03],[0,.06]])box(cr,px,.135,pz,.07,.05,.07,potM);grp.add(cr);crates.push(cr);}
   for(let i=0;i<3;i++){const b=box(grp,(i-1)*.13*k-.12*k,tops[2]+.075,0,.1,.15,.09,bagM);seeds.push(b);}
@@ -499,9 +499,10 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   const top=tops[2]+.03;
   for(let i=0;i<6;i++){const b=box(grp,-.17*k+(i%2?.012:-.012),top+.015+i*.03,0,.3*Math.min(1.3,k),.03,.15,plankM);planks.push(b);}
   for(let i=0;i<4;i++){const l=new T.Mesh(shelfLogGeo,shelfLogM);l.rotation.x=Math.PI/2;l.position.set((.07+i*.085)*k,top+.04,0);l.castShadow=true;grp.add(l);logs.push(l);}
-  return {grp,cans,crates,seeds,nails,planks,logs,sig:'',vis:{cans:0,crates:0,seeds:0,nails:0,planks:0,logs:0}};}
- function showLoad(L,v){const sig=v.cans+','+v.crates+','+v.seeds+','+v.nails+','+v.planks+','+v.logs;L.vis=v;if(sig===L.sig)return;L.sig=sig;
-  L.cans.forEach((m,i)=>{m.visible=i<v.cans;});L.crates.forEach((m,i)=>{m.visible=i<v.crates;});L.seeds.forEach((m,i)=>{m.visible=i<v.seeds;});L.nails.forEach((m,i)=>{m.visible=i<v.nails;});L.planks.forEach((m,i)=>{m.visible=i<v.planks;});L.logs.forEach((m,i)=>{m.visible=i<v.logs;});}
+  for(let i=0;i<3;i++){const b=box(grp,(-.02+i*.055)*k,tops[2]+.03+i*.03,.02,.16,.03,.13,i%2?nailM:rust0);b.rotation.y=i*.7;scrap.push(b);} // šrot: zkroucené rezavé plechy
+  return {grp,scrap,cans,crates,seeds,nails,planks,logs,sig:'',vis:{cans:0,crates:0,seeds:0,nails:0,planks:0,logs:0,scrap:0}};}
+ function showLoad(L,v){const sig=v.cans+','+v.crates+','+v.seeds+','+v.nails+','+v.planks+','+v.logs+','+v.scrap;L.vis=v;if(sig===L.sig)return;L.sig=sig;
+  L.cans.forEach((m,i)=>{m.visible=i<v.cans;});L.crates.forEach((m,i)=>{m.visible=i<v.crates;});L.seeds.forEach((m,i)=>{m.visible=i<v.seeds;});L.nails.forEach((m,i)=>{m.visible=i<v.nails;});L.planks.forEach((m,i)=>{m.visible=i<v.planks;});L.logs.forEach((m,i)=>{m.visible=i<v.logs;});L.scrap.forEach((m,i)=>{m.visible=i<v.scrap;});}
  const shelves=[sites.shelf1,sites.shelf2].map(p=>{const g=group(p);for(const x of [-.32,.32])for(const z of [-.16,.16])box(g,x,.63,z,.06,1.24,.06,beam);for(let i=0;i<3;i++)box(g,0,.16+i*.47,0,.7,.06,.36,boards[i]);g.userData.load=shelfLoad(g,[.19,.66,1.13],.7);return g;});
  // ---------- přesouvatelné vybavení hlavní plošiny: polohy čte z P.fire/P.saw (platform je drží podle s.d2.fixtures) a sites.shelf1 ----------
  const WS={rect:[-3.63,-3.22,-0.37,-0.48]},clampWs=(x,z)=>[Math.max(WS.rect[0]+.5,Math.min(WS.rect[2]-.5,x)),Math.max(WS.rect[1]+.3,Math.min(WS.rect[3]-.45,z))];

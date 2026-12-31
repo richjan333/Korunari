@@ -90,7 +90,7 @@
   marta:{here:false,x:7.5,y:0,z:7.5,heading:0,moving:false,climbing:0,climbPhase:0,pose:'idle',level:0,up:0}};}
  const fresh=()=>({stage:startDay2?'done':'escape',stage2:startDay2?'d2day':null,wood:0,x:startDay2?TOP[0]:escapeStart[0],y:startDay2?H1:0,z:startDay2?TOP[2]:escapeStart[1],heading:startDay2?Math.PI:1.5,level:startDay2?1:0,built:!!startDay2,climbing:0,down:0,harvest:0,time:0,dark:0,working:0,
   intro:EscapeRun.intro(),
-  day:startDay2?2:1,d2:startDay2?freshD2():null,sytost:100,zdravi:100,hurt:0,swing:0,inv:{klady:0,prkna:0,konzervy:0,brambory:0,voda:0,osivo:0,hrebiky:0},d2dead:0,deathWhy:'',harvest2:0});
+  day:startDay2?2:1,d2:startDay2?freshD2():null,sytost:100,zdravi:100,hurt:0,swing:0,inv:{klady:0,prkna:0,konzervy:0,brambory:0,voda:0,osivo:0,hrebiky:0,srot:0},d2dead:0,deathWhy:'',harvest2:0});
  // ?den=2&noc=1 – vývojová zkratka rovnou do druhé noci (vše postavené, hráč nahoře)
  function nightShortcut(){const d=s.d2;Object.assign(d,{firePit:true,fuel:1,saw:true,cover:true,beds:true,planks:2});
   Object.assign(d.marta,{here:true,level:1,x:TOP[0]-.5,y:H1,z:TOP[2]-.4});s.stage2='d2night';s.level=1;s.x=TOP[0]-.8;s.y=H1;s.z=TOP[2]-.6;s.dark=.92;}
@@ -119,7 +119,7 @@
   ['escape','wood','build','climb','sleep','settling','search','caught','done'].includes(v.stage)&&
   v.intro&&Array.isArray(v.intro.rats)&&Array.isArray(v.intro.zombies)&&v.inv&&
   ['klady','prkna','konzervy','brambory'].every(k=>Number.isInteger(v.inv[k])&&v.inv[k]>=0)&&
-  ['voda','osivo','hrebiky','pecene'].every(k=>v.inv[k]===undefined||(Number.isSafeInteger(v.inv[k])&&v.inv[k]>=0))&&
+  ['voda','osivo','hrebiky','srot','pecene'].every(k=>v.inv[k]===undefined||(Number.isSafeInteger(v.inv[k])&&v.inv[k]>=0))&&
   (v.day===1||(new RegExp(`^d${v.day}(day|night|rest)$`).test(v.stage2)&&v.d2?.marta&&
    C.validPiles(v.d2.piles)&&C.validRoast(v.d2.roast)&&['piles','rats','zombies','queue'].every(k=>Array.isArray(v.d2[k]))));
  // ---------- ukládání: výhradně místní (localStorage tohoto prohlížeče); ruční slot, autosave a profil jsou odděleně (save-store.js) ----------
@@ -152,7 +152,7 @@
    const morning=data.morning3?JSON.parse(JSON.stringify(data.morning3)):null;
    if(!validSaveState(next)||(morning&&!validSaveState(morning)))throw new Error('Neplatný stav');
    nextMorning=morning?JSON.stringify(migrateLayout(morning)):null;
-   for(const k of ['voda','osivo','hrebiky'])next.inv[k]||=0;
+   for(const k of ['voda','osivo','hrebiky','srot'])next.inv[k]||=0;
    migrateLayout(next);
    if(!validSaveState(next)||(nextMorning&&!validSaveState(JSON.parse(nextMorning))))throw new Error('Neplatný stav po migraci');
    if(next.d2?.job&&sites[next.d2.job.key]){const k=next.d2.job.key;next.d2.job.site=k==='sleep'?(WorldGame.bedOf(next,'playerBed')?.site||points.sleep):['garden','plant','waterGarden'].includes(k)?C.gardenPlace(next).site:sites[k];}
@@ -291,7 +291,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
      if(type==='planter'&&d.garden)continue;
      if(type==='planter'&&!d.gardenSpot&&!d.bridgeEast&&!d.queue.includes('garden')){add('Záhonek: kam ho chceš?',()=>say2('Marta','Ukaž mi to v designéru plošiny: vyber Záhonek a klepni na místo. Postavím ho tam.',6500));continue;}
      if(d.queue.includes(k))add(`Zrušit výrobu: ${item.name}`,()=>{C.cancel(s,k);say2('Marta','Dobře, nechám to být.',4000);});
-     else if(C.assignable(s,k))add(`Vyrobit: ${item.name} (${Object.entries(item.cost).map(([r,n])=>n+' '+({prkna:n===1?'prkno':n<5?'prkna':'prken',klady:n===1?'kláda':'klády',hrebiky:n===1?'hřebík':n<5?'hřebíky':'hřebíků',soucastky:n===1?'součástka':n<5?'součástky':'součástek'}[r]||r)).join(' + ')}${type==='planter'?' + hlína':''})`,()=>{if(C.assign(s,k))say2('Marta',C.canMarta(s,k)?`Beru. ${item.name} bude za chvíli u kozlíku.`:'Beru. Jakmile bude materiál, pustím se do toho.',5500);});}
+     else if(C.assignable(s,k))add(`Vyrobit: ${item.name} (${Object.entries(item.cost).map(([r,n])=>n+' '+({prkna:n===1?'prkno':n<5?'prkna':'prken',klady:n===1?'kláda':'klády',hrebiky:n===1?'hřebík':n<5?'hřebíky':'hřebíků',srot:n===1?'kus šrotu':n<5?'kusy šrotu':'kusů šrotu',soucastky:n===1?'součástka':n<5?'součástky':'součástek'}[r]||r)).join(' + ')}${type==='planter'?' + hlína':''})`,()=>{if(C.assign(s,k))say2('Marta',C.canMarta(s,k)?`Beru. ${item.name} bude za chvíli u kozlíku.`:'Beru. Jakmile bude materiál, pustím se do toho.',5500);});}
     add('Zpět k rozhovoru',()=>{d.catalog=false;});}
    else if(d.talking){if(d.assigning){for(const [k,name] of Object.entries(C.projects)){
     if(d.queue.includes(k))add('Zrušit: '+name,()=>{C.cancel(s,k);say2('Marta','Dobře, nechám to být.',4000);});
@@ -1188,7 +1188,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   const pack={load:C.pack.load(s.inv),cap:C.pack.cap},stocks=window.Stocks?.overview(s);
   if(window.D2UI&&window.D2UI.set)try{window.D2UI.set({zdravi:s.zdravi,sytost:s.sytost,inv:s.inv,pack,stocks});}catch(e){console.warn('D2UI.set selhalo',e);}
   const community=!comPanel.hidden&&Com.status(s);
-  hud?.set({phase:$('phase').textContent,health:s.zdravi,food:s.sytost,fatigue:d.fatigue*100,pack,stock:stocks?.summary,people:community?`${community.count} / ${community.capacity}`:null,mood:window.Community?.averageMood(s),safety:window.Defense?.hud(s),seconds:C.isDay(s)?Math.max(0,Math.ceil(C.dayLength(s.day,fast)-d.clock)):null});
+  hud?.set({phase:$('phase').textContent,health:s.zdravi,food:s.sytost,fatigue:d.fatigue*100,pack,stock:stocks&&{...stocks.summary,...Object.fromEntries(['hrebiky','srot'].map(k=>[k,stocks.rows.find(r=>r.key===k)?.total||0]))},people:community?`${community.count} / ${community.capacity}`:null,mood:window.Community?.averageMood(s),safety:window.Defense?.hud(s),seconds:C.isDay(s)?Math.max(0,Math.ceil(C.dayLength(s.day,fast)-d.clock)):null});
  }
  function ui(){
   if(s.day>=2){uiDay2();return;}
