@@ -321,7 +321,7 @@ function glbTree(src, x, z, s, yaw) {
    for (let k = 0; k < 6; k++) { const a = rand() * 6.28; addBough(x, rr(5.2, 13), z, a, rr(.25, .5), rr(2, 3.3)); }
    if (inside && rand() < .3) { const h = rr(.8, 1.7), yx = x + rr(-1.6, 1.6), yz = z + rr(-1.6, 1.6); if (!blockedTree(yx, yz)) for (let k = 0; k < 5; k++) for (let n = 0; n < 5; n++) addBough(yx, h * (.12 + k * .17), yz, n * 1.256 + k * .6, .18, h * (.62 - k * .1)); }
   }
- // Distant trunks do not cast shadows: fewer hard stripes across the clearing.
+ // Vzdálené kmeny vrhají stín; vysoko položené části stíní jen skvrnitě (atmosphere.js), takže mýtinu nerozřežou tvrdé pruhy.
  // Kmeny a větve mezi kamerou a hráčem (a těsně u kamery) se rozpustí ditherem, aby les nezakryl postavu.
  const fadeU = {uPV: {value: new T.Vector3(0, 0, -10)}, uTurn: {value: 0}}; // uTurn 0 = výchozí pohled (původní dither beze změny), 1 = ručně otočená kamera (čistý lokální průhled)
  const nearFade = (m, r0 = 3.5, r1 = 7.5) => { m.userData.nearFade = true; const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); sh.uniforms.uPV = fadeU.uPV; sh.uniforms.uTurn = fadeU.uTurn;
@@ -348,7 +348,7 @@ function glbTree(src, x, z, s, yaw) {
  nearFade(barkPlain); nearFade(glbNeedles); nearFade(barkGlb); nearFade(twigMat); mossFoot(barkGlb);
  const farMesh = new T.InstancedMesh(new T.CylinderGeometry(.24, .42, 26, 9, 1, false), mossFoot(nearFade(bgBark.clone())), far.length);
  const barkTones = [[1, 1, 1], [1.18, .98, .84], [.82, .86, .9], [1.02, 1.1, .92], [.86, .76, .68]].map(t => new T.Color(...t));
- far.forEach((m, i) => { farMesh.setMatrixAt(i, m); farMesh.setColorAt(i, barkTones[(i * 7 + (i >> 2)) % barkTones.length]); }); farMesh.castShadow = false; scene.add(farMesh); occluders.push(farMesh);
+ far.forEach((m, i) => { farMesh.setMatrixAt(i, m); farMesh.setColorAt(i, barkTones[(i * 7 + (i >> 2)) % barkTones.length]); }); farMesh.castShadow = true; scene.add(farMesh); occluders.push(farMesh);
  // young spruces
  for (const [l, d, h] of [[4.6, .6, 1.6], [5.4, 3.2, 1.1], [-6.8, 2, 1.7], [-3.6, -3.2, 1.3], [6.8, -2.6, 1.9], [2.6, 6.6, .9], [-7.5, 6, 1.2], [3.4, -3.6, 1.2], [-2.6, 7.8, .8]]) {
   const [x, z] = at(l, d); for (let k = 0; k < 6; k++) { const y = h * (.12 + k * .16), n = 5, len = h * (.62 - k * .09);

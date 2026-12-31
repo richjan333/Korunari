@@ -87,7 +87,7 @@
    float kIn = kEdge(vDirectionalShadowCoord[0], .07);
    if (kIn > 0.) kS = kSun(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowBias, vDirectionalShadowCoord[0], kE.x, kG, kP.z, kH);
    if (kIn < 1.) { float kF = mix(1., kSun(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize, directionalLightShadows[1].shadowBias, vDirectionalShadowCoord[1], kE.y, kG, kP.z, kQ), kEdge(vDirectionalShadowCoord[1], .08)); kS = mix(kF, kS, kIn); kH = mix(kQ, kH, kIn); }
-   kC = smoothstep(7., 9.5, kW.y + kH * kLw.y) * step(.01, kH);
+   kC = smoothstep(mix(3., 7., smoothstep(.3, .65, kLw.y)), mix(5.5, 9.5, smoothstep(.3, .65, kLw.y)), kW.y + kH * kLw.y) * step(.01, kH);
    float kM = 1.; if (kEdge(vDirectionalShadowCoord[2], .01) > 0.) kM = kSun(directionalShadowMap[2], directionalLightShadows[2].shadowMapSize, directionalLightShadows[2].shadowBias, vDirectionalShadowCoord[2], kE.z, kG, kP.z, kQ);
    kS = kDapple(kW, kLw, kP, kS, kC) * kM;
   } else
@@ -134,9 +134,9 @@
   const sc = document.createElement('canvas'); sc.width = 64; sc.height = 128; const sky = new T.CanvasTexture(sc); sky.encoding = T.sRGBEncoding; let skyKey = '';
   const C = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, col(v)])), tmp = new T.Color(), sph = new T.Sphere(), dir = new T.Vector3();
   // paleta fází: slunce/měsíc, obloha, odraz od země, výplň od kamery
-  const DAY = C({sun: 0xffdcaa, sky: 0xbcbca8, ground: 0x5a4a30, fill: 0xc4b494}), DUSK = C({sun: 0xffa65a, sky: 0xaaa0a4, ground: 0x5c4430, fill: 0xb89c88}),
+  const DAY = C({sun: 0xffdcaa, sky: 0xbcbca8, ground: 0x5a4a30, fill: 0xc4b494}), DUSK = C({sun: 0xffac62, sky: 0xaaa0a4, ground: 0x5c4430, fill: 0xb89c88}),
    DAWN = C({sun: 0xffc69a, sky: 0x93a6c4, ground: 0x46423c, fill: 0x9fa9b8}), NIGHT = C({sun: 0x86a8ea, sky: 0x5877b4, ground: 0x1d2638, fill: 0x5c78b4});
-  const I = {day: [3.9, 1.5, .8], dusk: [8, 1.3, .7], dawn: [7, 1.35, .75], night: [2.1, 1, .42]};
+  const I = {day: [3.1, 1.5, .8], dusk: [8, 1.3, .7], dawn: [7, 1.35, .75], night: [2.5, 1, .42]};
   const SKY = {day: [[66, 74, 68], [128, 132, 112], [62, 76, 70]], dusk: [[66, 54, 62], [148, 112, 78], [66, 54, 50]], dawn: [[66, 76, 98], [142, 136, 134], [66, 72, 82]], night: [[14, 22, 44], [36, 54, 90], [14, 22, 38]]};
   // den → ráno nebo večer podle výšky slunce → noc; ranní a večerní váha se nikdy nesetkají
   const mix4 = K => K.day.map((v, i) => { const x = v + (K.dawn[i] - v) * info.dawn + (K.dusk[i] - v) * info.dusk; return x + (K.night[i] - x) * info.night; });
@@ -185,12 +185,12 @@
    moonTime = mixL.moon > 0 ? moonTime + step : 0;
    const track = sunAt(part), ph = phases(a, s.day), night = ph.night, moonlit = mixL.q >= .5, dusk = track.dusk * (1 - night), dawn = track.dawn * (1 - night);
    // Před deštivou nocí se odpoledne zvolna zatáhne; po ránu se mraky rozpouštějí.
-   const rainy = d && window.Campaign && window.Campaign.rainyNight && window.Campaign.rainyNight(s.day), rain = d ? clamp(d.rain || 0) : 0, cover = Math.max(rain, rainy ? .55 * smooth(.6, .95, target) : 0);
+   const rainy = d && window.Campaign && window.Campaign.rainyNight && window.Campaign.rainyNight(s.day), rain = d ? clamp(d.rain || 0) : 0, cover = Math.max(rain, rainy ? .75 * smooth(.6, .95, target) : 0);
    clouds += (cover - clouds) * (snap ? 1 : Math.min(1, step * (cover > clouds ? .4 : .12)));
-   const [si, hi, fi] = mix4(I), body = moonlit ? moonAt(moonTime) : track;
+   const [mixed, hi, fi] = mix4(I), si = moonlit ? I.night[0] : mixed, body = moonlit ? moonAt(moonTime) : track;
    info = {night, dusk, dawn, clouds, moonlit, dir: body.dir, elevation: body.elevation, light: moonlit ? mixL.moon : mixL.sun, part};
-   sun.intensity = si * info.light * (1 - .55 * clouds); hemi.intensity = hi * (1 + .12 * clouds); fill.intensity = fi;
-   mixCol(sun.color, 'sun'); mixCol(hemi.color, 'sky'); mixCol(hemi.groundColor, 'ground'); mixCol(fill.color, 'fill');
+   sun.intensity = si * info.light * (1 - .65 * clouds); hemi.intensity = hi * (1 + .12 * clouds); fill.intensity = fi;
+   mixCol(sun.color, 'sun'); if (moonlit) sun.color.copy(NIGHT.sun); mixCol(hemi.color, 'sky'); mixCol(hemi.groundColor, 'ground'); mixCol(fill.color, 'fill');
    { const g = (sun.color.r + sun.color.g + sun.color.b) / 3; sun.color.lerp(tmp.setRGB(g, g, g), .5 * clouds); }
    exposure = 1.1 - .06 * dusk + .02 * night;
    paintSky(); if (scene.background !== sky) scene.background = sky;
@@ -254,8 +254,8 @@
   // Každý snímek po spočítání atmosféry: rf = střed záběru, back = směr od středu ke kameře, dist = vzdálenost kamery.
   function place(info, dt, time, rf, back, dist, cam) {
    clock += Math.min(dt || 0, .1); want.set(...info.dir).normalize();
-   // Směr se posouvá po drobných krocích (nejvýš třikrát za vteřinu), mezi nimi je stín úplně klidný. Velká změna (svítání) jde hned.
-   const da = want.angleTo(dir), due = clock - nearAt > .34; turned = da > .02 || due && da > .0004; if (turned) dir.copy(want);
+   // Směr se posouvá po drobných krocích (zhruba po šestině stupně a méně), mezi nimi je stín úplně klidný. Velká změna (svítání) jde hned.
+   const da = want.angleTo(dir), due = clock - nearAt > .4; turned = da > .02 || da > .001 && clock - nearAt > .12 || due && da > .0003; if (turned) dir.copy(want);
    const h = Math.hypot(back.x, back.z) || 1, fx = -back.x / h, fz = -back.z / h;
    if (lv) {
     v.set(rf.x + fx * Math.min(5, dist * .3), rf.y, rf.z + fz * Math.min(5, dist * .3)); const moved = v.distanceTo(center.near) > 2.2;
@@ -273,14 +273,14 @@
    const face = Math.max(0, (dir.x * fx + dir.z * fz) / s), k = lit * (1 - .8 * info.clouds);
    for (const [g, o, c] of [[halo, night ? .16 : .32 + .5 * low, night ? 0x7f9fe0 : null], [core, night ? .3 : .55 + .35 * low, night ? 0xc8d8ff : null]]) { g.position.set(rf.x + dir.x / s * 27, rf.y * .4 + y, rf.z + dir.z / s * 27); g.material.opacity = o * k; g.visible = o * k > .01; if (c) g.material.color.copy(col(c)); else g.material.color.copy(sun.color); }
    // paprsky míří po směru slunce a natáčejí se podél něj ke kameře
-   const ray = (night ? .3 : .25 + 3 * low) * k * (.25 + .75 * face * face);
+   const ray = (night ? .3 : .4 + 8 * low) * k * (.25 + .75 * face * face);
    for (const m of shafts) { const w = (p, c) => p - c - CELL * Math.round((p - c) / CELL), ox = w(m.userData.at[0], rf.x + fx * 5), oz = w(m.userData.at[1], rf.z + fz * 5), x = rf.x + fx * 5 + ox, z = rf.z + fz * 5 + oz;
     const edge = smooth(CELL / 2, CELL / 2 - 4, Math.max(Math.abs(ox), Math.abs(oz))), near = smooth(3, 7, Math.hypot(x - cam.position.x, z - cam.position.z)), o = m.userData.o * ray * edge * near * (.75 + .25 * Math.sin(time * .35 + m.userData.at[0] * 3));
     m.visible = o > .004; if (!m.visible) continue; m.material.opacity = o; m.material.color.copy(sun.color);
-    m.position.set(x, 0, z).addScaledVector(dir, 5.5); v.copy(cam.position).sub(m.position); X.crossVectors(dir, v).normalize(); Y.crossVectors(X, dir); m.matrixAutoUpdate = true; basis.makeBasis(X, dir, Y); m.quaternion.setFromRotationMatrix(basis); }
+    m.position.set(x, 0, z).addScaledVector(dir, 8); v.copy(cam.position).sub(m.position); X.crossVectors(dir, v).normalize(); Y.crossVectors(X, dir); m.matrixAutoUpdate = true; basis.makeBasis(X, dir, Y); m.quaternion.setFromRotationMatrix(basis); }
   }
   const basis = new T.Matrix4();
-  return {quality, place, stats: () => ({...stats, dir: dir.toArray()})};
+  return {quality, place, stats: () => ({...stats, dir: dir.toArray(), maps: ['near', 'far', 'move'].map(k => ({matrix: cams[k].shadow.matrix.toArray(), size: cams[k].shadow.mapSize.x}))})};
  }
  const api = {create, createSun, phases, flicker, patchFog, patchLights, sunAt, moonAt, skyAt, dayPart, darkAt};
  if (typeof module !== 'undefined') module.exports = api; else { window.Atmosphere = api; if (window.THREE) { patchFog(window.THREE); patchLights(window.THREE); } }
