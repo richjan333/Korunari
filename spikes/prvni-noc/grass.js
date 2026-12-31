@@ -2,22 +2,26 @@
 // Meadow / forest-floor mask and instanced grass for the first-night forest.
 // One mask (DataTexture) drives both the ground shader and where grass and flowers grow:
 //   R = meadow (open grassy ground), G = trodden path (bare soil), B = sunlit grass tufts in the forest.
-window.makeGroundMask = function (T, {blobs, path, trees, origin = [-32, -32], size = 64, res = 256}) {
+window.makeGroundMask = function (T, {blobs, path, trees, lines = [], origin = [-32, -32], size = 64, res = 256}) {
  const data = new Uint8Array(res * res * 4), meadowA = new Float32Array(res * res), pathA = new Float32Array(res * res), tuftA = new Float32Array(res * res);
  const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
  const noise = (x, z) => Math.sin(x * 1.3 + Math.sin(z * .9) * 2) * .35 + Math.sin(z * 1.7 + x * .6) * .25 + Math.sin(x * 4.1 + z * 3.3) * .12;
  const big = (x, z) => Math.sin(x * .37 + Math.sin(z * .29) * 2.1) * .5 + Math.sin(z * .41 - x * .23 + 1.3) * .5;
+ // stromy ubírají louku jen ve svém okolí: předem do mřížky po 4 m (stovky kmenů × statisíce bodů by zdržely start)
+ const near = new Map(); for (const t of trees) { const R = t.r * 3.2; for (let i = Math.floor((t.x - R) / 4); i <= Math.floor((t.x + R) / 4); i++) for (let j = Math.floor((t.z - R) / 4); j <= Math.floor((t.z + R) / 4); j++) { const k = i * 4096 + j; if (!near.has(k)) near.set(k, []); near.get(k).push(t); } }
  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
   const x = origin[0] + (i + .5) / res * size, z = origin[1] + (j + .5) / res * size, n = noise(x, z);
   let m = 0; for (const [bx, bz, r] of blobs) m = Math.max(m, (r - Math.hypot(x - bx, z - bz)) / 2.4 + n * .45 + big(x, z) * .25);
-  for (const t of trees) { const d = Math.hypot(x - t.x, z - t.z); m -= Math.max(0, 1 - d / (t.r * 3.2)) * .9; }
+  for (const t of near.get(Math.floor(x / 4) * 4096 + Math.floor(z / 4)) || []) { const d = Math.hypot(x - t.x, z - t.z); m -= Math.max(0, 1 - d / (t.r * 3.2)) * .9; }
   m = Math.max(0, Math.min(1, m));
   let d = 1e3; for (let k = 1; k < path.length; k++) d = Math.min(d, segD(x, z, path[k - 1], path[k]));
   d = Math.min(d, Math.hypot(x - path[1][0], z - path[1][1]) - .9);
+  for (const l of lines) for (let k = 1; k < l.length; k++) d = Math.min(d, segD(x, z, l[k - 1], l[k]) + .25); // pěšiny v novém lese, o něco užší
+  { const e = Math.min(1, Math.min(i, j, res - 1 - i, res - 1 - j) / 12); m *= e; d += (1 - e) * 9; } // maska se za okrajem opakuje, proto tam louka i pěšiny mizí
   const p = 1 - Math.min(1, Math.max(0, (d + n * .55 - .3) / .95));
   const tf = Math.max(0, Math.min(1, (big(x * 1.7 + 3, z * 1.7) + noise(z, x) * .6 - .35) * 2.2));
-  const k = j * res + i; meadowA[k] = m; pathA[k] = p * p * (3 - 2 * p); tuftA[k] = tf;
-  data[k * 4] = m * 255; data[k * 4 + 1] = pathA[k] * 255; data[k * 4 + 2] = tf * 255; data[k * 4 + 3] = 255;
+  const k = j * res + i; meadowA[k] = m; pathA[k] = p * p * (3 - 2 * p); tuftA[k] = tf * Math.min(1, Math.min(i, j, res - 1 - i, res - 1 - j) / 12);
+  data[k * 4] = m * 255; data[k * 4 + 1] = pathA[k] * 255; data[k * 4 + 2] = tuftA[k] * 255; data[k * 4 + 3] = 255;
  }
  const tex = new T.DataTexture(data, res, res, T.RGBAFormat); tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
  const sample = (a, x, z) => { const i = Math.floor((x - origin[0]) / size * res), j = Math.floor((z - origin[1]) / size * res); return i < 0 || j < 0 || i >= res || j >= res ? 0 : a[j * res + i]; };
@@ -94,12 +98,19 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
    const s = scaleFn(x, z, p); o.position.set(x, 0, z); o.rotation.set(0, rand() * 6.283, 0); o.scale.set(s, s * rr(.85, 1.2), s); o.updateMatrix();
    per[Math.floor(rand() * geos.length)].push([o.matrix.clone(), tintFn(x, z, p)]);
   }
-  return geos.map((g, i) => { const list = per[i];
-   for (let k = list.length - 1; k > 0; k--) { const j = Math.floor(rand() * (k + 1)); [list[k], list[j]] = [list[j], list[k]]; }
-   const im = new T.InstancedMesh(g, g.userData.mat || grassMat, Math.max(1, list.length));
-   list.forEach(([m, t], k) => { im.setMatrixAt(k, m); im.setColorAt(k, t); }); im.count = list.length;
-   im.receiveShadow = true; im.customDepthMaterial = depthMat; im.frustumCulled = false; im.renderOrder = 3; // after the survivor's x-ray pass, so grass never triggers it
-   im.userData.full = list.length; scene.add(im); meshes.push(im); return im; });
+  // Dlaždice po TILE metrech: kreslí se jen ty, které jsou v záběru (celá louka naráz stála přes 2 miliony trojúhelníků na snímek).
+  const out = [], TILE = 11;
+  geos.forEach((g, i) => { const tiles = new Map();
+   for (const q of per[i]) { const e = q[0].elements, k = Math.floor(e[12] / TILE) * 4096 + Math.floor(e[14] / TILE); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(q); }
+   for (const list of tiles.values()) {
+    for (let k = list.length - 1; k > 0; k--) { const j = Math.floor(rand() * (k + 1)); [list[k], list[j]] = [list[j], list[k]]; }
+    const box = new T.Box3(), v = new T.Vector3(), tg = new T.BufferGeometry(); for (const n in g.attributes) tg.setAttribute(n, g.attributes[n]); tg.setIndex(g.index);
+    const im = new T.InstancedMesh(tg, g.userData.mat || grassMat, list.length);
+    list.forEach(([m, t], k) => { im.setMatrixAt(k, m); im.setColorAt(k, t); box.expandByPoint(v.setFromMatrixPosition(m)); });
+    tg.boundingSphere = box.getBoundingSphere(new T.Sphere()); tg.boundingSphere.radius += 1.2;
+    im.receiveShadow = true; im.customDepthMaterial = depthMat; im.frustumCulled = true; im.renderOrder = 3; // after the survivor's x-ray pass, so grass never triggers it
+    im.userData.full = list.length; scene.add(im); meshes.push(im); out.push(im); } });
+  return out;
  }
  const meadowP = (x, z) => { const m = mask.meadow(x, z), p = mask.path(x, z); return Math.min(1, (m * 1.05 + mask.tuft(x, z) * .32 * (1 - m) + .03)) * (1 - p * .97) * (1 - .35 * Math.min(1, mask.path(x, z) * 4)); };
  const grass = build([clumpGeo(11, .16, .36, .13, .14), clumpGeo(9, .22, .46, .16, .22), clumpGeo(13, .1, .24, .11, .08)], maxClumps, meadowP,
