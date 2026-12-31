@@ -1,6 +1,6 @@
 // Pohledy na les a měření: základna, plošina, kůlna a nová místa, každé ve 4 otočeních kamery, s filtrem i bez.
 // FIXTURE: hráč se na místo přesouvá zápisem stavu (chůzi ověřuje forest-walk-smoke.cjs), rozhraní se pro snímek schová.
-// SHOTS=složka PW=… CHROME=… node forest-shots.cjs URL   (MISTA=zakladna,kulna  FILTR=0|1|oba  MERENI=1 jen čísla  LOD=1..4  FAZE=day|night)
+// SHOTS=složka PW=… CHROME=… node forest-shots.cjs URL   (MISTA=zakladna,kulna  FILTR=0|1|oba  MERENI=1 jen čísla  LOD=1..4  FAZE=day|night  CAS=0…1 část dne)
 const {chromium}=require(process.env.PW||'playwright'),fs=require('node:fs'),path=require('node:path');
 const PLACES={zakladna:[1,0,4],plosina:[-2,2.96,-1.2,1],vysoko:[-1.6,6.35,-2,5],mytina:[2,0,14],kulna:[-23,0,35.8],zapad:[-28.5,0,18],sever:[-14,0,-6.8],vychod:[16,0,8],jih:[4,0,42.5]};
 for(const [k,p] of [['boruvky',[29,0,12]],['posed',[37.6,0,23.4]],['koryto',[27.4,0,34]],['autobus',[35.4,0,-1]],['silnice',[20,0,-3.6]],['vychod2',[43,0,30]]])PLACES[k]=p;
@@ -18,7 +18,7 @@ for(const [k,p] of [['boruvky',[29,0,12]],['posed',[37.6,0,23.4]],['koryto',[27.
   await p.evaluate(night=>{const s=__t.s();Object.assign(s.d2,{deck2:true,playerDeck:true,firePit:true,shed:true});s.d2.marta.here=false;setInterval(()=>{s.d2.rats.length=0;s.d2.zombies.length=0;s.zdravi=100;s.sytost=100;s.d2dead=0;if(night){s.stage2='d5night';s.dark=.9;}},50);},process.env.FAZE==='night');
   for(const [name,[x,y,z,level=0]] of Object.entries(PLACES)){if(only&&!only.includes(name))continue;
    for(let turn=0;turn<4;turn++){
-    await p.evaluate(([x,y,z,level,turn])=>{const s=__t.s();Object.assign(s,{x,y,z,level,climbing:0,down:0,upperClimb:null,moving:false,target:null});if(turn)__t.art.turnCamera(1);else __t.art.resetCamera();for(let i=0;i<4;i++)__t.art.render(s,1);},[x,y,z,level,turn]);
+    await p.evaluate(([x,y,z,level,turn,cas])=>{const s=__t.s();if(cas!==null){s.d2.clock=cas*520;s.dark=.08+.48*cas;s.time+=100;}Object.assign(s,{x,y,z,level,climbing:0,down:0,upperClimb:null,moving:false,target:null});if(turn)__t.art.turnCamera(1);else __t.art.resetCamera();for(let i=0;i<4;i++)__t.art.render(s,1);},[x,y,z,level,turn,process.env.CAS?+process.env.CAS:null]);
     await p.waitForTimeout(bench?150:350);
     if(bench){const m=await p.evaluate(()=>{const g=__r.getContext(),px=new Uint8Array(4),s=__t.s(),end=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px),t=[],c=[];__t.art.perfCollect(true);__t.art.render(s,.001);end();const i=__t.art.perfInfo();__t.art.perfCollect(false);
       for(let k=0;k<24;k++){const a=performance.now();__t.art.render(s,.001);const b=performance.now();end();t.push(performance.now()-a);c.push(b-a);}const q=(a,f)=>+a.sort((x,y)=>x-y)[Math.floor(a.length*f)].toFixed(2);return {calls:i.calls,tri:Math.round(i.triangles/1000)+'k',min:q(t,0),p25:q(t,.25),p50:q(t,.5),cpu:q(c,.25)};});

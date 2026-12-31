@@ -35,7 +35,7 @@ window.makeGroundMask = function (T, {blobs, path, trees, lines = [], origin = [
 // LOD (1..4) only changes how many of the pre-shuffled instances are drawn.
 window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps = 14000, col, low = null}) {
  const rr = (a, b) => a + (b - a) * rand();
- const uni = {uTime: {value: 0}, uPlayer: {value: new T.Vector3(0, -99, 0)}, uWind: {value: 1}};
+ const uni = {uTime: {value: 0}, uPlayer: {value: new T.Vector3(0, -99, 0)}, uWind: {value: 1}, uNoon: {value: 0}};
  // Displacement in world space, converted back to instance space (instances are yaw + uniform scale).
  const VERT = `
   vec3 root = instanceMatrix[3].xyz;
@@ -53,6 +53,8 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
  // Grass lighting: keep up-ish normals on both faces (no dark back faces), add a warm translucent rim.
  const grassMat = new T.MeshStandardMaterial({vertexColors: true, side: T.DoubleSide, roughness: .85});
  grassMat.onBeforeCompile = sh => { hook(sh);
+  // polední slunce shora přepaluje stébla s normálou vzhůru: v poledne tmavší a méně syté, ráno, večer a v noci beze změny (uNoon = 0)
+  sh.fragmentShader = 'uniform float uNoon;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * vec3(1.1, 1., .6), .2) * vec3(.44, .46, .34), uNoon);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 1. - .85 * uNoon;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 geometryNormal = normal;'); };
  const depthMat = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking}); depthMat.onBeforeCompile = hook;
 
@@ -128,5 +130,5 @@ window.makeGrass = function (T, scene, {mask, rand, blocked, bounds, maxClumps =
  function setLod(v) { lod = v; const k = [0, .12, .35, .65, 1][v];
   for (const m of meshes) { m.count = Math.round(m.userData.full * k); m.castShadow = v >= 3 && !flowers.includes(m); } }
  setLod(lod);
- return {setLod, update(t, player) { uni.uTime.value = t; uni.uPlayer.value.copy(player); }, meshes, get lod() { return lod; }};
+ return {setLod, update(t, player, noon = 0) { uni.uTime.value = t; uni.uNoon.value = noon; uni.uPlayer.value.copy(player); }, meshes, get lod() { return lod; }};
 };
