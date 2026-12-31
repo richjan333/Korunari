@@ -853,11 +853,12 @@ function deckFor(s,id){
     if(d.freePlatforms&&fixedPlatformJobs.has(k))continue;
     if(d[k==='soil'?'garden':k==='deck'?'deck2':k]||(k==='soil'&&d.soil)||d.queue.includes(k)||d.job?.key===k)continue;
     if(k==='garden'&&s.world&&d.soil&&!gardenReady(d)){if(planterFits(s))return {key:null,text:'Hlína je připravená. V „Navrhnout plošinu“ vyber místo pro záhonek, Marta ho postaví ze 2 prken.'};
-     // plná dílna: osada potřebuje další plošinu (nejmenší stojí 6 prken, kládu a hřebík)
-     const why='Na záhonek už v dílně není místo. ';
-     if(!((i.hrebiky||0)>=1))return scrapRef()?.status(s).some(x=>x.id==='near'&&!x.done)?{key:'scrap:near',text:why+'Pro další plošinu najdi hřebíky u rezavého plotu na jihozápadě.'}:{key:null,text:why+'Na další plošinu chybí hřebíky, zítra budou zase u rezavého plotu.'};
-     if(i.prkna<6){const p=planks(6,'další plošinu');if(p)return p;}if(i.klady<1)return wood(1,why+'Na další plošinu chybí kláda.');
-     return {key:null,text:why+'Založ další plošinu: „Založit plošinu“ a menší rozměr.'};}
+     // plná dílna: osada potřebuje další plošinu (3 × 3 m na žebříku ze země); rozestavěný návrh má přednost před zakládáním dalšího
+     const PL=PLx(),draft=s.world.platforms.find(v=>v.state==='planned'),cost=draft?.cost||{prkna:8,klady:3,hrebiky:1},why='Na záhonek už v dílně není místo. ',what=draft?`plošinu „${draft.name}“`:'další plošinu';
+     if(draft&&[d.job?.key,...d.queue].some(q=>typeof q==='string'&&isWorldBuild(q)))return {key:null,text:why+`Marta má na starosti ${what}.`};
+     if((i.hrebiky||0)<(cost.hrebiky||0))return scrapRef()?.status(s).some(x=>x.id==='near'&&!x.done)?{key:'scrap:near',text:why+`Na ${what} najdi hřebíky u rezavého plotu na jihozápadě.`}:{key:null,text:why+`Na ${what} chybí hřebíky, zítra budou zase u rezavého plotu.`};
+     if(i.prkna<(cost.prkna||0)){const p=planks(cost.prkna,what);if(p)return p;}if(i.klady<(cost.klady||0))return wood(cost.klady,why+`Na ${what} chybí klády.`);
+     return {key:null,text:draft?`Na ${what} máš všechno. Otevři „Založit plošinu“ a v seznamu ji postav.`:why+'Založ další plošinu: „Založit plošinu“, stačí 3 × 3 m.'};}
     if(k==='garden'&&!(gardenReady(d)&&d.soil))continue;
     if(k==='playerDeck'&&!d.deck2)continue;
     if(k==='bridgeWest'){if(!d.westBuild)return {key:'bridgeWest',text:'Na západním okraji dílny navrhni lano na západní smrk; vezmi 4 prkna na plošinu.'};if(!d.westBuild.deck)return {key:null,text:'Přejdi po laně s 4 prkny a u stromu postav plošinu.'};return {key:null,text:'U západního konce lana postav lávku ze 4 prken.'};}

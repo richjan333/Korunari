@@ -230,7 +230,7 @@ body.dialogue-editor #d2say{top:max(12px,env(safe-area-inset-top));bottom:auto;m
 #treedeck .floors-info.bad{border-color:#e85a48}
 #treedeck .floors-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}
 #treedeck .floors-actions button{min-height:46px}
-@media(min-width:651px){#treedeck .floors-actions{position:sticky;bottom:-12px;margin:8px -14px -12px;padding:8px 14px 12px;background:var(--panel);z-index:1}}
+@media(min-width:651px){#treedeck .floors-actions{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));position:sticky;bottom:-12px;margin:8px -14px -12px;padding:8px 14px 12px;background:var(--panel);z-index:1}}
 #treedeck .floors-done{border-color:var(--gold);color:var(--gold)}
 #treedeck .td-edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 24px;margin-top:8px}
 #treedeck .td-edges .floors-row{display:grid;grid-template-columns:1fr 44px 62px 44px;font-variant-numeric:tabular-nums}
