@@ -473,7 +473,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  for (let i = 0; i < 7; i++) { const [x, z] = at(rr(-5, 8), rr(-14, -5)), m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({map: shaftTex, color: col(0xffc27a), transparent: true, opacity: rr(.05, .12), blending: T.AdditiveBlending, depthWrite: false, fog: false}));
   m.position.set(x, rr(3, 6), z); m.scale.set(rr(.8, 2.4), 18, 1); m.userData.o = m.material.opacity; scene.add(m); shafts.push(m); }
  const dust = (() => { const g = new T.BufferGeometry(), v = []; for (let i = 0; i < 260; i++) { const [x, z] = at(rr(-5, 6), rr(-4, 3)); v.push(x, rr(.3, 6), z); } g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
-  const p = new T.Points(g, new T.PointsMaterial({color: col(0xffd59a), size: .035, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false})); scene.add(p); return p; })();
+  const p = new T.Points(g, new T.PointsMaterial({color: col(0xffd59a), size: .035, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false})); if (window.PostFx) window.PostFx.glow(p.material, .5); scene.add(p); return p; })();
  // Low sun glowing through the trunks behind the platform.
  const glowTex = canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,236,190,1)'); r.addColorStop(.18, 'rgba(255,196,120,.75)'); r.addColorStop(.5, 'rgba(240,150,70,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
  const sunGlow = new T.Sprite(new T.SpriteMaterial({map: glowTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, opacity: .9})); sunGlow.scale.set(26, 26, 1); scene.add(sunGlow);

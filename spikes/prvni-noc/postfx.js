@@ -47,11 +47,15 @@ vec3 koInvTone(vec3 s){ // zobrazená (sRGB) barva → lineární hodnota, ze kt
   #else
    float koE = 1.1;
   #endif
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, koInvTone(${tone}) / (koE * ${EXPOSURE.toFixed(2)}), pow(fogFactor, 1.7) ); // mocnina: míchání v lineáru by tmavé kmeny zakrylo mlhou dřív než dosavadní míchání v sRGB
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, koInvTone(mix(fogColor, ${tone}, .5)) / (koE * ${EXPOSURE.toFixed(2)}), pow(fogFactor, 1.7) ); // mocnina: míchání v lineáru by tmavé kmeny zakrylo mlhou dřív než dosavadní míchání v sRGB
   #if defined( STANDARD ) && !defined( KEEP_ALPHA ) && !defined( USE_ALPHAMAP )
    if (diffuseColor.a > .999) gl_FragColor.a *= 1. - fogFactor;
   #endif
  } else ${all}`);
+  // Obloha je malovaná v zobrazovaných barvách stejně jako fogColor: v HDR se převede stejně, takže les v dálce mizí do barvy pozadí.
+  if (T.ShaderLib && T.ShaderLib.background) T.ShaderLib.background.fragmentShader = T.ShaderLib.background.fragmentShader.replace('#include <tonemapping_fragment>', `#if defined( TONE_MAPPING )
+ if (KO_HDR) gl_FragColor.rgb = koInvTone(LinearTosRGB(gl_FragColor).rgb) / (toneMappingExposure * ${EXPOSURE.toFixed(2)}); else gl_FragColor.rgb = toneMapping(gl_FragColor.rgb);
+#endif`);
  }
 
  // Průhlednost a síla stínění podle vlastností materiálu; volá se těsně před kreslením, takže zachytí i materiály vyrobené během hry.

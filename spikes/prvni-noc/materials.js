@@ -42,7 +42,7 @@ window.makeSurfaces = function ({T, col, art}) {
  ${lift ? `diffuseColor.rgb *= ${F(1 + lift)};` : ''}
  ${moss ? `{ float mo = smoothstep(.35, .85, koV(vKw.xz * 2.1 + vKw.y) * .7 + koV(vKw.xz * 11. + vKw.y * 9.) * .45) * smoothstep(.1, .8, kUp) * ${F(moss)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .085, .018) * (.6 + koV(vKw.xz * 60.)), mo); }` : ''}
  ${trunk ? `{ vec3 wn = normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz); float an = atan(wn.z, wn.x), no = koV(vec2(an * 5., vKw.y * 1.3) + floor(vKw.xz * .31)) * .65 + koV(vec2(an * 21., vKw.y * 6.)) * .45;
-  float side = smoothstep(-.1, .9, dot(wn.xz, vec2(.52, .85))), foot = 1. - smoothstep(.15, 1.7, vKw.y), high = exp(-max(vKw.y - .6, 0.) * .28), mo = clamp((foot * .95 + side * high * .6) * ${F(trunk)}, 0., 1.);
+  float side = smoothstep(-.1, .9, dot(wn.xz, vec2(.52, .85))), foot = 1. - smoothstep(-.5, .9 + 2.4 * koV(vec2(an * 2.6, 0.) + floor(vKw.xz * .31) * 3.7), vKw.y), high = exp(-max(vKw.y - .6, 0.) * .28), mo = clamp((foot * .95 + side * high * .6) * ${F(trunk)}, 0., 1.);
   mo = smoothstep(.46, .86, mo * .75 + no * .62 - .16); float lu = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .115, .024) * (.35 + 7. * lu), mo * .8); kRough += .1 * mo;
   diffuseColor.rgb *= mix(.62, 1., smoothstep(0., .5, vKw.y)) * (.86 + .28 * koV(vec2(an * 2., vKw.y * .5) + vKw.xz * .1)); }` : ''}
  ${ground ? `kPool = smoothstep(.6, .74, koV(vKw.xz * .55) * .75 + koV(vKw.xz * 2.3) * .3) * smoothstep(.35, .9, uWet) * ${F(ground)};` : ''}
@@ -77,7 +77,7 @@ window.makeSurfaces = function ({T, col, art}) {
  const std = (t, tint, extra = {}, n = 1) => { const m = new T.MeshStandardMaterial({map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, color: col(tint), roughness: 1, ...extra}); m.normalScale.setScalar(n); return m; };
  const wood = (tint, o = {}) => dress(std(tex.timber, tint, {}, 1.2), {tile: [.75, 1.15], tint: .2, edge: 1, wet: .42, ...o});
  const cloth = (tint, o = {}, extra = {}) => dress(std(tex.cloth, tint, extra, 1.6), {tile: [.55, .55], tint: .08, edge: .5, wet: .4, rep: [2, 2], lift: .5, fold: .7, ...o});
- const paint = (tint, o = {}, extra = {}) => dress(std(tex.rust, tint, {metalness: .25, roughness: .75, ...extra}, 1), {tile: [.9, .9], tint: .06, edge: .8, wet: .2, paint: 1, ...o});
+ const paint = (tint, o = {}, extra = {}) => dress(std(tex.rust, tint, {metalness: .1, roughness: .95, ...extra}, 1), {tile: [.9, .9], tint: .06, edge: .8, wet: .2, paint: 1, ...o});
  const metal = (tint, o = {}, extra = {}) => paint(tint, {paint: .55, ...o}, {metalness: .75, roughness: .6, ...extra});
  const earth = (tint, o = {}, extra = {}) => dress(std(tex.soil, tint, extra, 1.6), {tile: [.8, .8], wet: .45, lift: .8, ...o});
  const stone = (tint, o = {}) => { const m = earth(tint, {moss: .8, wet: .35, lift: 1.4, ...o}); return m; };
