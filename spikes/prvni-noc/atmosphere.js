@@ -12,7 +12,7 @@
  // ---------- dráha slunce a měsíce (čisté funkce, bez Three.js) ----------
  // Úhel azimutu se měří od směru „přímo proti výchozí kameře“ (za scénou); kladný = vpravo na obrazovce. Slunce tak celý den
  // svítí zezadu a z boku: postavy mají světlý obrys, stíny míří ke kameře a za den se přelijí zprava doleva.
- const BACK = [-.618, -.786], RIGHT = [.786, -.618], DEG = Math.PI / 180;
+ const L = Math.hypot(.618, .786), BACK = [-.618 / L, -.786 / L], RIGHT = [.786 / L, -.618 / L], DEG = Math.PI / 180;
  // cot = délka stínu dělená výškou předmětu; plynulá, ráno a večer dlouhá, v poledne krátká. Mění se rovnoměrně, takže ani nízké stíny nelítají.
  const point = (azimuth, cot) => { const h = 1 / Math.hypot(1, cot), c = Math.cos(azimuth), n = Math.sin(azimuth);
   return {dir: [(BACK[0] * c + RIGHT[0] * n) * cot * h, h, (BACK[1] * c + RIGHT[1] * n) * cot * h], azimuth, cot, elevation: Math.atan2(1, cot)}; };
