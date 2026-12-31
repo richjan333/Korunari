@@ -11,7 +11,7 @@ window.PeopleLook = (() => {
   ota: {head: 1.6, model: 'hrdina', tint: [.72, .84, 1.05], hair: [.5, .5, .55], hide: ['scarf'], trait: {seed: .91, slouch: .05, arms: .03}},
   tomas: {head: 1.55, model: 'mladik', trait: {seed: .29, slouch: .08, arms: -.02}},
   vera: {model: 'babicka', tint: [1.1, .82, .92], trait: {seed: .36, slouch: .15, arms: .02}},
-  ruzena: {model: 'babicka', tint: [.75, 1.0, .7], hair: [.8, .72, .62], hide: ['bandana'], trait: {seed: .64, slouch: .09, arms: .03}},
+  ruzena: {model: 'babicka', tint: [.75, 1.0, .7], hair: [.8, .72, .62], hide: ['scarf'], trait: {seed: .64, slouch: .09, arms: .03}},
   lenka: {head: 1.5, model: 'stoparka', trait: {seed: .83, slouch: -.01, arms: -.01}},
   kaja: {model: 'dite', trait: {seed: .05, slouch: -.02, arms: .0}},
  };
@@ -27,6 +27,7 @@ window.PeopleLook = (() => {
   const w = look.who ? WHO[look.who] || {} : look, done = new Map();
   root.traverse(o => { if (!o.isMesh || !o.material) return; const src = o.material, kind = kindOf(src);
    if (w.hide && w.hide.some(h => src.name.includes('.' + h) || (h === 'scarf' && /scarf/.test(src.name)))) { o.visible = false; o.userData.hidden = true; return; }
+   if (/\.extra\.pack/.test(src.name)) root.userData.pack = o;
    if (kind === 'other') return; if (!done.has(src)) { const m = src.clone(), p = kind === 'skin' ? 'skin' : kind === 'hair' || kind === 'brow' ? 'hair' : 'cloth'; done.set(src, m);
     if (kind === 'cloth' && w.tint) m.color.setRGB(...w.tint); if ((kind === 'hair' || kind === 'brow') && w.hair) m.color.setRGB(...w.hair); if (w.zombie) zombify(m, kind, w.zombie);
     if (m.normalScale && m.normalMap) m.normalScale.setScalar(kind === 'cloth' ? 1.25 : 1); if (m.map) m.map.anisotropy = 4;
@@ -38,5 +39,6 @@ window.PeopleLook = (() => {
  function cloneSkinned(T, src) { const dst = src.clone(true), sb = {}, db = {}, sm = [], dm = [];
   src.traverse(o => { if (o.isBone) sb[o.name] = o; if (o.isSkinnedMesh) sm.push(o); }); dst.traverse(o => { if (o.isBone) db[o.name] = o; if (o.isSkinnedMesh) dm.push(o); });
   const map = new Map(); dm.forEach((m, i) => { const sk = sm[i].skeleton; let ns = map.get(sk); if (!ns) { ns = new T.Skeleton(sk.bones.map(b => db[b.name] || b), sk.boneInverses); map.set(sk, ns); } m.skeleton = ns; m.bind(ns, sm[i].bindMatrix); }); return dst; }
- return {WHO, dress, load, cloneSkinned, kindOf};
+ const rim = m => { m.onBeforeCompile = patches.cloth; m.customProgramCacheKey = () => 'lide-cloth'; return m; };
+ return {WHO, rim, dress, load, cloneSkinned, kindOf};
 })();

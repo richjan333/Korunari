@@ -19,21 +19,21 @@ MAN = lambda **k: {'gender': 1.0, 'age': .6, 'muscle': .6, 'weight': .5, 'height
 WOMAN = lambda **k: {'gender': 0.0, 'age': .6, 'muscle': .5, 'weight': .5, 'height': .45, **k}
 C = {
  'hrdina': dict(macro=MAN(age=.6, muscle=.68, weight=.52, height=.56), skin='middleage_caucasian_male', hair=('short02', (.27, .19, .12)), brow='eyebrow001',
-   cloth=[('male_worksuit01', (.37, .34, .24))], shoes=('shoes06', (.2, .13, .08)), shirt=(.55, .27, .17), extra=[('scarf', (.42, .2, .13)), ('belt', (.23, .15, .09)), ('pack', (.42, .35, .23))]),
+   cloth=[('male_worksuit01', (.37, .34, .24))], shoes=('shoes06', (.2, .13, .08)), shirt=(.47, .26, .18), extra=[('scarf', (.42, .2, .13)), ('belt', (.23, .15, .09)), ('pack', (.42, .35, .23))]),
  'marta': dict(macro=WOMAN(age=.58, muscle=.62, weight=.5, height=.46), skin='middleage_caucasian_female', hair=('ponytail01', (.36, .19, .11)), brow='eyebrow010',
-   cloth=[('male_worksuit01', (.27, .33, .39))], shoes=('shoes06', (.17, .12, .08)), shirt=(.62, .57, .46), extra=[('belt', (.3, .19, .11)), ('bandana', (.55, .2, .15))]),
+   cloth=[('male_worksuit01', (.27, .33, .39))], shoes=('shoes06', (.17, .12, .08)), shirt=(.62, .57, .46), extra=[('belt', (.3, .19, .11)), ('kerchief', (.5, .22, .16), (.40, .02, .10))]),
  'drevorubec': dict(macro=MAN(age=.6, muscle=.82, weight=.72, height=.6), skin='middleage_caucasian_male', hair=('short04', (.24, .16, .1)), brow='eyebrow006',
    cloth=[('male_casualsuit04', (.42, .4, .3))], shoes=('shoes06', (.16, .11, .08)), extra=[('beanie', (.45, .25, .14)), ('belt', (.2, .13, .08))]),
  'starsi': dict(macro=MAN(age=.8, muscle=.42, weight=.46, height=.54), skin='old_caucasian_male', hair=('short01', (.56, .53, .49)), brow='eyebrow009',
    cloth=[('male_casualsuit02', (.5, .47, .4))], shoes=('shoes04', (.2, .15, .11)), extra=[('scarf', (.3, .34, .3))]),
  'mladik': dict(macro=MAN(age=.44, muscle=.45, weight=.36, height=.58), skin='young_caucasian_male', hair=('short03', (.22, .16, .12)), brow='eyebrow002',
    cloth=[('male_casualsuit06', (.36, .4, .43))], shoes=('shoes02', (.3, .27, .22)), extra=[('hood', (.36, .37, .3))]),
- 'babicka': dict(macro=WOMAN(age=.82, muscle=.4, weight=.68, height=.34), skin='old_caucasian_female', hair=('bob01', (.6, .57, .53)), brow='eyebrow010',
-   cloth=[('female_casualsuit02', (.45, .34, .34))], shoes=('shoes04', (.22, .16, .12)), extra=[('bandana', (.5, .33, .2)), ('scarf', (.4, .36, .26))]),
+ 'babicka': dict(macro=WOMAN(age=.82, muscle=.4, weight=.68, height=.34), skin='old_caucasian_female', hair=('ponytail01', (.5, .48, .45)), brow='eyebrow010',
+   cloth=[('male_casualsuit03', (.45, .36, .36))], shoes=('shoes04', (.22, .16, .12)), extra=[('kerchief', (.52, .3, .22), (.42, -.55, -.75)), ('scarf', (.4, .36, .26))]),
  'stoparka': dict(macro=WOMAN(age=.5, muscle=.58, weight=.4, height=.56), skin='young_caucasian_female', hair=('braid01', (.38, .2, .12)), brow='eyebrow010',
    cloth=[('female_casualsuit01', (.38, .33, .22))], shoes=('shoes06', (.2, .14, .09)), extra=[('hood', (.34, .37, .22)), ('belt', (.22, .14, .08)), ('pack', (.33, .3, .24))]),
- 'dite': dict(macro=WOMAN(age=.27, muscle=.45, weight=.45, height=.5), skin='young_caucasian_female', hair=('bob02', (.44, .28, .15)), brow='eyebrow010',
-   cloth=[('female_sportsuit01', (.55, .36, .2))], shoes=('shoes02', (.3, .24, .18)), extra=[('scarf', (.33, .42, .4))]),
+ 'dite': dict(macro=WOMAN(age=.27, muscle=.45, weight=.45, height=.5), skin='young_caucasian_female', hair=('short04', (.4, .26, .15)), brow='eyebrow010',
+   cloth=[('male_casualsuit02', (.52, .36, .22))], shoes=('shoes02', (.3, .24, .18)), extra=[('scarf', (.33, .42, .4))]),
  'nakazeny': dict(macro=MAN(age=.72, muscle=.3, weight=.2, height=.62), skin='old_caucasian_male', hair=('short01', (.2, .19, .16)), brow='eyebrow009',
    cloth=[('male_casualsuit03', (.3, .29, .24))], shoes=('shoes04', (.15, .12, .1)), ragged=True, extra=[]),
 }[WHO]
@@ -100,7 +100,7 @@ def finish(name, v, f, color, rough, bonew, src):
 extras = []
 cloth = gear[0][0]; circ = lambda n: [i / n * 2 * np.pi for i in range(n)]
 rng = np.random.default_rng(sum(map(ord, WHO)))
-for kind, color in C['extra']:
+for kind, color, *arg in C['extra']:
     if kind == 'belt':
         z = bone('spine_01')[2] + .012; c, r = ring(z, .035); n = len(r); prof = [(-.026, .002), (-.024, .012), (.024, .012), (.026, .002)]
         mesh_from('belt', [[(c[0] + math.cos(t) * (r[i] + o), c[1] + math.sin(t) * (r[i] + o), z + h) for i, t in enumerate(circ(n))] for h, o in prof], color, src=cloth, rough=.62)
@@ -155,6 +155,19 @@ for kind, color in C['extra']:
             for _ in range(2): R[1:-1] = np.maximum(R[1:-1], (R[:-2] + 2 * R[1:-1] + R[2:]) / 4)
             rows = [[(sg * .085 + a, hc[0] - math.cos(t) * (r + o), hc[1] + math.sin(t) * (r + o)) for a, o in ((-.021, .002), (-.019, .011), (.019, .011), (.021, .002))] for t, r in zip(ts, R)]
             mesh_from(nm, rows, leather, src=cloth, rough=.65)
+    if kind == 'kerchief':  # šátek přes vlasy; arg = výška okraje nad středem hlavy vpředu, po stranách, vzadu (rad)
+        sk = np.concatenate([world(o)[weight_mask(o, {'head'})] for o, k, _ in parts if k == 'skin']); top = headv[:, 2].max(); hc = np.array([sk[:, 0].mean(), np.median(sk[:, 1]), top - .115]); n = 40; ef, es, eb = arg[0]
+        def hull(pts, q, w=.965): d = pts - hc; L = np.linalg.norm(d, axis=1); k = (d / L[:, None]) @ q > w; return np.percentile(L[k], 96) if k.any() else .1
+        def rim(t): f = max(0, -math.sin(t)) ** 1.6; b = max(0, math.sin(t)) ** 1.6; return es * (1 - f - b) + ef * f + eb * b if f + b < 1 else ef * f + eb * b
+        rr = []
+        for j, off in ((0, .001), (0, .007), (.06, .009), (.16, .010), (.3, .010), (.45, .010), (.6, .010), (.75, .010), (.88, .009), (.96, .008)):
+            row = []
+            for t in circ(n):
+                e = rim(t) + (1.5 - rim(t)) * j; q = np.array([math.cos(t) * math.cos(e), math.sin(t) * math.cos(e), math.sin(e)]); row.append((q, min(hull(headv, q), hull(sk, q) + .03) + off + .0025 * math.sin(9 * t + 7 * j) * (1 - j)))
+            r1 = np.array([x[1] for x in row])
+            for _ in range(2): r1 = (np.roll(r1, 1) + 2 * r1 + np.roll(r1, -1)) / 4
+            rr.append([tuple(hc + q * R1) for (q, _), R1 in zip(row, r1)])
+        mesh_from('kerchief', rr, color, cap=True, bonew='head')
     if kind in ('beanie', 'bandana'):
         top = headv[:, 2].max(); hc = np.array([headv[:, 0].mean(), np.median(headv[:, 1]), top - .115]); d = headv - hc; L = np.linalg.norm(d, axis=1); U = d / L[:, None]; n = 36; rows = 10; rr = []
         low = -.02 if kind == 'beanie' else .12
@@ -201,6 +214,15 @@ def height(nt, amount):  # záhyby: táhlé hřebeny napříč končetinou + dro
     s = N('ShaderNodeMath'); s.operation = 'MULTIPLY_ADD'; s.inputs[1].default_value = .28; nt.links.new(b.outputs[0], s.inputs[0]); nt.links.new(r.outputs[0], s.inputs[2]); return s.outputs[0]
 def emit(nt, sock): e = nt.nodes.new('ShaderNodeEmission'); o = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(sock, e.inputs[0]); nt.links.new(e.outputs[0], o.inputs[0])
 def attr(nt): v = nt.nodes.new('ShaderNodeAttribute'); v.attribute_name = 'col'; emit(nt, v.outputs['Color'])
+fabric_extra = lambda k: k.startswith('extra')
+def unprint(rgb):  # potisk a barevné pruhy (sytě oranžová loga MakeHuman) zamalovat okolní látkou
+    m = ((rgb[..., 0] - rgb[..., 2]) > .2) & (rgb[..., 0] > .35); g = m.copy()
+    for _ in range(5): g = g | np.roll(g, 1, 0) | np.roll(g, -1, 0) | np.roll(g, 1, 1) | np.roll(g, -1, 1)
+    if not m.any() or m.mean() > .3: return rgb
+    w = (~g).astype(np.float32)[..., None]; a, b = rgb * w, w.copy()
+    for r in (1, 2, 4, 8, 12, 12):
+        for ax in (0, 1): a = (a + np.roll(a, r, ax) + np.roll(a, -r, ax)) / 3; b = (b + np.roll(b, r, ax) + np.roll(b, -r, ax)) / 3
+    return np.where(g[..., None] & (b > 1e-4), a / np.maximum(b, 1e-4), rgb)
 rig.data.pose_position = 'REST'
 for idx, (o, kind, color) in enumerate(parts):
     mat = o.material_slots[0].material; tex = next((n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'normal' not in n.image.name.lower()), None); nrm = next((n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'normal' in n.image.name.lower()), None)
@@ -208,6 +230,7 @@ for idx, (o, kind, color) in enumerate(parts):
     if tex: tex = tex.copy(); tex.scale(size, size); a = px(tex).copy()
     else: a = np.ones((size, size, 4), np.float32); a[..., :3] = .55
     rgb, al = a[..., :3], a[..., 3:]
+    if kind == 'cloth' and 'casualsuit' in o.name and 'suit03' not in o.name: rgb = unprint(rgb)
     lum = (rgb @ np.array([.3, .59, .11], np.float32))[..., None]; ok = al[..., 0] > .5; med = float(np.median(lum[ok])) if ok.any() else .5
     if kind in ('cloth', 'shoe', 'hair', 'brow') or kind.startswith('extra'):
         if isinstance(color, str): color = bake(o, 'EMIT', size, lambda nt: attr(nt))[..., :3]
@@ -219,10 +242,11 @@ for idx, (o, kind, color) in enumerate(parts):
         else: rgb = g * base
     if kind == 'skin': rgb = rgb * np.array([.95, .9, .86], np.float32); b = blotch(size, 34, 3)[..., None]; rgb = rgb * (1 + .035 * b)
     if fabric:
-        n1, n2 = blotch(size, 8, 11)[..., None], blotch(size, 23, 12)[..., None]; k = 1.5 if C.get('ragged') else 1; dirt = np.clip(n1 * .9 + n2 * .45 - .3, 0, 1) * .5 * k; fade = np.clip(-n1 - .4, 0, 1) * .35
+        n1, n2 = blotch(size, 8, 11)[..., None], blotch(size, 23, 12)[..., None]; k = 2.6 if C.get('ragged') else 1; dirt = np.clip(n1 * .9 + n2 * .45 - .3, 0, 1) * .5 * k; fade = np.clip(-n1 - .4, 0, 1) * .35
         rgb = rgb * (1 - np.clip(dirt, 0, .85)) + np.array([.15, .115, .08], np.float32) * np.clip(dirt, 0, .85); rgb = rgb * (1 - fade) + (lum * .4 + .28) * fade * .9; rgb = rgb * (1 + .05 * n2)
         weave = np.indices((size, size)).sum(0) % 2; rgb = rgb * (1 + .025 * (weave[..., None] - .5))
     if kind in ('skin', 'cloth', 'shoe', 'hair') or fabric:
+        for q, k2, _ in parts: q.hide_render = k2.startswith('extra') and not fabric_extra(kind)  # doplněk se dá ve hře skrýt, stín po něm by na oblečení zůstal
         ao = bake(o, 'AO', min(size, 512), lambda nt: nt.links.new(nt.nodes.new('ShaderNodeBsdfDiffuse').outputs[0], nt.nodes.new('ShaderNodeOutputMaterial').inputs[0]))[..., :1]
         f = size // ao.shape[0]; ao = np.repeat(np.repeat(ao, f, 0), f, 1)
         if f > 1: ao = (ao + np.roll(ao, 1, 0) + np.roll(ao, 1, 1) + np.roll(ao, (1, 1), (0, 1))) / 4

@@ -192,14 +192,14 @@ window.makeSurvivorAnimator = function (T, root, trait) {
  const bowl = new T.Group(); bowl.name = 'meal-bowl';
  const bowlMesh = new T.Mesh(new T.CylinderGeometry(.13, .075, .085, 16, 1, true), new T.MeshStandardMaterial({color: 0x8b6038, roughness: .9, side: T.DoubleSide}));
  const food = new T.Mesh(new T.CircleGeometry(.115, 16), new T.MeshStandardMaterial({color: 0xb29a64, roughness: 1})); food.rotation.x = -Math.PI / 2; food.position.y = .035; bowl.add(bowlMesh, food); bowl.position.set(0, 1.03, .32); bowl.visible = false; root.add(bowl);
- let mode = 'legacy', extra = null; const passed = {}, clean = {}; for (const k of ['pose', 'act', 'swing', 'hold', 'shoulder', 'ladder', 'heading', 'near', 'zombie', 'asleep', 'meal', 'sawing', 'chore', 'talking', 'carrying', 'armed', 'gesture', 'gestureTime', 'y', 'working', 'harvesting']) clean[k] = undefined;
+ let mode = 'legacy', extra = null; const passed = {}, clean = {}; for (const k of ['pose', 'act', 'swing', 'hold', 'shoulder', 'ladder', 'heading', 'near', 'zombie', 'asleep', 'nopack', 'meal', 'sawing', 'chore', 'talking', 'carrying', 'armed', 'gesture', 'gestureTime', 'y', 'working', 'harvesting']) clean[k] = undefined;
  const additive = a => smallActs(a, extra, layer.chore, 1);
  function step(st) {
   if (motion && window.PeopleMotion.ready) { const still = !st.moving && !st.climbing, act = !!st.chore && still && !(st.chore === 'rest' || st.chore === 'rail') && !st.act; if (act) { lastChore = st.chore; lastChorePhase = st.chorePhase; }
    layer.chore = approach(layer.chore, act ? 1 : 0, st.dt * 5); extra = st; st = Object.assign(passed, clean, st, {busyHands: !!st.chore, additive}); }
   const l = motion ? motion.update(st) : null; bowl.visible = !!(st.meal && st.meal.carrying);
   if (l === null) { const v = update(st); showTool(w.work > .5 ? 'hammer' : null); return v; }
-  mode = 'clips'; fingers(); const W = motion.weight; { const e = st.meal && st.meal.phase === 'eat', k = Math.min(1, st.dt * 7); bowl.position.x += ((e ? -.07 : 0) - bowl.position.x) * k; bowl.position.y += ((e ? 1.04 : 1.03) - bowl.position.y) * k; bowl.position.z += ((e ? .27 : .32) - bowl.position.z) * k; }
+  mode = 'clips'; if (root.userData.pack) root.userData.pack.visible = !(st.asleep || st.nopack); fingers(); const W = motion.weight; { const e = st.meal && st.meal.phase === 'eat', k = Math.min(1, st.dt * 7); bowl.position.x += ((e ? -.07 : 0) - bowl.position.x) * k; bowl.position.y += ((e ? 1.04 : 1.03) - bowl.position.y) * k; bowl.position.z += ((e ? .27 : .32) - bowl.position.z) * k; }
   showTool(motion.swing || st.armed ? 'club' : W('hammer') > .5 ? 'hammer' : W('chop') > .5 ? 'axe' : W('cook') > .5 ? 'spoon' : W('water') > .5 ? 'can' : null); return l; }
  return {update: step, tool, setCurlSign(v) { CURL_SIGN = v; }, get offset() { return mode === 'clips' ? motion.offset : 0; }, get motion() { return mode === 'clips' ? motion : null; }, get weights() { return mode === 'clips' ? motion.weights : {...w, ...layer, chore: layer.chore, choreName: lastChore}; }};
 };

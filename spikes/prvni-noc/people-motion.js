@@ -60,7 +60,7 @@
   const add = NAMES.map(() => [0, 0, 0]), ACC = Object.fromEntries(NAMES.map((n, i) => [n, add[i]])); ACC.lift = 0;
   const seed = trait.seed ?? Math.random(), r = k => frac(Math.sin((seed + 1) * 127.1 * k) * 43758.5) * 2 - 1; // osobní odchylky −1..1
   const own = {tempo: 1 + .07 * r(1), slouch: (trait.slouch || 0) + .035 * r(2), arms: (trait.arms || 0) + .04 * r(3), sway: 1 + .35 * r(4), turn: .05 * r(5), cadence: 1 + .05 * r(6)};
-  let layers = [], over = [], clock = 5 + 10 * Math.abs(r(7)), phase = Math.abs(r(8)), lastX = null, lastZ = null, vS = 0, fidget = 6 + 5 * Math.abs(r(9)), fidgetClip = null, lift = 0, shot = null, headY = 0, headGoal = 0, headT = 0, yawS = 0, lastH = null, leanF = 0, leanV = 0, vPrev = 0, grip = [0, 0], climbW = 0, ladW = 0, bodyZ = 0, still = 0, flying = 0;
+  let layers = [], over = [], clock = 5 + 10 * Math.abs(r(7)), phase = Math.abs(r(8)), lastX = null, lastZ = null, vS = 0, fidget = 6 + 5 * Math.abs(r(9)), fidgetClip = null, lift = 0, shot = null, headY = 0, headGoal = 0, headT = 0, yawS = 0, lastH = null, leanF = 0, leanV = 0, vPrev = 0, grip = [0, 0], climbW = 0, ladW = 0, bodyZ = 0, lieW = 0, evenW = 0, still = 0, flying = 0;
   const L = (key, o) => ({key, w: 0, t: 0, ...o});
 
   // ---- lokomoce: chůze a klus ve společné fázi, délka kroku podle skutečné rychlosti ----
@@ -99,7 +99,7 @@
   // ---- IK dvou kostí v prostoru modelu; pole = směr, kam míří koleno/loket ----
   function setD(i) { D[i].copy(S[i]).multiply(A[i]); }
   function ik(i0, target, pole, w = 1) { // i0 stehno/paže, i0+1 lýtko/předloktí, i0+2 chodidlo/dlaň
-   const a = pos[i0], l1 = off[i0 + 1].length(), l2 = off[i0 + 2].length(); v1.copy(target).sub(pos[i0 + 2]).multiplyScalar(w).add(pos[i0 + 2]).sub(a); let d = v1.length(); const mx = (l1 + l2) * .995; if (d > mx) { v1.multiplyScalar(mx / d); d = mx; }
+   const a = pos[i0], l1 = off[i0 + 1].length(), l2 = off[i0 + 2].length(); v1.copy(target).sub(pos[i0 + 2]).multiplyScalar(w).add(pos[i0 + 2]).sub(a); let d = v1.length(); const mx = l1 + l2; if (d > mx * .955) { const n = mx * (.955 + .04 * (1 - Math.exp(-(d / mx - .955) / .04))); v1.multiplyScalar(n / d); d = n; } // měkký doraz, koleno v natažení necukne
    v1.divideScalar(d || 1); const ca = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
    v2.copy(pos[i0 + 1]).sub(a); if (w < 1) v3.copy(v2).addScaledVector(v1, -v2.dot(v1)).normalize().multiplyScalar(1 - w).addScaledVector(pole, w); else v3.copy(pole); v3.addScaledVector(v1, -v3.dot(v1)).normalize();
    v4.copy(v1).multiplyScalar(ca * l1).addScaledVector(v3, sa * l1); // nový loket/koleno vůči kořenu
@@ -141,15 +141,17 @@
     for (let k = over.length - 1; k >= 0; k--) { const l = over[k]; l.w = clamp(l.w + (l === o ? dt : -dt) / (l.key === 'swing' ? .09 : .25), 0, 1); if (!l.w) { over.splice(k, 1); continue; }
      const w = smooth(l.w), mask = l.key === 'swing' ? (gw > .5 ? UPPER : null) : UPPER; let c, t; if (l.key === 'swing') { c = K.swing; if (shot) { shot.t += dt * 1.9; l.t = shot.t; if (shot.t > 1.15) shot = null; } t = l.t; } else { c = K[l.key === 'eat' ? 'eat' : 'carry']; l.t += dt * (l.key === 'eat' ? .7 : 1); t = l.key === 'carry' || l.key === 'shoulder' ? phase * c.dur * (gw > .2 ? 1 : 0) : c.dur * frac(l.t / c.dur); }
      sample(T, c, t, tmpC, tP); const only = l.key === 'shoulder' ? ARMS : mask; if (l.key === 'shoulder') continue; for (let i = 0; i < N; i++) { const m = only ? only[i] * w : w; if (m) { if (C[i].dot(tmpC[i]) < 0) { const q = tmpC[i]; q.set(-q.x, -q.y, -q.z, -q.w); } nl(C[i], tmpC[i], m); } } if (!only) P.lerp(tP, w); }
+    lieW = clamp(lieW + (st.asleep ? dt : -dt) / .5, 0, 1); if (lieW > 0) { q2.set(0, 0, 0, 1); for (let i = 14; i < N; i++) C[i].slerp(q2, smooth(lieW)); } // vleže nohy volně natažené
     // ---- doplňkové rotace (osy modelu) ----
     for (const a of add) a[0] = a[1] = a[2] = 0; ACC.lift = 0; const a = ACC, id = weight('idle') + weight('fold') + weight('talk') * .5, br = Math.sin(clock * 1.65), sl = own.slouch;
     a.spine_01[0] += sl * .5; a.spine_02[0] += sl * .5; a.neck_01[0] += sl * .6; a.head[0] -= sl * .9 + .07; a.neck_01[0] -= .07; a.spine_03[0] += .012 * br; a.clavicle_l[2] += .015 * br; a.clavicle_r[2] -= .015 * br; a.pelvis[1] += own.turn * id;
-    a.upperarm_l[2] += .05 + own.arms; a.upperarm_r[2] -= .05 + own.arms;
+    { const calm = id + gw * (1 - flying), k = own.arms - .11 * calm; a.upperarm_l[2] += k; a.upperarm_r[2] -= k; a.lowerarm_l[2] += .05 * calm; a.lowerarm_r[2] -= .05 * calm; a.thigh_l[2] -= .055 * id; a.thigh_r[2] += .055 * id; a.foot_l[2] += .055 * id; a.foot_r[2] -= .055 * id; } // klip stojí široce jako strážce; tady stojí obyčejní lidé
     { const s = Math.sin(clock * .42) * own.sway * id; a.pelvis[2] += .028 * s; a.spine_01[2] -= .034 * s; P.x += .022 * s; a.thigh_l[2] -= .028 * s - .024 * s; a.thigh_r[2] -= .028 * s - .024 * s; a.head[2] += .012 * s; }
     a.spine_01[0] -= .05 * gw * (1 - flying); a.spine_02[0] -= .03 * gw; a.pelvis[0] += leanF * .35; a.spine_01[0] += leanF * .4; a.spine_02[0] += leanF * .4; a.head[0] -= leanF * .7;
     const bank = clamp(yawS * vS * .009, -.12, .12) * gw; a.pelvis[2] -= bank; a.spine_02[1] += clamp(yawS * .03, -.14, .14); a.head[1] += clamp(yawS * .05, -.3, .3);
     // rozhlížení
     headT -= dt; if (headT < 0) { headGoal = Math.random() < .45 ? 0 : (Math.random() * 2 - 1) * .55; headT = 1.4 + Math.random() * 3.6; } headY += ((quiet ? headGoal : 0) - headY) * Math.min(1, dt * 3.2); a.neck_01[1] += headY * .4; a.head[1] += headY * .6; a.head[0] += Math.abs(headY) * .05;
+    if (lieW > 0) { const w = smooth(lieW); a.thigh_l[0] -= .26 * w; a.calf_l[0] += .5 * w; a.foot_l[0] += .2 * w; a.foot_r[0] += .35 * w; a.thigh_r[2] += .03 * w; a.head[1] += (.3 + own.turn * 3) * w; a.head[0] += .12 * w; a.spine_02[0] += .02 * br * w; }
     if (st.zombie) { const q = seed * 6; a.head[2] += .28 * Math.sin(clock * .8 + q); a.head[0] += .18; a.spine_02[2] += .1 * Math.sin(clock * 1.25 + q); a.spine_01[0] += .1; a.upperarm_l[0] -= .35 + .12 * Math.sin(clock * 1.9 + q); a.upperarm_r[0] -= .15; a.clavicle_r[2] += .16; }
     if (st.additive) st.additive(a, clock); if (st.pose) st.pose(a, clock);
     // dopředná kinematika s doplňky
@@ -158,7 +160,7 @@
     // chodidla neklopit doplňky trupu
     fk(); let want = P.y * hip, G = [0, 0];
     // ---- země: nejnižší podrážka leží na rovině, zbytek nohy dorovná IK ----
-    if (!st.asleep) { const a0 = sole('l'), b0 = sole('r'), low = Math.min(a0, b0), air = flying > .2 && gw > .5 ? clamp(low, 0, .09) * flying : 0; lift = -low + air; if (base !== 'gait' && gw < .4 && !lw && Math.abs(a0 - b0) < .09 && Math.abs(a0 - b0) > .002) { const hi = a0 > b0 ? 'l' : 'r', f = hi === 'l' ? 14 : 18; q2h.copy(S[f + 2]); v6.copy(pos[f + 2]); v6.y -= Math.abs(a0 - b0); ik(f, v6, POLE_K.set(pos[f + 1].x - pos[f].x, 0, 1)); keepEnd(f + 2, q2h); keepEnd(f + 3, q2b.copy(S[f + 3])); } }
+    if (!st.asleep) { const a0 = sole('l'), b0 = sole('r'), low = Math.min(a0, b0), air = flying > .2 && gw > .5 ? clamp(low, 0, .09) * flying : 0; lift = -low + air; evenW = clamp(evenW + (base !== 'gait' && gw < .4 && !lw ? dt : -dt) / .25, 0, 1); const gapF = Math.abs(a0 - b0), ev = smooth(evenW) * clamp((.13 - gapF) / .08, 0, 1); if (ev > .001 && gapF > .001) { const hi = a0 > b0 ? 'l' : 'r', f = hi === 'l' ? 14 : 18; q2h.copy(S[f + 2]); v6.copy(pos[f + 2]); v6.y -= gapF * ev; ik(f, v6, POLE_K.copy(pos[f + 1]).sub(pos[f]).setY(0).add(v5.set(0, 0, .3))); keepEnd(f + 2, q2h); keepEnd(f + 3, q2b.copy(S[f + 3])); } }
     else lift = 0;
     plant(st, sc, yaw * dt, lw, dt);
     grip[0] = grip[1] = 0;
@@ -208,10 +210,11 @@
   let hW = {hold: 0, bowl: 0, log: 0, saw: 0, stir: 0};
   function hands(st, dt) {
    const up = P.y * hip, go = (k, on) => { hW[k] = clamp(hW[k] + (on ? dt : -dt) / .28, 0, 1); return smooth(hW[k]); };
-   const mealB = !!(st.meal && st.meal.carrying), eat = mealB && st.meal.phase === 'eat', hold = go('hold', st.hold || (mealB && !eat)); if (st.hold) lastHold = st.hold; else if (mealB) lastHold = BOWL;
-   if (hold > .002) { const [hx, hy, hz, under] = lastHold; for (const [i, sg] of [[7, 1], [11, -1]]) { v6.set(sg * hx, hy + up, hz); POLE_A.set(sg * .5, -1, -.35); ik(i, v6, POLE_A, hold); handTo(i + 2, AIM.set(-sg * .45, under ? .1 : 0, 1), KN.set(sg * (under ? .9 : .15), under ? .1 : -1, 0), hold * .85); grip[sg > 0 ? 0 : 1] = Math.max(grip[sg > 0 ? 0 : 1], hold * .45); } }
-   const bw = go('bowl', eat); if (bw > .002) { v6.set(-.13, .97 + up, .2); POLE_A.set(-1, -.8, -.4); ik(11, v6, POLE_A, bw); handTo(13, AIM.set(.55, .1, .8), KN.set(-.8, .15, .6), bw); grip[1] = Math.max(grip[1], bw * .4); grip[0] = Math.max(grip[0], bw * .7); }
-   const log = go('log', !!st.shoulder && !st.climbing); if (log > .002) { v6.set(-.2, 1.47 + up, .31); POLE_A.set(-.9, -.6, .1); ik(11, v6, POLE_A, log); handTo(13, AIM.set(.55, .65, .3), KN.set(0, -.3, -1), log); grip[1] = Math.max(grip[1], log * .7); }
+   const mealB = !!(st.meal && st.meal.carrying), eat = mealB && st.meal.phase === 'eat', hold = go('hold', st.hold || (mealB && !eat)); { const g = st.hold || (mealB && !eat ? BOWL : null); if (g) { const k = hW.hold < .05 ? 1 : Math.min(1, dt * 8); for (let i = 0; i < 3; i++) lastHold[i] += (g[i] - lastHold[i]) * k; lastHold[3] = g[3]; } }
+   if (hold > .002) { const [hx, hy, hz, under] = lastHold; for (const [i, sg] of [[7, 1], [11, -1]]) { v6.set(sg * hx, hy + up, hz); POLE_A.set(sg * .5, -1, -.35); ik(i, v6, POLE_A, hold); handTo(i + 2, AIM.set(-sg * .45, under ? .1 : 0, 1), KN.set(under ? -sg * .9 : sg * .15, under ? .1 : -1, under ? -.4 : 0), hold * .85); grip[sg > 0 ? 0 : 1] = Math.max(grip[sg > 0 ? 0 : 1], hold * .45); } }
+   const bw = go('bowl', eat); if (bw > .002) { v6.set(-.13, .97 + up, .2); POLE_A.set(-1, -.8, -.4); ik(11, v6, POLE_A, bw); handTo(13, AIM.set(.55, .1, .8), KN.set(.8, .1, -.55), bw); grip[1] = Math.max(grip[1], bw * .4); grip[0] = Math.max(grip[0], bw * .7); }
+   if (lieW > .002) { const w = smooth(lieW); v6.set(.07, 1.1, .17); POLE_A.set(1, -.7, .05); ik(7, v6, POLE_A, w); handTo(9, AIM.set(-1, -.12, -.1), KN.set(-.1, -1, .1), w); }
+   const log = go('log', !!st.shoulder && !st.climbing); if (log > .002) { v6.set(-.2, 1.47 + up, .31); POLE_A.set(-.9, -.6, .1); ik(11, v6, POLE_A, log); handTo(13, AIM.set(.5, .8, .1), KN.set(0, -.15, 1), log); grip[1] = Math.max(grip[1], log * .7); }
    const saw = weight('saw'); go('saw', saw > .5); if (saw > .002) { const k = Math.sin((st.sawT ?? clock) * 11) * .16; q1.setFromAxisAngle(AX, .42 * saw); q2.setFromAxisAngle(AY, (-.18 - .5 * k) * saw); for (let i = 1; i < 14; i++) S[i].premultiply(q1).premultiply(q2); q1.setFromAxisAngle(AX, -.2 * saw); S[5].premultiply(q1); fk();
     v6.set(-.12, .86 - lift, .47 + k); POLE_A.set(-.55, .1, -1); ik(11, v6, POLE_A, saw); handTo(13, AIM.set(.1, -.35, 1), KN.set(.1, -1, -.3), saw); v6.set(.2, .83 - lift, .5); POLE_A.set(1, -.3, -.4); ik(7, v6, POLE_A, saw); handTo(9, AIM.set(-.35, -.3, 1), KN.set(1, 0, .3), saw); grip[1] = Math.max(grip[1], saw); grip[0] = Math.max(grip[0], saw * .4); }
    const stir = weight('cook'); if (stir > .002) { const c = clock * 3.1; q1.setFromAxisAngle(AX, .3 * stir); for (let i = 1; i < 14; i++) S[i].premultiply(q1); q1.setFromAxisAngle(AX, .1 * stir); S[5].premultiply(q1); fk(); v6.set(-.08 + .07 * Math.cos(c), .98 - lift, .5 + .07 * Math.sin(c)); POLE_A.set(-.8, -.6, -.3); ik(11, v6, POLE_A, stir); handTo(13, AIM.set(.35, -.45, .8), KN.set(.2, -1, -.4), stir);

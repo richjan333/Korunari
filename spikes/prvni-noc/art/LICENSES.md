@@ -1,0 +1,13 @@
+# Zdroje a licence pohybů a postav
+
+Všechno níže je CC0 1.0 (volné dílo, bez povinnosti uvádět autora): https://creativecommons.org/publicdomain/zero/1.0/
+
+| Soubor ve hře | Zdroj | Licence a ověření |
+|---|---|---|
+| `people_anim.glb` (klipy idle, talk, walk, jog, crouch, hammer, interact, table, sit, sitTalk, swing, hit) | Universal Animation Library [Standard], Quaternius: https://opengameart.org/content/universal-animation-library (stránka autora https://quaternius.com/packs/universalanimationlibrary.html) | CC0: stránka OpenGameArt i `License.txt` v balíku, ověřeno 30. 12. 2026 |
+| `people_anim.glb` (klipy fold, rail, no, yes, lantern, carry, harvest, plant, water, chop, eat, rise, zidle, zwalk, zscratch) | Universal Animation Library 2 [Standard], Quaternius: https://opengameart.org/content/universal-animation-library-2 (https://quaternius.com/packs/universalanimationlibrary2.html) | CC0: stránka OpenGameArt i `License.txt` v balíku, ověřeno 30. 12. 2026 |
+| `people/*.glb`, `survivor_rig.glb`, `marta_rig.glb` (těla, oblečení, vlasy, boty, kůže) | MakeHuman system assets (balík `makehuman_system_assets_cc0`) přes doplněk MPFB pro Blender: https://static.makehumancommunity.org/mpfb.html | CC0: https://static.makehumancommunity.org/about/license.html (základní assety) a hlavičky souborů balíku („explicitly released as CC0“), ověřeno 31. 12. 2026; samotný doplněk (GPL) se do hry nedostává |
+| opasek, brašny, batoh, šátky, čepice, kapuce, nástroje, krysy | vlastní, generované skriptem `mpfb_people.py`, případně kódem v `survivor.js` a `threats.js` | vlastní práce |
+
+Převod: `anim_retarget.cjs` čte jen data rotací z GLB balíků a ukládá je na vlastní kanonickou kostru, síť figuríny se nepřebírá.
+Potisk a barevné pruhy z triček MakeHuman skript zamalovává.

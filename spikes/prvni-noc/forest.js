@@ -660,7 +660,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   if (anim) { const f = dbg && dbg.pose;
    const day1 = s.day === 1 && window.EscapeRun, logs = s.day >= 2 && s.harvesting && !s.level;
    body.position.y = anim.update({x: s.x + (f === 'run' ? s.time * 3.2 : 0), y: up ? up.y : s.y, z: s.z, dt, heading: shownHeading, moving: s.moving || f === 'run', climbing: up || f === 'climb' ? .5 : 0, ladder: up, climbPhase: f === 'climb' ? s.time * 4.2 : (s.climbing || 0) * 1.94 * 2 * Math.PI * 1.6,
-    harvesting: s.harvesting || f === 'pick', act: logs ? 'chop' : null, working: s.working || f === 'work', swing: s.day >= 2 && s.working === s.swing ? s.swing : 0, asleep: lie > .5, armed: !!day1 && s.stage === 'escape' ? false : undefined, pose: sleepPose || (day1 ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (day1 ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
+    harvesting: s.harvesting || f === 'pick', act: logs ? 'chop' : null, working: s.working || f === 'work', swing: s.day >= 2 && s.working === s.swing ? s.swing : 0, asleep: lie > .02, nopack: sit > 0, armed: !!day1 && s.stage === 'escape' ? false : undefined, pose: sleepPose || (day1 ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (day1 ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
   else { body.position.y = Math.abs(stride) * .045; } if (!anim) legs.forEach((l, i) => l.rotation.x = (i ? 1 : -1) * stride * .54); arms.forEach((a, i) => a.rotation.x = (i ? -1 : 1) * stride * .45 - (s.climbing ? 1.06 : 0));
   body.rotation.x = -Math.PI / 2 * lie;
   if (sit) { body.position.y += -.5 * bend + (s.day>=2&&s.d2.beds?.37:.145) * lie; body.position.z = .68 * lie; }

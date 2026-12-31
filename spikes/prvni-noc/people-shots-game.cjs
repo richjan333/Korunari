@@ -12,5 +12,10 @@ module.exports = async (b, base, out) => {
   await shot('prehlidka', 8.5, 3500); await shot('hrac', 3.2, 900);
   await p.keyboard.down('KeyD'); await p.waitForTimeout(350); await shot('beh', 4, 60); await p.keyboard.up('KeyD');
   const lad = async f => { await p.evaluate(f => { const s = __t.s(); Object.assign(s, {x: -1.42, z: 1.66, level: 0, y: 0, climbing: f, down: 0}); }, f); await shot('zebrik-' + Math.round(f * 100), 4.5, 250); }; await lad(.05); await lad(.45);
+  // hrozby: krysy v klusu a cvalu, nakažení kolem hráče
+  await p.evaluate(() => { clearInterval(window.__row); const s = __t.s(); let a = 0; window.__row = setInterval(() => { a += .012; Object.assign(s, {level: 0, y: 0, x: 3.3, z: 6.1, climbing: 0, moving: false, zdravi: 100, d2dead: 0}); s.d2.marta.x = 40; s.d2.community.members.forEach(m => { m.x = 40; m.level = 0; m.climbing = 0; m.link = null; });
+    s.d2.rats = [[1, 1.5, .9], [2, 1.5, 2.6], [3, 2.1, 4.4]].map(([id, R, o]) => { const v = id === 3 ? 1.6 : 1, q = a * v + o; return {id, x: s.x + Math.sin(q) * R, z: s.z + Math.cos(q) * R, heading: q + Math.PI / 2, hp: 2, stun: 0, dead: 0, bite: 1, kx: 0, kz: 0}; });
+    s.d2.zombies = []; }, 16); }); await shot('krysy', 4.2, 1500);
+  await p.evaluate(() => { clearInterval(window.__row); const s = __t.s(); let a = 0; window.__row = setInterval(() => { a += .012; Object.assign(s, {level: 0, y: 0, x: 3.3, z: 6.1, climbing: 0, moving: false, zdravi: 100, d2dead: 0}); s.d2.rats = []; s.d2.zombies = [0, 1, 2, 3].map(i => ({x: s.x - 2.2 + i * 1.25 - .3, z: s.z - .8 - i * .5 + a * .45 % 1.2, heading: .5, moving: i !== 2, bite: 1, stun: 0})); }, 16); }); await shot('nakazeni', 5.5, 2500);
   await p.evaluate(() => clearInterval(window.__row)); console.log(tag, 'chyby', JSON.stringify(errors), 'postav', await p.evaluate(() => __t.art().peopleDebug().length)); await p.close(); }
 };
