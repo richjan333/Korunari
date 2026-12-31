@@ -599,7 +599,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
  const ratNearXZ=(x,z,r)=>(s.d2.rats||[]).some(k=>k&&k.hp>0&&!k.gone&&Math.hypot(k.x-x,k.z-z)<r);
  // Nový svět: Marta i osadníci jdou k cíli přes graf plošin (WorldWalk); patro cíle se pozná podle bodu, ne podle starých čísel pater.
  function worldGo(m,target,dt){const r=WorldWalk.go(s,m,{level:WorldWalk.levelAt(s,target),x:target[0],z:target[2]},dt,fast?2.45:1.65);m.pose='idle';return r;}
- function memberWorkMove(m,tg,level,dt){const r=worldGo(m,tg,dt);return r?'arrived':m.wlink||m.wplan?'moving':'fail';}
+ function memberWorkMove(m,tg,level,dt){const r=worldGo(m,tg,dt);return r?'arrived':m.wlink||m.wplan||m.wplanKey===null?'moving':'fail';} // po přechodu (žebřík, lávka) se plán ruší a příští snímek vznikne nový: to není ztracená cesta
  // Nový svět: volné místo, kde může osadník stát, co nejblíž bodu (x,z) na patře level (0 = země); prsteny do 1,6 m.
  function worldStand(level,x,z,accept=()=>true){const v=level?Platforms.byLevel(s,level):null;if(level&&!v)return null;const ok=p=>(v?WorldWalk.free(v,p[0],p[1]):groundSafe(p,p))&&accept(p);
   for(const rad of [0,.5,.75,1,1.25,1.6])for(let k=0;k<(rad?24:1);k++){const a=k*Math.PI/12,p=[x+Math.cos(a)*rad,z+Math.sin(a)*rad];if(ok(p))return [p[0],v?v.y:0,p[1]];}return null;}
@@ -651,8 +651,8 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
   onEaten:(_m,standing)=>{mealSeats.delete(m);if(standing){const c=Com.ensure(s);c.foodMood ||= {};c.foodMood[m.id]=Math.max(0,Com.moodOf(s,m.id)-5);}},
  };}
  // Nábytek může rozdělit palubu tak, že k regálu nevede cesta: po 8 s čekání na stejném patře porci podají ostatní (jí se vestoje).
- function mealPassed(m,dt){const sh=!m.link&&mealShelves().find(q=>Platforms.get(s,q.deck)?.n===m.level);if(!sh)return false;
-  m.meal.wait=(m.meal.wait||0)+dt;if(m.meal.wait<8)return true; // běžná chůze trvá do 3 s; čeká na místě, jinak by odešel domů a čekání nikdy nedoběhlo
+ function mealPassed(m,dt){if(m.link||m.wlink)return false;const all=mealShelves(),here=all.find(q=>Platforms.get(s,q.deck)?.n===m.level),sh=here||all[0];if(!sh)return false;
+  m.meal.wait=(m.meal.wait||0)+dt;if(m.meal.wait<(here?8:30))return !!here; // běžná chůze trvá do 3 s; čeká na místě, jinak by odešel domů a čekání nikdy nedoběhlo
   const box=s.d2.store[sh.id],item=mealItems.find(k=>box[k]>0);
   if(!item||!Com.foodServe(s,m.id))return false;box[item]--;Object.assign(m.meal,{phase:'eat',carrying:true,standing:true,t:0,wait:0});
   say2(m.id==='marta'?'Marta':Com.byId(m.id).name,'Přes nábytek se k regálu nedostanu. Podejte mi to, prosím. A nechte tu uličku.',7000);return true;}

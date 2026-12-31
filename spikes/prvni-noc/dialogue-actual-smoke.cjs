@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),{chromium}=require(process.env.PW||'p
   await p.route('**/platform.js*',async r=>{const x=await r.fetch(),t=await x.text();assert.ok(t.includes('window.secondDay='));await r.fulfill({response:x,body:t.replace('window.secondDay=','window.__fixture={s:()=>s};window.secondDay=')});});
   await p.goto(E.url('den=3&rychle=1'));await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:60000});
   // Controlled proximity only; the conversation is opened through the actual action.
-  await p.evaluate(()=>{const s=__fixture.s();Object.assign(s,{day:3,stage2:'d3day',level:1,y:2.96,x:-2,z:-1.3});Object.assign(s.d2.marta,{here:true,level:1,y:2.96,x:-1.32,z:-1.95,greeted:true});});
+  await p.evaluate(()=>{const s=__fixture.s();Object.assign(s,{day:3,stage2:'d3day',level:1,y:3.2,x:-1,z:-.8});Object.assign(s.d2.marta,{here:true,level:1,y:3.2,x:-1.9,z:-.8,greeted:true});});
   await p.getByRole('button',{name:'Promluvit s Martou',exact:true}).click({timeout:15000});
   await p.waitForFunction(()=>D2UI.speech()?.speaker==='Marta'&&!document.querySelector('#dialogue-world').hidden,null,{timeout:15000});
   const before=await p.locator('#dialogue-world').boundingBox();assert.ok((await p.locator('#dialogue-world').innerText()).includes('Marta:'));await p.screenshot({path:E.shot('dialogue-actual-marta.png')});

@@ -758,7 +758,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
  function designerPick(cx, cy) { if (!dDeck) return null; const r = renderer.domElement.getBoundingClientRect(); if (!r.width || !r.height) return null;
   vec.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); cam.updateMatrixWorld(); ray.setFromCamera(vec, cam); const pl = new T.Plane(new T.Vector3(0, 1, 0), -dDeck.y), h = new T.Vector3();
   return ray.ray.intersectPlane(pl, h) ? [h.x, h.z] : null; }
- return {lesStats: () => les ? les.stats() : null, pruneLeft: id => { const v = window.Platforms && Platforms.get(s0(), id); if (!v) return null; const [l, b, r, f] = v.rect, q = new T.Vector3(); let n = 0;
+ return {projectDialogue, lesStats: () => les ? les.stats() : null, pruneLeft: id => { const v = window.Platforms && Platforms.get(s0(), id); if (!v) return null; const [l, b, r, f] = v.rect, q = new T.Vector3(); let n = 0;
    for (const e of prunable) { const g = e.mesh.geometry, p = g.attributes.position, ind = g.index, cnt = ind ? ind.count : p.count;
     for (let i = 0; i < cnt; i++) { q.fromBufferAttribute(p, ind ? ind.getX(i) : i).applyMatrix4(e.mesh.matrixWorld); if (q.x > l + .05 && q.x < r - .05 && q.z > b + .05 && q.z < f - .05 && q.y > v.y + .1 && q.y < v.y + 2.4) n++; } } return n; },
   pruneDebug: () => ({sig: pruneSig, ...(pruneStats || {}), prunable: prunable.length}), worldDebug: () => world ? {parts: world.debug(), faded: world.fadedDebug()} : null, setDesignerZones, designerZones: () => dZones.children.length, sceneStats: () => { const f = focus, st = {meshes: 0, instanced: 0, shadowCasters: 0, skinned: 0, lights: 0, near25: 0, far25: 0, far50: 0, byKind: {}}, v = new T.Vector3();
