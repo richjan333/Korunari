@@ -281,7 +281,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    if(k==='waterGarden')say2(d.marta.here?'Marta':'Ty',d.marta.here?'Slyšíš to? Hlína pije. Teď to poroste rychleji.':'Hlína tmavne. Teď to poroste rychleji.',6500);
    if(k==='dynamo')say2('Ty','Dynamo! Zrezivělé, ale cívka drátu je celá. Třicet metrů kabelu. Kolo musí stát v proudu a ten teče tady.',8000);
    if(k==='salvage')say2('Ty','V rozbitém voze jsou plechové krabice s deskami, kabely a články. Osm kusů, co se hodí na panel, turbínu nebo baterii. Víc tu nezbylo.',9000);
-   if(k==='shed')say2('Vzkaz','Na dveřích kůlny: „U potoka jsme rozdělali oheň. Kdo to čte, přijďte. — L.“ Uvnitř osivo, krabička hřebíků a dvě složené plachty – stačí na dvě další střechy. A na polici rozbité rádio. Na dílně by mohlo hrát, jen potřebuje proud.',10000);
+   if(k==='shed')say2('Vzkaz','Na dveřích kůlny: „U potoka jsme rozdělali oheň. Kdo to čte, přijďte. — L.“ Uvnitř osivo, krabička hřebíků a dvě složené plachty – stačí na dvě další střechy. A na polici rozbité rádio. Kdyby mělo stůl a proud, mohlo by hrát.',10000);
    if(k==='findBook'||k==='findLantern'||k==='findBlanket')say2('Ty','Našel jsem něco pro útulnější plošinu. Kus čeká ve skladu nábytku v návrháři.',6000);
    if(k==='sleep'){clear();s.x=sites.sleep[0];s.z=sites.sleep[2];s.heading=d.ownBed?.rot?Math.PI/2:0;}
   });
@@ -316,11 +316,11 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
   // Příběh „Pětka z autobusu“ (story.js): vysílačka na dílně, balík u cesty.
   if(window.Story&&!d.talking&&C.isDay(s)&&d.beacon?.doneDay!=null){const act=op=>{if(Story.check(s,op).ok)add(Story.labels[op],()=>{clear();const r=Story.apply(s,op);if(!r.ok){say2('Ty',r.reason,5000);return;}
     const ep=s.d2.story.stage===4?Story.epilogue(s):null;if(ep)s.d2.story.seen=true;openDialog({mode:'result',title:ep?ep.title:op==='call'?'Hlas ve vysílačce':Story.TITLE,text:r.text+(ep?'\n\n'+ep.text:'')});});};
-   if(near(sites.storyRadio,1))for(const op of ['radio','call','tools','food'])act(op);
+   if(near(sites.storyRadio,1)&&(!window.Radio||Radio.built(s)))for(const op of ['radio','call','tools','food'])act(op);
    if(!s.level&&near(sites.storyDrop,1.6)){act('parcel');if(d.story?.pending)add('Vzít balík od sousedů',()=>{const r=Story.collect(s);say2('Ty',r.ok?r.text:r.reason,6000);});}}
   // Kapitola „Třetí hlas“ (voice.js): čísla a zaměření u vysílačky, antény u kmenů.
   if(window.Voice&&d.voice?.stage&&!d.job&&!d.talking&&C.isDay(s)){const say=r=>say2('Ty',r.ok?r.text:r.reason,6000);
-   if(near(sites.storyRadio,1)){if(d.voice.stage===3)add(Voice.labels.forecast,()=>openDialog({mode:'result',title:'Předpověď z vysílačky',text:Voice.forecastText(s)}));
+   if(near(sites.storyRadio,1)&&(!window.Radio||Radio.built(s))){if(d.voice.stage===3)add(Voice.labels.forecast,()=>openDialog({mode:'result',title:'Předpověď z vysílačky',text:Voice.forecastText(s)}));
     if(Voice.check(s,'listen').ok)add(Voice.labels.listen,()=>{const r=Voice.apply(s,'listen');openDialog({mode:'result',title:'Čísla',text:r.ok?r.text:r.reason});});
     if(Voice.check(s,'focus').ok)add(Voice.labels.focus,()=>openDialog({mode:'voice',pos:{x:s.x,z:s.z,level:s.level}}));}
    if(d.voice.stage===2)for(const op of [d.voice.antennas?.length<Voice.NEED?'antenna':'take','raise'])if(Voice.check(s,op).ok)add(Voice.label(s,op),()=>{clear();say(Voice.apply(s,op));});}
@@ -330,9 +330,10 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    const a=Depot.actor(s);if(a&&!s.climbing&&!s.down&&(a.level||0)===s.level&&Math.hypot(a.x-s.x,a.z-s.z)<1.6&&Depot.check(s,'treat').ok)add(Depot.treatLabel(s),()=>{clear();const r=Depot.treat(s);if(r.ok&&r.first)openDialog({mode:'result',title:'Horečka klesla',text:r.text});else say(r.ok?r.text:r.reason);});
    if(q.stage===3&&near(sites.infirmary,1)&&Depot.check(s,'build').ok)add(Depot.labels.build,()=>{clear();const r=Depot.build(s);if(!r.ok){say(r.reason);return;}const ep=Depot.epilogue(s);q.seen=true;d.depot.seen=true;openDialog({mode:'result',title:ep.title,text:r.text+'\n\n'+ep.text});});}
   if(window.Missions&&!s.level&&!d.job&&!d.talking&&C.isDay(s)&&Missions.unlocked(s)){for(const x of Missions.actions(s))add(x.label,()=>{clear();const r=Missions.act(s,x.op,x.site);if(r.ok&&x.op==='search'&&!r.wrong&&focus?.startsWith('misto:'))focus=null;missionResult(r);});}
-  if(window.Radio&&!d.job&&!d.talking&&C.isDay(s)){const R=Radio,go=op=>add(R.labels[op],()=>{clear();const r=R.apply(s,op);focus=null;if(r.ok&&r.title)openDialog({mode:'result',title:r.title,text:r.text,then:'missions'});else say2('Ty',r.ok?r.text:r.reason,9000);});
+  if(window.Radio&&!d.job&&!d.talking&&C.isDay(s)){const R=Radio,go=(op,id)=>add(R.labels[op],()=>{clear();const r=R.apply(s,op,id);focus=null;if(r.ok&&r.title)openDialog({mode:'result',title:r.title,text:r.text,then:'missions'});else say2('Ty',r.ok?r.text:r.reason,9000);});
    if(!s.level&&near(sites.radioFind,1.6)&&R.check(s,'find').ok)go('find');
-   if(near(sites.storyRadio,1)){if(R.check(s,'build').ok)go('build');else if(R.check(s,'tune').ok)go('tune');else if(R.live(s))add(R.labels.listen,()=>openMissions(true));else if(R.built(s))add(R.labels.dead,()=>say2('Ty',R.why(s),7000));}}
+   if(R.read(s).stage===1){const t=R.tables(s).find(t=>near(t.site,.9));if(t)go('build',t.id);}
+   else if(R.built(s)&&near(sites.storyRadio,1)){if(R.check(s,'tune').ok)go('tune');else if(R.live(s))add(R.labels.listen,()=>openMissions(true));else if(R.built(s))add(R.labels.dead,()=>say2('Ty',R.why(s),7000));go('take');}}
   if(window.Defense&&!s.level&&!d.job&&!d.talking)for(const [id,q] of Object.entries(Defense.PARTS))if(near(q.pos,1)&&Defense.check(s,id).ok)add(Defense.label(s,id),()=>{clear();const r=Defense.apply(s,id);say2('Ty',r.ok?r.text:r.reason,5000);});
   if(wiresUI&&(d.wheel||inv.kabel>0)&&!d.job&&!d.talking&&!C.isRest(s)&&!s.climbing&&!s.down&&!s.wlink&&(s.level>0||near(sites.wheel,2.2)))add('Upravit kabely a světla',openWires);
   // Novou základnu hráč rozšiřuje lanem a plošinou; staré uložené trámy musí jít dále spravovat.
@@ -838,7 +839,7 @@ const lvOf=p=>WorldWalk.levelAt(s,p);
    else if(Missions.target(s))acts.append(btn('Ukázat cestu',()=>go('mise')));
    acts.append(btn(st.sure?'Opravdu vzdát (konec řady, pověst −1)':'Vzdát misi',()=>{if(!st.sure){dlgState={...st,sure:true};renderDialog();return;}missionResult(Missions.abandon(s));}));}
   else{if(!v.offers.length)kids.push(el('p',v.on?'Dnes už je na vlnách ticho. Zítra se ozvou další.':'Rádio nemá proud. Nová volání neuslyšíš, dokud ho nezapojíš.','cd-trait'));else kids.push(el('p',(v.twoWay?'Slyší tě. Řekni, komu pomůžeš.':'Slyšíš je, oni tebe ne. Vyber si, komu půjdeš pomoct.')+' Najednou zvládneš jen jednu výpravu.','cd-trait'));
-   if(v.offers.length&&!st.near){kids.push(el('p','Vydat se na pomoc můžeš od rádia na dílně.','cd-why'));acts.append(btn('Ukázat cestu k rádiu',()=>{focus='radio';closeDialog();menu.open=false;}));}
+   if(v.offers.length&&!st.near){kids.push(el('p','Vydat se na pomoc můžeš přímo od rádia.','cd-why'));acts.append(btn('Ukázat cestu k rádiu',()=>{focus='radio';closeDialog();menu.open=false;}));}
    for(const o of v.offers){const row=el('div',null,'tr-row ms-row'),text=el('div'),b=btn(v.twoWay?'Slíbit pomoc':'Vydat se',()=>{const r=Missions.accept(s,o.idx);if(r.ok)focus=null;dlgState={...st,note:r.ok?'':r.reason};renderDialog();dlg.scrollTop=0;},!C.isDay(s)||!st.near);b.dataset.mission=o.idx;b.setAttribute('aria-label',`Přijmout misi: ${o.title}`);
     text.append(el('b',`${stars(o.stars)} ${o.title}`),el('small',`${level[o.stars]} · ${o.limit}`),el('p',o.text),el('small',`Odměna: ${o.rewardText} · pověst +${o.rep}`,'ms-reward'));row.append(text,b);kids.push(row);}}
   if(st.note)kids.push(el('p',st.note,'cd-why'));acts.append(btn('Zavřít',closeDialog));}
@@ -968,6 +969,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
   if(s.world){if(window.ForestJunk&&window.NpcIdle&&s.day>=ForestJunk.DAY&&s.d2.junk?.day!==s.day)ForestJunk.ensure(s,(x,z)=>groundSafe([x,z],[x,z]));
    const fs=WorldGame.items(s).filter(i=>i.type==='fire');if(fs.length>1){let best=null,bd=1e9;for(const i of fs){const v=Platforms.get(s,i.pl);if(!v)continue;const [x,z]=WorldGame.centre(v,i),dd=Math.hypot(x-s.x,z-s.z)+(v.n===s.level?0:50);if(dd<bd){bd=dd;best=[x,v.y,z];}}if(best){P.fire[0]=best[0];P.fire[1]=best[1];P.fire[2]=best[2];}}}} /* více ohnišť: akce u nejbližšího */
  function update2(dt){
+  if(window.Radio?.sync(s))say2('Ty','Stůl je pryč, rádio mám zase u sebe.',5000); // stůl zmizel, nebo se přesunul
   if(window.Missions){C.pack.cap=Missions.cap(s);const late=Missions.tick(s,dt);if(late)say2('Ty',late,6000);} // pověst zvětšuje batoh; běh s balíčkem má čas
   syncFixtures();s.time+=dt;s.moving=false;s.harvesting=false;const d=s.d2,P=plan.day2;
   if(d.gardenDeck&&!d.bridgeEast&&d.gardenHome!=='marta')d.bridgeEast=true;d.gardenDeck=!!d.bridgeEast; // pěstební plošina = lávka bridgeEast
@@ -1208,7 +1210,7 @@ function lairNear(seed){const a=seed*2.399+s.time*.37;for(let k=0;k<8;k++){const
  objectiveMenu.addEventListener('change',()=>{focus=objectiveMenu.value||null;window.D2UI?.closeStocks();menu.open=false;menuSummary.focus();}); // po výběru cíle menu zmizí z výhledu
  let menuKey='';
  function updateObjectives(){
-  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(window.Missions?.unlocked(s)?[...(Missions.target(s)?[['mise','Mise: '+Missions.active(s).title]]:[]),['radio','Rádio na dílně']]:[]),...(focus?.startsWith('misto:')?[[focus,'Pátrání: '+Missions.SITES[focus.slice(6)].name]]:[]),...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(window.ForestJunk&&ForestJunk.list(s).length?[['junk','Šrot v lese']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
+  const vis=s.d2.community?.visitor,tarp=window.Scrap&&Scrap.status(s).find(x=>x.id==='near'&&!x.done),opts=atNight()?[]:[['wood','Klády z lesa'],...(window.Missions?.unlocked(s)?[...(Missions.target(s)?[['mise','Mise: '+Missions.active(s).title]]:[]),['radio','Rádio']]:[]),...(focus?.startsWith('misto:')?[[focus,'Pátrání: '+Missions.SITES[focus.slice(6)].name]]:[]),...(tarp?[['tarpScrap','Plachta – rezavý plot u cesty']]:[]),...(window.ForestJunk&&ForestJunk.list(s).length?[['junk','Šrot v lese']]:[]),...(vis&&vis.stage==='waiting'?[['visitor','Příchozí u žebříku: '+Com.byId(vis.id).name]]:[]),...orders.filter(k=>C.can(s,k)).map(k=>[k,C.labels[k]]),...(window.Scrap?Scrap.forest(s).filter(x=>!x.wait).map(x=>['les:'+x.id,`Východní les: ${x.name}`]):[])];
   guide.hidden=!opts.length;const key=JSON.stringify(opts);if(key===menuKey)return;menuKey=key;
   objectiveMenu.replaceChildren(new Option('Ukázat cestu…',''),...opts.map(([k,label])=>new Option(label,k)));objectiveMenu.value=focus||'';
  }

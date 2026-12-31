@@ -1,8 +1,8 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const M=require('./missions.js'),C=require('./campaign.js'),D=require('./defense.js'),T=require('./trader.js'),P=require('./platforms.js'),WG=require('./world-game.js');
-const state=(day=10,extra={})=>({day,stage2:`d${day}day`,time:12,x:0,y:0,z:0,level:0,sytost:90,zdravi:100,world:P.fresh(),inv:{klady:0,prkna:0,konzervy:0,brambory:0,voda:0,osivo:0,hrebiky:0,srot:0},
- d2:{...C.fresh(),wheel:true,radio:{stage:2,heard:true},wires:[{id:'w1',a:'wheel',b:'radio',len:13,cost:13}],clock:0,cover:true,beds:true,shelf1:true,store:{},rats:[],ratSeq:3,ratsKilled:2,marta:{here:true,level:1},community:{members:[],foodMood:{}},...extra}});
+const state=(day=10,extra={})=>({day,stage2:`d${day}day`,time:12,x:0,y:0,z:0,level:0,sytost:90,zdravi:100,world:{...P.fresh(),items:[{id:'stul',type:'table',pl:'pl1',col:0,row:3,rot:0}]},inv:{klady:0,prkna:0,konzervy:0,brambory:0,voda:0,osivo:0,hrebiky:0,srot:0},
+ d2:{...C.fresh(),wheel:true,radio:{stage:2,heard:true,table:'stul'},wires:[{id:'w1',a:'wheel',b:'radio',len:13,cost:13}],clock:0,cover:true,beds:true,shelf1:true,store:{},rats:[],ratSeq:3,ratsKilled:2,marta:{here:true,level:1},community:{members:[],foodMood:{}},...extra}});
 const go=(s,id)=>{const p=id==='home'?M.HOME:M.SITES[id].pos;[s.x,,s.z]=p;};
 // Stav s přijatou misí daného druhu a obtížnosti: hledá se přes semínka, ne podstrčením zadání.
 function withKind(kind,stars,ok=()=>true,rank=0){for(let seed=1;seed<5000;seed++)for(let idx=0;idx<M.slots(rank,2);idx++){const m=M.make(seed,10,rank,idx,2);if(m.kind===kind&&m.stars===stars&&ok(m)){const s=state(10,{story:{stage:1}});s.d2.missions={seed,rep:M.RANKS[rank].at};M.migrate(s);const r=M.accept(s,idx);assert.equal(r.ok,true,r.reason);return {s,m};}}throw Error('nenašel jsem '+kind);}

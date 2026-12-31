@@ -38,7 +38,7 @@
   if(!Object.hasOwn(STAGE,op))return no('Takovou práci neznám.');
   if(!open(s))return no('Nejdřív musí někdo odpovědět na signální světlo.');
   if(s.d2dead||!isDay(s))return no('Tohle počká na den.');
-  if(op==='radio'&&!RAD()?.built(s))return no('Nejdřív postav na dílnu rádio z lesní kůlny.');
+  if(op==='radio'&&!RAD()?.built(s))return no('Nejdřív postav na stůl rádio z lesní kůlny.');
   const q=read(s);if(q.stage!==STAGE[op])return no(q.stage>STAGE[op]?'Tohle už je hotové.':'Nejdřív dokonči předchozí krok.');
   if(STAGE[op]===3&&q.stageDay!==null&&s.day<=q.stageDay)return no('Libor se ozve zítra, až balík najdou.');
   const miss=Object.entries(COST[op]).filter(([k,n])=>have(s,k)<n).map(([k,n])=>`${NAMES[k]} ${have(s,k)}/${n}`);
@@ -60,7 +60,7 @@
   const P=CM().pack;if(P.load(inv)>P.cap+1e-9)return {ok:false,reason:'Batoh je plný. Ulož něco do regálu a vrať se.'};
   Object.assign(s.inv,inv);Object.assign(ensure(s),{pending:null,giftDay:s.day});return {ok:true,text:`Od sousedů: ${giftText(q)}.`};}
  function next(s){if(!open(s))return null;const q=read(s),miss=op=>{const r=check(s,op);return r.ok?'':' '+r.reason;};
-  if(q.stage===0&&RAD()&&!RAD().built(s))return RAD().next(s,true);
+  if(q.stage!==2&&q.stage<4&&RAD()&&!RAD().built(s))return RAD().next(s,true);
   if(q.stage===0)return {key:check(s,'radio').ok?'storyRadio':null,text:'Kdo je „L.“? Přidej k rádiu vysílač, ať mu můžeš odpovědět.'+miss('radio')};
   if(q.stage===1)return {key:'storyRadio',text:'Vysílačka praská. Zavolej tomu, kdo se podepsal „L.“'};
   if(q.stage===2)return {key:check(s,'parcel').ok?'storyDrop':null,text:'Libor a jeho lidé hladoví. Dones k cestě 6 jídel a plachtu.'+miss('parcel')};

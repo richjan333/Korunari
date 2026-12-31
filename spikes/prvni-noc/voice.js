@@ -117,6 +117,7 @@
  function forecastText(s){const f=forecast(s);if(!f)return '';
   return `Déšť: ${f.rain?when(f.rain.inDays):'nejbližší tři noci ne'}. `+(f.raid?`Nájezd: ${when(f.raid.inDays)}, síla ${f.raid.strength}, obrana ${f.defense}${f.defense>=f.raid.strength?' stačí':' nestačí'}.`:'Nájezd: nic se neblíží.');}
  function next(s){if(!obj(s?.d2))return null;const q=read(s);if(!q.stage||q.stage===3)return null;
+  {const R=isNode?require('./radio.js'):window.Radio;if(R?.read(s).stage===1&&s.d2.radio)return R.next(s,true);} // rádio neseš, nejdřív ho postav
   if(q.stage===1)return {key:'storyRadio',text:'Vysílačka v noci opakovala čísla. Dojdi k ní a zapiš si je.'};
   if(q.antennas.length<NEED){const miss=missing(s),head=`Třetí hlas: antény ${q.antennas.length}/${NEED}.`;
    const found=miss.some(([k])=>k!=='prkna')?req('./scrap.js','Scrap')?.find(s,miss.map(([k])=>k)):null;

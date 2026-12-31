@@ -259,7 +259,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
    list.forEach((g,i)=>{const up=(i*5%list.length+.5)/list.length<f;g.visible=built;g.rotation.x=up?g.userData.lean:1.45;g.position.y=up?0:.07;});}
   const t=performance.now()*.001;cans.forEach((c,i)=>{c.rotation.x=Math.sin(t*1.3+i*1.7)*.09;});}
  // Signální stožár (beacon.js): stojí zvenku u předního levého rohu dílny, takže nikde nepřekáží. Světlo hoří při pokusu a natrvalo po finále.
- // Vysílačka na kozlíku u stožáru a balík u cesty (story.js).
+ // Rádio na zvoleném stole (radio.js) a balík u cesty (story.js).
  const radioG=group([-3.3,3.2,-.52]),parcelG=group([-14.6,0,25.2]);radioG.visible=parcelG.visible=false;
  // Antény třetího hlasu (voice.js): rameno na kmeni ve výšce paluby + 1,9 m a kontrolka na vysílačce.
  const radioMast=new T.Group();radioG.add(radioMast);box(radioMast,.02,.95,-.06,.02,1,.02,metal);for(let i=0;i<3;i++)box(radioMast,.02,1.05+i*.16,-.06,.5-i*.12,.015,.015,metal);
@@ -280,7 +280,7 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   box(infirmG,.89,.62,-.3,.25,.36,.18,linen);box(infirmG,.89,.62,-.2,.16,.05,.02,mark);box(infirmG,.89,.62,-.2,.05,.16,.02,mark);box(infirmG,.89,.2,-.3,.05,.48,.05,beam);}
  const beaconG=group([-3.62,2.6,-.18]);beaconG.visible=false;
  const beaconRefl=new T.Group(),beaconBulbM=new T.MeshBasicMaterial({color:0x4a3f30}),beaconLight=new T.PointLight(col(0xffd890),0,26,1.3);beaconLight.castShadow=false;
- box(radioG,0,.16,0,.34,.32,.26,boards[1]);box(radioG,0,.4,0,.3,.17,.18,metal);box(radioG,.09,.4,.1,.07,.07,.02,brass);box(radioG,-.07,.42,.1,.12,.02,.02,beam);const radioWire=box(radioG,-.13,.66,-.05,.012,.4,.012,metal);radioWire.rotation.z=.35;
+ box(radioG,0,.4,0,.3,.17,.18,metal);box(radioG,.09,.4,.1,.07,.07,.02,brass);box(radioG,-.07,.42,.1,.12,.02,.02,beam);const radioWire=box(radioG,-.13,.66,-.05,.012,.4,.012,metal);radioWire.rotation.z=.35;
  box(parcelG,0,.2,0,.62,.4,.46,boards[0]);box(parcelG,0,.42,0,.68,.05,.52,cloth(0x9a4a32));box(parcelG,0,.24,0,.08,.42,.55,brass);
  { box(beaconG,0,1.7,0,.13,3.4,.13,beam);box(beaconG,.2,.45,-.2,.5,.08,.08,beam);box(beaconG,.2,.75,-.2,.08,.08,.5,beam);
   for(let i=0;i<5;i++)box(beaconG,0,.9+i*.42,.08,.36,.05,.05,boards[i%3]);
@@ -463,7 +463,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
  function setTreeDeckPreview(p){const sig=p?JSON.stringify([p.ok,p.rect,p.sections,p.y,p.ladder,p.span,p.spans,(p.braces||[]).length]):'';if(sig===treeDeckPrevSig)return;treeDeckPrevSig=sig;clearG(treeDeckPrev);if(!p||!p.rect)return;
   const m=p.ok?tdPrevOk:tdPrevBad;drawTreeDeck(treeDeckPrev,{...p,supports:p.supports||[]},[m],m);treeDeckPrev.traverse(o=>{o.renderOrder=999;});}
  function updateWires(s,dt=0){const W=window.Wires,d=s.d2;if(!W||!d)return;
-  const lamps=furnItems.filter(it=>it.v.type==='lamp'),sig=(d.wheel?1:0)+'|'+JSON.stringify(d.wires||[])+'|'+lamps.map(it=>it.v.id+it.v.x+it.v.z).join(',');
+  const radioAt=window.Radio?.place(s)?.at,lamps=furnItems.filter(it=>it.v.type==='lamp'),sig=(radioAt||[]).join()+'|'+(d.wheel?1:0)+'|'+JSON.stringify(d.wires||[])+'|'+lamps.map(it=>it.v.id+it.v.x+it.v.z).join(',');
   const nowT=performance.now(),refresh=d.wheel&&nowT-stateT>350;if(refresh){stateT=nowT;wireState=W.state(s);}
   if(sig!==wireSig){wireSig=sig;wireState=d.wheel?W.state(s):null;stateT=nowT;clearG(wireGroup);
    if(wireState){const tm=Object.fromEntries(wireState.terminals.map(x=>[x.id,x]));for(const w of wireState.wires)if(tm[w.a]&&tm[w.b]){const r=W.route(s,tm[w.a],tm[w.b],W.seedOf(w.id));const g=new T.Group();wireGroup.add(g);g.add(tubeOf(strand(r.points,-1),.026,cableRed),tubeOf(strand(r.points,1),.026,cableBlack));for(const q of r.clips)box(g,q[0],q[1]+.01,q[2],.1,.035,.1,clipM);}}}
@@ -475,7 +475,7 @@ for(let j=0;j<5;j++){const b=box(cover,-.08,1.98,-.96+j*.48,3.02,.04,.48,coverMa
   if(window.Scrap){const st=window.Scrap.status(s);scrapG.forEach((g,i)=>{g.visible=!!st[i]&&!st[i].done;});const gl=window.Scrap.glow(s).available;glowG.visible=gl;
    if(gl){const t=performance.now()*.001;glowDots.forEach(m=>{const u=m.userData;m.position.set(Math.cos(t*u.sp+u.a)*u.r-.55,u.h+Math.sin(t*1.3+u.a)*.12,Math.sin(t*u.sp*.8+u.a)*u.r);});}}
   wheelG.visible=!!d.wheel;wreckG.visible=s.day>=4&&!!d.wheel&&!d.salvaged;dynamoFind.visible=s.day>=4&&!!d.barrel&&!d.dynamo;
-  {const q=d.story;radioG.visible=!!window.Radio?.built(s);radioMast.visible=!!q&&q.stage>=1;parcelG.visible=!!q&&(q.stage===3&&q.stageDay===s.day||!!q.pending);}
+  {const q=d.story;{const at=window.Radio?.place(s);radioG.visible=!!at;if(at){radioG.position.set(at.at[0],at.at[1]-.315,at.at[2]);radioG.rotation.y=at.heading;}}radioMast.visible=!!q&&q.stage>=1;parcelG.visible=!!q&&(q.stage===3&&q.stageDay===s.day||!!q.pending);}
   updateDefense(s);updateVoice(s);updateMissions(s);
   {const q=d.depot?.stage;roadG.visible=q===1;infirmG.visible=q===4;}
   {const b=d.beacon,on=!!b&&(!!b.attempt||b.doneDay!=null),night=Math.max(0,Math.min(1,(s.dark-.3)/.4));beaconG.visible=!!b&&b.stage>=2;beaconRefl.visible=!!b&&b.stage>=3;

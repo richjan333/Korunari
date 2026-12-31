@@ -14,14 +14,14 @@ const {chromium}=require(process.env.PW||'playwright');
   try{await b.click({timeout:6000});}catch(e){if(JSON.stringify(await voice())===before)throw new Error(`Chybí akce ${name}: `+await p.evaluate(()=>[...document.querySelectorAll('#commands button')].map(b=>b.textContent).join(' | ')));}};
  const close=()=>p.getByRole('button',{name:'Zavřít',exact:true}).first().click();
  const put=at=>p.evaluate(([x,y,z,level])=>{const s=__s();Object.assign(s,{x,y,z,level,climbing:0,down:0,wlink:null});s.d2.rats=[];s.d2.zombies=[];},at);
- const radio=async()=>{const [x,y,z]=await p.evaluate(()=>Campaign.sites.storyRadio);await put([x,y,z-.1,1]);};
+ const radio=async()=>{await p.waitForTimeout(200);await put(await p.evaluate(()=>{const q=Campaign.sites.storyRadio;return [...q,WorldWalk.levelAt(__s(),q)];}));};
  const walk=async([x,,z])=>{let held=[];const set=async k=>{for(const q of held)if(!k.includes(q))await p.keyboard.up(q);for(const q of k)if(!held.includes(q))await p.keyboard.down(q);held=k;};
   for(let i=0;i<150;i++){const q=await p.evaluate(()=>{const s=__s();s.d2.rats=[];return [s.x,s.z];}),dx=x-q[0],dz=z-q[1];if(Math.hypot(dx,dz)<.5){await set([]);return true;}
    const a=.786*dx-.618*dz,b=.618*dx+.786*dz,n=Math.hypot(a,b),k=[];if(Math.abs(a)/n>.38)k.push(a>0?'KeyD':'KeyA');if(Math.abs(b)/n>.38)k.push(b>0?'KeyS':'KeyW');await set(k);await p.waitForTimeout(60);}
   await set([]);return false;};
  const morning=()=>p.evaluate(()=>{const s=__s();s.day++;s.stage2=`d${s.day}day`;s.d2.clock=0;s.d2.zombies=[];return Voice.morning(s)?.text||'';});
  await p.evaluate(()=>{const s=__s(),d=s.d2;s.day=19;s.stage2='d19day';d.clock=0;s.sytost=s.zdravi=100;Object.assign(d,{wheel:true,shed:true,dynamo:true,barrel:true,collector:true,cans:true,job:null,queue:[]});
-  Community.ensure(s).foodServed={marta:19};Beacon.ensure(s);Object.assign(d.beacon,{stage:4,doneDay:11,seen:true});d.story={version:1,stage:4,stageDay:18,pact:'tools',giftDay:20,pending:null,seen:true};Object.assign(s.inv,{soucastky:3,prkna:6,hrebiky:6});});
+  d.radio={stage:2,heard:true,table:tw.place('table')};  Community.ensure(s).foodServed={marta:19};Beacon.ensure(s);Object.assign(d.beacon,{stage:4,doneDay:11,seen:true});d.story={version:1,stage:4,stageDay:18,pact:'tools',giftDay:20,pending:null,seen:true};Object.assign(s.inv,{soucastky:3,prkna:6,hrebiky:6});});
  assert.equal(await morning(),'');assert.equal((await voice()).start,20);
  // Noc s čísly: hlas se ozve u vysílačky, ráno je osada nevyspalá.
  await radio();await p.evaluate(()=>{__s().d2.clock=1e4;});await p.waitForFunction(()=>document.body.innerText.includes('12, 7, 31, 4'),null,{timeout:20000});await shot('noc');
