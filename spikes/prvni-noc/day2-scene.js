@@ -109,9 +109,9 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
   src.traverse(o => { if (o.isBone) sb[o.name] = o; if (o.isSkinnedMesh) sm.push(o); }); dst.traverse(o => { if (o.isBone) db[o.name] = o; if (o.isSkinnedMesh) dm.push(o); });
   dm.forEach((m, i) => { const sk = sm[i].skeleton; m.skeleton = new T.Skeleton(sk.bones.map(b => db[b.name] || b), sk.boneInverses); m.bind(m.skeleton, sm[i].bindMatrix); });
   return dst; }
- let personTmpl = null; try { if (assets && assets.marta && window.makeSurvivorAnimator) personTmpl = cloneSkinned(assets.marta); } catch (e) { console.warn('Šablona postav komunity selhala', e); personTmpl = null; }
+ const oldLook = new URLSearchParams(location.search).get('modely') === 'v1', tmplHead = 1.424; let personTmpl = null; try { if (assets && assets.marta && window.makeSurvivorAnimator) personTmpl = cloneSkinned(assets.marta); } catch (e) { console.warn('Šablona postav komunity selhala', e); personTmpl = null; }
  const marta = new T.Group(), mBody = new T.Group(); marta.add(mBody); root.add(marta); let mAnim = null;
- if (assets && assets.marta && window.makeSurvivorAnimator) { const g = assets.marta; g.scale.setScalar(.86); mBody.add(g); g.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } }); mAnim = window.makeSurvivorAnimator(T, g); }
+ if (assets && assets.marta && window.makeSurvivorAnimator) { const g = assets.marta; g.scale.setScalar(.86); mBody.add(g); g.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } }); if (window.PeopleLook) window.PeopleLook.dress(T, g, {}); mAnim = window.makeSurvivorAnimator(T, g, {seed: .21, slouch: .01, arms: .01}); }
  if (!mAnim) { const m = new T.Mesh(new T.CapsuleGeometry ? new T.CapsuleGeometry(.2, 1, 4, 8) : new T.CylinderGeometry(.2, .2, 1.4, 10), new T.MeshStandardMaterial({color: col(0x4c5a66)})); m.position.y = .75; mBody.add(m); }
  const mShadow = new T.Mesh(new T.PlaneGeometry(.9, .75), new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); mShadow.rotation.x = -Math.PI / 2; root.add(mShadow);
  // ---------- rain ----------
@@ -121,15 +121,18 @@ const martaStairs = new T.Group(); hut.add(martaStairs);
  // ---------- lidé z komunity: příchozí a členové (platform.js dodává seznam přes setPeople) ----------
  let peopleList = [], people = new Map(); const pShadowGeo = new T.PlaneGeometry(.9, .75);
  function makePerson(entry) { const look = entry.look || {}, g = new T.Group(), body = new T.Group(); g.add(body); root.add(g);
-  let anim = null;
-  if (personTmpl) { const m = cloneSkinned(personTmpl); m.scale.setScalar(.86 * (look.scale || 1)); body.add(m);
-   m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const nm = (o.material && o.material.name) || '';
+  const PL = window.PeopleLook, who = PL && PL.WHO[entry.id], trait = who && who.trait || {}, p = {g, body, anim: null, sh: null, heading: entry.heading || 0, scale: .86 * (look.scale || 1)};
+  const wear = (m, own) => { body.add(m); m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
+   if (own) { PL.dress(T, m, {who: entry.id}); p.scale = .86 * (look.scale || 1) * (who.head || tmplHead) / (own.userData.headY || tmplHead); } // celková výška podle look.scale, proporce podle modelu
+   else m.traverse(o => { if (!o.isMesh) return; const nm = (o.material && o.material.name) || '';
     if (/worksuit/i.test(nm) && look.tint != null) { o.material = o.material.clone(); o.material.color.set(look.tint); }
     if (/ponytail/i.test(nm)) { if (!look.ponytail) o.visible = false; else if (look.hair != null) { o.material = o.material.clone(); o.material.color.set(look.hair); } } });
-   anim = window.makeSurvivorAnimator(T, m); }
-  if (!anim) { const m = new T.Mesh(new T.CylinderGeometry(.2, .2, 1.4 * (look.scale || 1), 10), new T.MeshStandardMaterial({color: col(look.tint != null ? look.tint : 0x6a7a52)})); m.position.y = .7; body.add(m); }
-  const sh = new T.Mesh(pShadowGeo, new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); sh.rotation.x = -Math.PI / 2; root.add(sh);
-  return {g, body, anim, sh, heading: entry.heading || 0, scale: .86 * (look.scale || 1)}; }
+   m.scale.setScalar(p.scale); p.anim = window.makeSurvivorAnimator(T, m, trait); };
+  if (who && personTmpl && T.GLTFLoader && !oldLook) PL.load(T, who.model).then(src => wear(PL.cloneSkinned(T, src), src)).catch(e => { console.warn('Model postavy se nenačetl, používám náhradní', e); wear(cloneSkinned(personTmpl)); });
+  else if (personTmpl) wear(cloneSkinned(personTmpl));
+  else { const m = new T.Mesh(new T.CylinderGeometry(.2, .2, 1.4 * (look.scale || 1), 10), new T.MeshStandardMaterial({color: col(look.tint != null ? look.tint : 0x6a7a52)})); m.position.y = .7; body.add(m); }
+  const sh = new T.Mesh(pShadowGeo, new T.MeshBasicMaterial({map: shadeTex, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false})); sh.rotation.x = -Math.PI / 2; root.add(sh); p.sh = sh;
+  return p; }
  // Lezení: sklon žebříku, příčky a směr čelem k němu z dráhy pohybu (i při sestupu); hlavní žebřík zná přesně.
  function ladderOf(p, x, y, z, climbing) {
   if (!climbing) { p.lad = null; return null; }

@@ -505,22 +505,9 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   // Skinned MakeHuman survivor (game_engine rig), bones driven by survivor.js. 1.8 m model -> game scale.
   const g = assets.survivorRig; g.scale.setScalar(.86); body.add(g);
   g.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
-  anim = window.makeSurvivorAnimator(T, g);
+  anim = window.makeSurvivorAnimator(T, g, {seed: .52, arms: .02});
   if (!anim) body.remove(g);
-  // Hrdinova košile: tlumená cihlová (díl košile v atlasu kombinézy), kalhoty zůstávají olivové. Marta je šedomodrá.
-  g.traverse(m => { if (!m.isMesh || !/worksuit/i.test(m.material && m.material.name || '')) return; const src = m.material.map, img = src && src.image; if (!img || !img.width) return;
-   const c = document.createElement('canvas'), w = c.width = img.width, h = c.height = img.height, cx = c.getContext('2d'); cx.drawImage(img, 0, 0);
-   cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#e0744f'; cx.fillRect(w * .32, h * .05, w * .36, h * .27);
-   const t = src.clone(); t.image = c; t.needsUpdate = true; m.material = m.material.clone(); m.material.map = t; });
-  // Batoh na zádech: umístí se ve světě podle hrudní kosti v klidové póze a pak se k ní připne (attach), takže se hýbe s trupem.
-  const sp = anim && g.getObjectByName('spine_03');
-  if (sp) { player.updateMatrixWorld(true); const bp = new T.Group(), at = new T.Vector3(); sp.getWorldPosition(at); bp.position.set(at.x, at.y - .06, at.z - .095); scene.add(bp);
-   const canvas = new T.MeshStandardMaterial({color: col(0x9a855c), roughness: .95}), strap = new T.MeshStandardMaterial({color: col(0x4a3020), roughness: .9});
-   const part = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; bp.add(o); return o; };
-   part(.27, .34, .13, 0, 0, 0, canvas); part(.28, .1, .145, 0, .15, -.005, strap); part(.2, .12, .05, 0, -.07, -.085, canvas);
-   const roll = new T.Mesh(new T.CylinderGeometry(.055, .055, .3, 10), mat(0x5d6640)); roll.rotation.z = Math.PI / 2; roll.position.set(0, .2, 0); roll.castShadow = true; bp.add(roll);
-   for (const x of [-.085, .085]) part(.035, .3, .02, x, .02, .075, strap);
-   sp.attach(bp); window.__pack = bp; }
+  if (window.PeopleLook) window.PeopleLook.dress(T, g, {}); // barvy, batoh, opasek a šátek jsou v modelu
  }
  if (anim) {} else if (assets && assets.survivor) {
   // MakeHuman (MPFB, CC0) survivor; limbs are nodes with shoulder/hip pivots. 1.8 m model -> game scale.
@@ -538,7 +525,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   part(a, sp, coat, 0, -.18, 0, .078, .2, .08); part(a, sp, skin, 0, -.36, .012, .05, .065, .05); part(l, sp, pants, 0, -.29, 0, .098, .31, .1); part(l, sp, pants, s * .06, -.27, .02, .04, .07, .07); part(l, cyl, boot, 0, -.6, .02, .085, .14, .09); part(l, sp, boot, 0, -.67, .05, .09, .07, .15); }
  }
  const hiddenMat = new T.MeshBasicMaterial({color: 0x93744e, depthFunc: T.GreaterDepth, depthWrite: false, toneMapped: false, fog: false}); hiddenMat.color.convertSRGBToLinear();
- { const pieces = []; player.traverse(m => { if (m.isMesh && !/shoes/.test(m.name)) pieces.push(m); }); /* boots touch planks/soil: no x-ray there */ for (const p of pieces) { let h;
+ { const pieces = []; player.traverse(m => { if (m.isMesh && m.visible && !/shoes|eye|low-poly|tool/.test(m.name) && !/\.(brow|eye|shoe)\./.test(m.material.name)) pieces.push(m); }); /* boots touch planks/soil: no x-ray there */ for (const p of pieces) { let h;
   if (p.isSkinnedMesh) { const hm = hiddenMat.clone(); hm.skinning = true; h = new T.SkinnedMesh(p.geometry, hm); h.bind(p.skeleton, p.bindMatrix); h.frustumCulled = false; p.parent.add(h); h.position.copy(p.position); h.quaternion.copy(p.quaternion); h.scale.copy(p.scale); }
   else { h = new T.Mesh(p.geometry, hiddenMat); p.add(h); }
   h.renderOrder = 1; p.renderOrder = 2; } }

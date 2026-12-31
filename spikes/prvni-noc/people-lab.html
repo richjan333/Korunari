@@ -2,7 +2,7 @@
 <!-- Zkušebna postav pro people-shots.cjs: listy stavů a fází pohybu bez zbytku hry. -->
 <script src="../../vendor/three.min.js"></script><script src="../../vendor/GLTFLoader.js"></script><script src="people-motion.js"></script><script src="people-look.js"></script><script src="survivor.js"></script>
 <script>
-const T=THREE,q=new URLSearchParams(location.search),load=f=>new Promise((ok,no)=>new T.GLTFLoader().load('art/'+f,g=>ok(g.scene),undefined,no));
+const T=THREE,q=new URLSearchParams(location.search),load=f=>new Promise((ok,no)=>new T.GLTFLoader().load((q.get('art')||'art/')+f,g=>ok(g.scene),undefined,no));
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene();scene.background=new T.Color(0x5d6356).convertSRGBToLinear();
 const sun=new T.DirectionalLight(0xffd0a0,2.6);sun.color.convertSRGBToLinear();sun.position.set(4,6,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3});sun.shadow.normalBias=.02;scene.add(sun,sun.target,new T.HemisphereLight(0xaab0a0,0x4a3f2c,1.1));

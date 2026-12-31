@@ -43,8 +43,8 @@
  async function loadAssets(){
   if(old||!THREE.GLTFLoader)return null;
   const loader=new THREE.GLTFLoader(),get=f=>new Promise((ok,no)=>loader.load(`art/${f}.glb?v=6`,g=>{splash.files[f]=1;splash.models();ok(g.scene);},x=>{if(x&&x.total){splash.files[f]=Math.min(.99,x.loaded/x.total);splash.models();}},no));
-  // ?modely=v2: hezčí plošina a postavy (art/*_v2.glb, skripty platform_v2.py a mpfb_survivor_rig_v2.py); bez parametru původní modely.
-  const v2=new URLSearchParams(location.search).get('modely')==='v2',files={spruce:'spruce',spruceB:'spruce_b',platform:v2?'platform_v2':'platform',survivor:'survivor_mh',survivorRig:v2?'survivor_rig_v2':'survivor_rig',marta:v2?'marta_rig_v2':'marta_rig'},phFiles={fern:'ph_fern_02',rocks:'ph_rock_moss_set_01',stump:'ph_tree_stump_01',branches:'ph_dry_branches_medium_01'};
+  // Postavy: art/people/*.glb (skript mpfb_people.py), ?modely=v1 vrátí původní. ?modely=v2: hezčí plošina (platform_v2.py).
+  const modely=new URLSearchParams(location.search).get('modely'),v2=modely==='v2',v1=modely==='v1',files={spruce:'spruce',spruceB:'spruce_b',platform:v2?'platform_v2':'platform',survivor:'survivor_mh',survivorRig:v1?'survivor_rig':'people/hrdina',marta:v1?'marta_rig':'people/marta'},phFiles={fern:'ph_fern_02',rocks:'ph_rock_moss_set_01',stump:'ph_tree_stump_01',branches:'ph_dry_branches_medium_01'};
   try{const out={},ph={};await Promise.race([Promise.all([...Object.entries(files).map(async([k,f])=>{out[k]=await get(f);}),...Object.entries(phFiles).map(async([k,f])=>{ph[k]=await get(f);})]),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),20000))]);out.ph=ph;return out;}
   catch(e){console.warn('Modely se nenačetly, používám procedurální scénu',e);return null;}
  }
