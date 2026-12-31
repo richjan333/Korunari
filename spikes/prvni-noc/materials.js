@@ -50,6 +50,7 @@ window.makeSurfaces = function ({T, col, art}) {
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n KO_ROUGH')
     // zemina má vlastní výpočet drsnosti, proto se vlhkost přidává až před osvětlením
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ normal = normalize(mix(normal, geometryNormal, .85 * smoothstep(.45, .05, dot(geometryNormal, normalize(vViewPosition))))); // na obrysu bez reliéfu: jinak protisvětlo kreslí zubaté bílé linky
  roughnessFactor = clamp(roughnessFactor + kRough, .05, 1.); roughnessFactor = mix(roughnessFactor, ${F(ground ? .5 : .32)}, uWet * (.25 + .6 * smoothstep(-.2, .7, kUp))); roughnessFactor = mix(roughnessFactor, .07, kPool);
  ${fold ? `{ vec2 q = vKw.xz * 1.6 + vKw.y * 1.3; float e = .22, a = koV(q) + .4 * koV(q * 2.7), dx = koV(q + vec2(e, 0.)) + .4 * koV((q + vec2(e, 0.)) * 2.7) - a, dy = koV(q + vec2(0., e)) + .4 * koV((q + vec2(0., e)) * 2.7) - a; normal = normalize(normal - (normalize(vKx) * dx + normalize(cross(vKx, vKy)) * dy) * ${F(fold)}); }` : ''}
  ${ground ? 'normal = normalize(mix(normal, geometryNormal, kPool));' : ''}
