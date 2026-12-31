@@ -525,7 +525,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   part(a, sp, coat, 0, -.18, 0, .078, .2, .08); part(a, sp, skin, 0, -.36, .012, .05, .065, .05); part(l, sp, pants, 0, -.29, 0, .098, .31, .1); part(l, sp, pants, s * .06, -.27, .02, .04, .07, .07); part(l, cyl, boot, 0, -.6, .02, .085, .14, .09); part(l, sp, boot, 0, -.67, .05, .09, .07, .15); }
  }
  const hiddenMat = new T.MeshBasicMaterial({color: 0x93744e, depthFunc: T.GreaterDepth, depthWrite: false, toneMapped: false, fog: false}); hiddenMat.color.convertSRGBToLinear();
- { const pieces = []; player.traverse(m => { if (m.isMesh && m.visible && !/shoes|eye|low-poly|tool/.test(m.name) && !/\.(brow|eye|shoe)\./.test(m.material.name)) pieces.push(m); }); /* boots touch planks/soil: no x-ray there */ for (const p of pieces) { let h;
+ { const pieces = []; player.traverse(m => { if (m.isMesh && m.visible && !m.userData.caster && !/shoes|eye|low-poly|tool/.test(m.name) && !/\.(brow|eye|shoe)\./.test(m.material.name)) pieces.push(m); }); /* boots touch planks/soil: no x-ray there */ for (const p of pieces) { let h;
   if (p.isSkinnedMesh) { const hm = hiddenMat.clone(); hm.skinning = true; h = new T.SkinnedMesh(p.geometry, hm); h.bind(p.skeleton, p.bindMatrix); h.frustumCulled = false; p.parent.add(h); h.position.copy(p.position); h.quaternion.copy(p.quaternion); h.scale.copy(p.scale); }
   else { h = new T.Mesh(p.geometry, hiddenMat); p.add(h); }
   h.renderOrder = 1; p.renderOrder = 2; } }
@@ -656,6 +656,7 @@ boughMesh.castShadow = true; boughMesh.receiveShadow = true; boughMesh.customDep
   } : null;
   if (anim) { const f = dbg && dbg.pose;
    const day1 = s.day === 1 && window.EscapeRun, logs = s.day >= 2 && s.harvesting && !s.level;
+   if (window.PeopleLook) window.PeopleLook.detail(cam);
    body.position.y = anim.update({x: s.x + (f === 'run' ? s.time * 3.2 : 0), y: up ? up.y : s.y, z: s.z, dt, heading: shownHeading, moving: s.moving || f === 'run', climbing: up || f === 'climb' ? .5 : 0, ladder: up, climbPhase: f === 'climb' ? s.time * 4.2 : (s.climbing || 0) * 1.94 * 2 * Math.PI * 1.6,
     harvesting: s.harvesting || f === 'pick', act: logs ? 'chop' : null, working: s.working || f === 'work', swing: s.day >= 2 && s.working === s.swing ? s.swing : 0, asleep: lie > .02, nopack: sit > 0, armed: !!day1 && s.stage === 'escape' ? false : undefined, pose: sleepPose || (day1 ? window.EscapeRun.pose(s.intro) : null)}) * .86 + .016 - (day1 ? window.EscapeRun.drop(s.intro) : 0); } // soles sit 1.5 cm under the model origin
   else { body.position.y = Math.abs(stride) * .045; } if (!anim) legs.forEach((l, i) => l.rotation.x = (i ? 1 : -1) * stride * .54); arms.forEach((a, i) => a.rotation.x = (i ? -1 : 1) * stride * .45 - (s.climbing ? 1.06 : 0));

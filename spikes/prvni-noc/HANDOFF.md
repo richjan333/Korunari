@@ -2,6 +2,7 @@
 - **Pohyb (`people-motion.js`):** 27 klipů CC0 (`art/people_anim.glb`, převod `art/anim_retarget.cjs`), prolínání stavů, krok podle skutečné rychlosti, stojná noha se nesmýká, ruce a nohy na příčkách, ohlížení, každý má vlastní tempo a držení. `survivor.js` drží rozhraní `makeSurvivorAnimator` a nástroje v ruce; dokud se klipy nenačtou, jede původní procedurální animace.
 - **Modely (`art/people/*.glb`, skript `art/mpfb_people.py`):** `env -i HOME=$HOME PATH=/usr/bin blender -b -P art/mpfb_people.py -- <jméno> [složka]`. Kdo má jaký model, barvu a doplňky, určuje `WHO` v `people-look.js`; tam je i obrysové světlo látek a kůže. Model obyvatele se stáhne, až když přijde. Po změně GLB zvedni `VER` v `people-look.js`.
 - **`?modely=v1`** vrátí staré postavy, `?modely=v2` už mění jen plošinu (`survivor_rig_v2.glb` a `marta_rig_v2.glb` hra nepoužívá).
+- **Výkon a stíny:** všechny sítě člověka sdílejí jednu kostru a stín vrhá jedna sloučená neviditelná síť (`mergeCaster`, vrstva 0 vypnutá), vlasy a batoh zvlášť; oči a obočí se zdálky nekreslí (`PeopleLook.detail`).
 - **Hrozby (`threats.js`):** nakažení mají vlastní model a klipy, krysa je jedna ohebná síť s klusem a cvalem.
 - **Kontrola:** `people-motion.test.cjs`, `people-lab.html` a `people-shots.cjs URL [lab|hra|vse]`. Licence v `art/LICENSES.md`.
 

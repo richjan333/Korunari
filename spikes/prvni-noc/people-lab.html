@@ -13,7 +13,7 @@ const cam=new T.PerspectiveCamera(30,1,.1,50);
 async function sheet(rows,{cw=230,ch=300,times=6}={}){
  const cols=Math.max(...rows.map(r=>(r.times||[]).length||times));renderer.setSize(cw*cols,ch*rows.length);document.body.append(renderer.domElement);renderer.setScissorTest(true);const out=[];
  for(let ri=0;ri<rows.length;ri++){const r=rows[ri],m=(await load(r.model||'survivor_rig.glb')),G=new T.Group(),body=new T.Group();G.add(body);scene.add(G);const sc=.86*(r.scale||1);m.scale.setScalar(sc);body.add(m);m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;}});
-  if(window.PeopleLook&&r.look!==null)PeopleLook.dress(T,m,r.look||{});
+  if(window.PeopleLook)PeopleLook.shadowProxy=false;if(window.PeopleLook&&r.look!==null)PeopleLook.dress(T,m,r.look||{});
   const an=makeSurvivorAnimator(T,m,{seed:r.seed??.3});if(window.PeopleMotion)for(let k=0;k<200&&!PeopleMotion.ready;k++)await new Promise(f=>setTimeout(f,50));
   const extra=new T.Group();scene.add(extra);if(r.props)r.props(T,G,body,extra,sc);
   const ts=r.times||Array.from({length:times},(_,i)=>1.5+i*(r.step||.17)),bone=n=>m.getObjectByName(n);let t=0,z=0,ci=0;const dt=1/60,feet={l:[],r:[]};

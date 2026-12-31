@@ -185,7 +185,8 @@ window.makeSurvivorAnimator = function (T, root, trait) {
   return g; }
  function showTool(name) { if (name) tool(name); for (const k in tools) tools[k].visible = k === name; toolG.visible = !!name; }
  const sway = {l: 0, r: 0};
- function fingers() { for (const b of bones) { const fm = FING.exec(b.name) || THUMB.exec(b.name); if (!fm) continue; const side = fm[fm.length - 1], ax = curl[side], r = b.userData.rest; if (!ax) continue;
+ const shown = {l: -1, r: -1, still: false}; function fingers() { const settled = !['l', 'r'].some((k, i) => Math.abs(motion.grip[i] - shown[k]) > .004 || Math.abs(motion.grip[i] - sway[k]) > .004); if (settled && shown.still) return; shown.still = settled; shown.l = motion.grip[0]; shown.r = motion.grip[1]; // prsty se počítají, jen když se sevření mění
+  for (const b of bones) { const fm = FING.exec(b.name) || THUMB.exec(b.name); if (!fm) continue; const side = fm[fm.length - 1], ax = curl[side], r = b.userData.rest; if (!ax) continue;
    const want = motion.grip[side === 'l' ? 0 : 1], seg = fm.length === 4 ? +fm[2] : 2, g = sway[side], loose = fm.length === 4 ? {index: .2, middle: .28, ring: .36, pinky: .42}[fm[1]] : 0; if (b.name.startsWith('index_01')) sway[side] += (want - g) * .2;
    qa.setFromAxisAngle(ax, (fm.length === 4 ? (loose + (1.12 - loose) * g) * (seg === 1 ? .85 : 1.15) : .2 + .45 * g) * (side === 'l' ? 1 : -1)); b.quaternion.copy(r.L).multiply(tq.copy(r.Wi).multiply(qa).multiply(r.W)); } }
  // A small wooden bowl, kept in front of the torso while the meal is carried.
