@@ -1,0 +1,46 @@
+; Korunáři – desktopová hra (Godot 4.7, Forward+). Sdílený soubor: mění ho jen hlavní vývojář.
+config_version=5
+
+[application]
+config/name="Korunáři"
+config/description="Přežij v korunách stromů."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+run/max_fps=60
+boot_splash/bg_color=Color(0.09, 0.113, 0.09, 1)
+boot_splash/show_image=false
+
+[autoload]
+Hra="*res://scripts/core/hra.gd"
+Snimek="*res://scripts/core/snimek.gd"
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/gut/plugin.cfg")
+
+[gui]
+theme/default_font_multichannel_signed_distance_field=true
+
+[physics]
+common/physics_interpolation=false
+
+[rendering]
+renderer/rendering_method="forward_plus"
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/use_taa=true
+anti_aliasing/quality/screen_space_aa=0
+lights_and_shadows/directional_shadow/size=8192
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/atlas_size=8192
+environment/ssao/quality=3
+environment/volumetric_fog/volume_size=96
+environment/volumetric_fog/volume_depth=96
+environment/defaults/default_clear_color=Color(0.1, 0.12, 0.1, 1)
+global_illumination/sdfgi/probe_ray_count=2
