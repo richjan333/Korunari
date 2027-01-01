@@ -1,12 +1,14 @@
 class_name CameraRig
 extends Node3D
-## Kamera šikmo shora (kap. 3): plynulé sledování s předbíháním, Q/R po 45°, kolečko 6–22 m, tažení prostředním tlačítkem.
+## Nízká kamera za hráčem (uživatel ji chtěl níž než kap. 3): plynulé sledování s předbíháním, Q/R po 45°, kolečko 6–22 m, tažení prostředním tlačítkem otáčí a sklání.
 
 const FOV := 46.0
 const DIST_MIN := 6.0
 const DIST_MAX := 22.0
-const PITCH_NEAR := 39.0     ## stupně
-const PITCH_FAR := 49.0
+const PITCH_NEAR := 22.0     ## stupně
+const PITCH_FAR := 34.0
+const TILT_MIN := -10.0      ## ruční sklon tažením prostředním tlačítkem
+const TILT_MAX := 24.0
 const FOLLOW := 7.0
 const LOOKAHEAD := 0.35      ## s chůze
 const SPIN := 1.9            ## rad/s při držení
@@ -15,9 +17,11 @@ var target_node: Node3D = null
 var camera: Camera3D
 var yaw := 0.0               ## 0 = kamera na jihu (+z), dívá se k severu
 var distance := 12.5
+var tilt := 0.0              ## stupně navíc k základnímu sklonu
 
 var _yaw_now := 0.0
 var _dist_now := 12.5
+var _tilt_now := 0.0
 var _focus := Vector3.ZERO
 var _free: Variant = null     ## Vector3 = editor si pohled vede sám
 var _lead := Vector3.ZERO
@@ -66,6 +70,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			distance = clampf(distance + 1.2, DIST_MIN, DIST_MAX)
 	elif e is InputEventMouseMotion and _drag:
 		yaw -= e.relative.x * 0.006
+		tilt = clampf(tilt + e.relative.y * 0.12, TILT_MIN, TILT_MAX)
 
 func _process(dt: float) -> void:
 	for s in [["cam_left", -1.0], ["cam_right", 1.0]]:
@@ -83,6 +88,7 @@ func _process(dt: float) -> void:
 func update(dt: float) -> void:
 	_t += dt
 	_yaw_now = lerp_angle(_yaw_now, yaw, 1.0 - exp(-9.0 * dt))
+	_tilt_now = lerpf(_tilt_now, tilt, 1.0 - exp(-10.0 * dt))
 	_dist_now = lerpf(_dist_now, distance, 1.0 - exp(-8.0 * dt))
 	if _free != null:
 		_focus = _focus.lerp(_free, 1.0 - exp(-FOLLOW * dt))
@@ -106,9 +112,9 @@ func update(dt: float) -> void:
 func _apply() -> void:
 	if camera == null:
 		return
-	var pitch := deg_to_rad(lerpf(PITCH_NEAR, PITCH_FAR, inverse_lerp(DIST_MIN, DIST_MAX, _dist_now)))
+	var pitch := deg_to_rad(lerpf(PITCH_NEAR, PITCH_FAR, inverse_lerp(DIST_MIN, DIST_MAX, _dist_now)) + _tilt_now)
 	var back := Vector3(sin(_yaw_now) * cos(pitch), sin(pitch), cos(_yaw_now) * cos(pitch))
-	var look := _focus + Vector3(0, 0.9, 0)
+	var look := _focus + Vector3(0, 1.3, 0)
 	var pos := look + back * _dist_now
 	pos.y = maxf(pos.y, 0.6)
 	camera.global_position = pos
