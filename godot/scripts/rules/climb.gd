@@ -14,7 +14,7 @@ static func actions(s: GameState) -> Array[GameAction]:
 		var to_deck: String = l.to_deck
 		var run := func(st: GameState) -> void:
 			st.player.pose = "climb"
-			st.player.climb = {"from": from, "end": end, "to": to, "deck": to_deck, "t": 0.0}
+			st.player.climb = {"start": st.player.pos, "from": from, "end": end, "to": to, "deck": to_deck, "t": 0.0, "time": Balance.climb_time(end.y - from.y)}
 		out.append(GameAction.make(id, "Vylézt nahoru" if up else "Slézt dolů", from, run, 0.0, "", 50))
 	return out
 
@@ -22,7 +22,7 @@ static func actions(s: GameState) -> Array[GameAction]:
 static func advance(s: GameState, dt: float) -> float:
 	var c: Dictionary = s.player.climb
 	c.t = float(c.t) + dt
-	var k := clampf(float(c.t) / Balance.CLIMB_TIME, 0.0, 1.0)
+	var k := clampf(float(c.t) / float(c.get("time", Balance.CLIMB_TIME)), 0.0, 1.0)
 	if k >= 1.0:
 		s.player.deck = c.deck
 		s.player.pos = c.to

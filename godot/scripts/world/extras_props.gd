@@ -49,15 +49,15 @@ static func _face_center(p: Dictionary) -> float:
 	var to: Vector2 = (d.rect as Rect2).get_center() - Vector2(p.pos.x, p.pos.z)
 	return atan2(to.x, to.y)
 
-## Do které strany (0..3: +z, +x, -z, -x) je od buňky na dílně volno.
-static func free_side(s: GameState, pos: Vector3) -> int:
-	var d := s.deck(Story.DECK)
+## Do které strany (0..3: +z, +x, -z, -x) je od buňky na plošině volno.
+static func free_side(s: GameState, deck: String, pos: Vector3) -> int:
+	var d := s.deck(deck)
 	if d.is_empty():
 		return 0
 	var cell := Vector2i(((Vector2(pos.x, pos.z) - (d.rect as Rect2).position) / Balance.CELL).floor())
 	var dirs := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
 	for i in 4:
-		if Furniture.why_not(s, Story.DECK, "crate", cell + dirs[i], 0) == "":
+		if Furniture.why_not(s, deck, "crate", cell + dirs[i], 0) == "":
 			return i
 	return 0
 

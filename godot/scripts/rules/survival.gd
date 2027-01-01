@@ -21,7 +21,7 @@ const FORMS := {
 	"pecene": ["pečená brambora", "pečené brambory", "pečených brambor"]}
 ## Suroviny, u kterých se počet neříká.
 const MASS := {"srot": "šrot", "voda": "voda", "osivo": "osivo", "hlina": "hlína", "kameny": "kameny", "sud": "sud", "vedro": "vědro",
-	"dynamo": "dynamo", "maso": "maso", "korinky": "kořínky", "leky": "léky"}
+	"dynamo": "alternátor", "maso": "maso", "korinky": "kořínky", "leky": "léky"}
 
 static func amount(key: String, n: int) -> String:
 	if not FORMS.has(key):

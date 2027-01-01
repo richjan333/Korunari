@@ -69,7 +69,7 @@ func build_panel(col: VBoxContainer) -> void:
 	var s := Hra.s
 	node_buttons.clear()
 	if not Energy.unlocked(s):
-		col.add_child(UiKit.label("Nejdřív postav vodní kolo u potoka: dynamo, 4 prkna a 3 hřebíky.", "MutedLabel", true))
+		col.add_child(UiKit.label("Nejdřív postav vodní kolo u potoka: alternátor z dodávky, 4 prkna a 3 hřebíky.", "MutedLabel", true))
 		return
 	col.add_child(UiKit.label("Vyber první a druhý bod, ve scéně nebo tady. Klik na kabel ho odpojí.", "MutedLabel", true))
 	col.add_child(UiKit.label("BODY", "MutedLabel"))

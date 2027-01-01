@@ -69,7 +69,7 @@ static func wanted(s: GameState) -> Dictionary:
 		var i: int = count.get(kind, 0)
 		count[kind] = i + 1
 		# ošetřovna si natočí lehátko do volné strany, proto v podpisu i nábytek dílny
-		var free := ExtrasProps.free_side(s, p.pos) if kind == "osetrovna" else 0
+		var free := ExtrasProps.free_side(s, p.deck, p.pos) if kind == "osetrovna" else 0
 		out["prop:%s:%d" % [kind, i]] = [var_to_str([p.pos, p.deck, p.on, free]), func() -> Node3D: return ExtrasProps.build(p, free)]
 	return out
 

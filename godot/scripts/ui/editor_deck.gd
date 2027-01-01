@@ -181,7 +181,7 @@ func build_strip(row: HBoxContainer) -> void:
 	v.add_child(UiKit.label(head, "SubheadLabel"))
 	if result.ok:
 		var link: Dictionary = result.deck.link
-		var how := "žebřík ze země" if link.from == "ground" else "%s z %s" % ["lávka" if link.kind == "bridge" else "žebřík", "dílny" if link.from == "p1" else EditorLib.deck_name(Hra.s, link.from).replace("plošina", "plošiny")]
+		var how := "žebřík ze země" if link.from == "ground" else "%s z %s" % ["lávka" if link.kind == "bridge" else "žebřík", EditorLib.deck_name(Hra.s, link.from).replace("plošina", "plošiny").replace("dílna", "dílny")]
 		var notes := "Spojení: " + how
 		if not result.deck.braces.is_empty():
 			notes += "  ·  vzpěry: %d" % result.deck.braces.size()

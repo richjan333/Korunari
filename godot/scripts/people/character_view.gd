@@ -4,8 +4,9 @@ extends Node3D
 ## Poloha = pata postavy, yaw = rotation.y (0 = čelem k +z).
 
 const SCALE := 0.86
+const APPROACH := 0.13         ## podíl lezení na dojití k žebříku (a stejně na odstoupení)
 const LAYER := 1 << 2          ## postavy: kontaktní stín na ně nepromítá
-const HOLDS: Array[String] = ["", "log", "planks", "sack", "axe", "stick", "lantern", "bucket"]
+const HOLDS: Array[String] = ["", "log", "planks", "sack", "axe", "stick", "lantern", "bucket", "saw"]
 ## nástroj, který se při práci objeví v ruce sám (když postava nic nenese)
 const TOOLS := {"hammer": "hammer", "chop": "axe"}
 const SWING_BONES: Array[String] = ["spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
@@ -50,6 +51,8 @@ var _held := ""
 var _shown := ""             ## co je právě v rukou (i samočinný nástroj)
 var _sleeping := false
 var _climbing := false
+var _climb_yaw := 0.0          ## natočení, ze kterého se postava k žebříku otočila
+var _sawing := false
 var _pack: Node3D = null
 var _screen: VisibleOnScreenNotifier3D
 var _owed := 0.0              ## čas nepřehraný, dokud postava není v záběru
@@ -326,6 +329,7 @@ static func _blotches() -> NoiseTexture2D:
 # --- API ---
 ## Klip, který hraje, když postava nejde.
 func play(clip: String) -> void:
+	_sawing = clip == "saw"
 	var c := clip if _library.has_animation(clip) else "idle"
 	if c == "idle" and mod.zombie:
 		c = "zidle"
@@ -334,6 +338,15 @@ func play(clip: String) -> void:
 		return
 	_clip = c
 	_apply_state()
+	_update_item()
+
+## Kde je kláda na kozlíku: vodorovná vzdálenost před postavou a výška její osy (m).
+func saw_at(distance: float, height: float) -> void:
+	mod.saw_d = distance / SCALE
+	mod.saw_h = height / SCALE
+
+func sawing() -> bool:
+	return _sawing and state == "idle"
 
 ## Jednorázový úder horní půlkou těla (dá se i za chůze).
 func swing() -> void:
@@ -344,6 +357,12 @@ func swing() -> void:
 func set_motion(speed: float, carrying: bool) -> void:
 	_speed = speed
 	_carrying = carrying
+	_gait()
+	_apply_state()
+	_update_item()
+
+func _gait() -> void:
+	var speed := _speed
 	if speed > 0.08:
 		var hip: float = mod.rig.hip * SCALE
 		var v := speed / hip                      # výšek kyčlí za sekundu
@@ -358,8 +377,6 @@ func set_motion(speed: float, carrying: bool) -> void:
 			stride = maxf(v * cycle, walk * 0.55)
 		tree.set("parameters/gait/blend_amount", k)
 		tree.set("parameters/gait_ts/scale", v / stride)
-	_apply_state()
-	_update_item()
 
 static func _ramp(x: float, pts: Array) -> float:
 	if x <= pts[0][0]:
@@ -373,7 +390,7 @@ func _apply_state(force := false) -> void:
 	var want := _clip
 	if _sleeping:
 		want = "lie"
-	elif _climbing:
+	elif _climbing and _speed <= 0.08:
 		want = "idle"
 	elif _speed > 0.08:
 		want = "gait"
@@ -395,31 +412,46 @@ func place(pos: Vector3, yaw: float) -> void:
 		mod.climb_w = 0.0
 		_apply_state()
 
-## Lezení po žebříku mezi from a to (paty na obou koncích), k = 0..1. Směr dolů = from výš než to.
-func climb(k: float, from: Vector3, to: Vector3) -> void:
+## Výstup nebo sestup po žebříku, k = 0..1 celé doby time. start a end = kde postava stála a kde bude stát,
+## from a to = paty na koncích žebříku. Nejdřív dojde k žebříku, pak leze po skutečných příčkách a nakonec odstoupí.
+func climb(k: float, start: Vector3, from: Vector3, to: Vector3, end: Vector3, time: float) -> void:
 	var up := to.y > from.y
 	var low := from if up else to
 	var high := to if up else from
-	var u := clampf(k if up else 1.0 - k, 0.0, 1.0)
-	var flat := Vector2(high.x - low.x, high.z - low.z)
 	var H := high.y - low.y
 	if H < 0.01:
 		return
-	var dir := Vector3(flat.x, 0, flat.y).normalized()
+	var flat := Vector2(high.x - low.x, high.z - low.z)
+	var dir := Vector3(flat.x, 0, flat.y).normalized() if flat.length() > 0.05 else Vector3(0, 0, 1).rotated(Vector3.UP, rotation.y)
 	var slope := flat.length() / H
-	var Y := H * clampf((u - 0.08) / 0.8, 0.0, 1.0)
-	var on_ladder := low + dir * (slope * Y - PoseMod.LADDER_GAP * SCALE) + Vector3(0, Y, 0)
-	var pos := low.lerp(on_ladder, smoothstep(0.0, 0.12, u))
-	pos = pos.lerp(high, smoothstep(0.86, 1.0, u))
-	position = pos
-	rotation.y = atan2(dir.x, dir.z)
-	mod.climb_w = smoothstep(0.0, 0.13, u) * (1.0 - smoothstep(0.86, 1.0, u))
-	mod.climb_y = Y / SCALE
-	mod.climb_slope = slope
-	mod.climb_top = H / SCALE
+	var gap := dir * PoseMod.LADDER_GAP * SCALE
+	if not _climbing:
+		_climb_yaw = rotation.y
 	_climbing = true
 	_contact.visible = false
-	_speed = 0.0
+	var walk := 0.0
+	var v := clampf((k - APPROACH) / (1.0 - 2.0 * APPROACH), 0.0, 1.0)
+	if k < APPROACH or k > 1.0 - APPROACH:
+		# chůze k žebříku a od něj: chodidla na zemi nebo na palubě
+		var foot := (from if k < APPROACH else to) - gap
+		var a := start if k < APPROACH else foot
+		var b := foot if k < APPROACH else end
+		var t := k / APPROACH if k < APPROACH else (k - 1.0 + APPROACH) / APPROACH
+		position = a.lerp(b, t)
+		walk = clampf(Vector2(b.x - a.x, b.z - a.z).length() / (APPROACH * time), 0.0, 2.2)
+	else:
+		var Y := H * lerpf(v, smoothstep(0.0, 1.0, v), 0.3)
+		if not up:
+			Y = H - Y
+		position = low - gap + dir * slope * Y + Vector3(0, Y, 0)
+		mod.climb_y = Y / SCALE
+	rotation.y = lerp_angle(_climb_yaw, atan2(dir.x, dir.z), smoothstep(0.0, APPROACH, k))
+	mod.climb_w = smoothstep(0.0, 0.09, v) * (1.0 - smoothstep(0.91, 1.0, v))
+	mod.climb_slope = slope
+	mod.climb_top = H / SCALE
+	mod.climb_rung = H / Balance.rungs(H) / SCALE
+	_speed = walk
+	_gait()
 	_apply_state()
 
 func hold(item: String) -> void:
@@ -430,7 +462,7 @@ func hold(item: String) -> void:
 
 func _update_item() -> void:
 	mod.cradle = _carrying and _held == ""
-	var item: String = _held if _held != "" else TOOLS.get(state, "")
+	var item: String = "saw" if _sawing and state == "idle" else _held if _held != "" else TOOLS.get(state, "")
 	if item == _shown:
 		return
 	_shown = item

@@ -102,6 +102,13 @@ static func make(kind: String) -> Node3D:
 		"hammer":
 			_add(root, _cyl(0.014, 0.018, 0.32, 8), wood, Vector3(0, 0.08, 0))
 			_add(root, _box(Vector3(0.04, 0.04, 0.12)), steel, Vector3(0, 0.235, 0.015))
+		"saw": # rámová pila: list v y = 0, držadlo vzadu (−z)
+			_add(root, _box(Vector3(0.005, 0.045, 0.66)), steel, Vector3(0, 0.01, 0))
+			for z in [-0.33, 0.33]:
+				_add(root, _cyl(0.013, 0.015, 0.25, 8), wood, Vector3(0, 0.1, z))
+			_add(root, _cyl(0.013, 0.013, 0.66, 8), wood, Vector3(0, 0.15, 0), Vector3(PI / 2, 0, 0))
+			_add(root, _cyl(0.005, 0.005, 0.66, 6), steel, Vector3(0, 0.215, 0), Vector3(PI / 2, 0, 0))
+			_add(root, _cyl(0.019, 0.019, 0.15, 8), wood, Vector3(0, 0.05, -0.37))
 		"stick":
 			_add(root, _cyl(0.034, 0.018, 0.74, 9), bark, Vector3(0, 0.24, 0))
 		"lantern":

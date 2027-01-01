@@ -19,8 +19,18 @@ const FOOD_DRAIN := 0.06
 const HEAL_ON_DECK := 2.0
 const PACK_LIMIT := 3.0
 const REACH := 1.2
-const CLIMB_TIME := 1.9
+const CLIMB_TIME := 2.7      ## po běžném žebříku (3,2 m)
 const BODY_RADIUS := 0.22
+const RUNG := 0.34            ## rozteč příček žebříku (přibližně, vejít se musí celý počet)
+
+## Jak dlouho trvá žebřík s převýšením h.
+static func climb_time(h: float) -> float:
+	return CLIMB_TIME * (0.25 + 0.75 * absf(h) / 3.2)
+
+## Počet příček od paty po palubu.
+static func rungs(h: float) -> int:
+	return maxi(3, roundi(absf(h) / RUNG))
+
 const DEATH_FOOD_MIN := 60.0
 
 const WEIGHT := {"konzervy": 0.4, "brambory": 0.25, "pecene": 0.25, "korinky": 0.25, "maso": 0.4, "osivo": 0.05, "hrebiky": 0.05, "srot": 0.5}
@@ -35,7 +45,7 @@ const GOODS := {
 	"soucastky": ["Součástky", "ks"], "plachty": ["Plachty", "ks"], "kabel": ["Kabel", "m"], "voda": ["Voda", "vědro"],
 	"osivo": ["Osivo", "ks"], "konzervy": ["Konzervy", "ks"], "brambory": ["Brambory", "ks"], "pecene": ["Pečené brambory", "ks"],
 	"korinky": ["Kořínky", "ks"], "maso": ["Maso", "ks"], "kameny": ["Kameny", "ks"], "hlina": ["Hlína", "ks"],
-	"sud": ["Sud", "ks"], "vedro": ["Vědro", "ks"], "dynamo": ["Dynamo", "ks"], "leky": ["Léky", "ks"]}
+	"sud": ["Sud", "ks"], "vedro": ["Vědro", "ks"], "dynamo": ["Alternátor", "ks"], "leky": ["Léky", "ks"]}
 
 # --- oheň (kap. 9) ---
 const FUEL_TIME := 90.0

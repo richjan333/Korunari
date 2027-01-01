@@ -359,7 +359,7 @@ static func why_not_remove(s: GameState, id: String) -> String:
 	if d.is_empty():
 		return "Taková plošina není."
 	if id == GameState.workshop().id:
-		return "Dílnu zbourat nejde."
+		return "První plošinu zbourat nejde, drží žebřík do osady."
 	if not d.built:
 		return "Plošina ještě nestojí."
 	for other in s.decks:
@@ -371,6 +371,8 @@ static func why_not_remove(s: GameState, id: String) -> String:
 		for w in s.wires:
 			if w.a == it.id or w.b == it.id:
 				return "Napřed odpoj kabely."
+	if not Story.boxes(s, id).is_empty():
+		return "Stojí na ní stavba z příběhu."
 	var here := [id, "b:" + id]
 	if here.has(s.player.deck):
 		return "Napřed z ní sejdi."
@@ -385,6 +387,7 @@ static func remove(s: GameState, id: String) -> void:
 		return
 	var d := s.deck(id)
 	for it: Dictionary in d.items:
+		Furniture.salvage(s, it)
 		if it.built:
 			s.stock[it.type] = int(s.stock.get(it.type, 0)) + 1
 	s.decks.erase(d)

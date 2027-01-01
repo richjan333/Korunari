@@ -76,11 +76,11 @@ static func actions(s: GameState, out: Array[GameAction]) -> void:
 		return
 	if q.stage == 0:
 		var shed := Story.ground(WorldMap.SITES.kulna)
-		if Story.near(s, "", shed):
+		if s.player.deck == "" and WorldMap.site_distance("kulna", Vector2(s.player.pos.x, s.player.pos.z)) <= Balance.REACH:
 			out.append(GameAction.make("story_plan", "Vzít plán majáku", shed, func(st: GameState) -> void: StoryBeacon.take_plan(st), 1.0, "", Story.PRIORITY))
 		return
 	var at := mast_pos(s)
-	if not (Story.at_site(s, at) if q.stage == 1 else Story.near(s, Story.DECK, at)):
+	if not (Story.at_site(s, at) if q.stage == 1 else Story.near(s, Story.home(s, "beacon"), at)):
 		return
 	match int(q.stage):
 		1:
@@ -102,6 +102,7 @@ static func build_mast(s: GameState) -> void:
 	var at := mast_pos(s)
 	if q.stage != 1 or not Story.has_room(s) or not s.pay(MAST_COST):
 		return
+	q["deck"] = Story.home(s)
 	q["pos"] = at
 	q.stage = 2
 	Story.changed()
@@ -209,7 +210,7 @@ static func goal(s: GameState) -> Dictionary:
 		return Story.make_goal(120, "Světlo pro ostatní", "V kůlně zůstal plán majáku.", Story.ground(WorldMap.SITES.kulna))
 	var text := ""
 	match int(q.stage):
-		1: text = "Postav na dílně stožár. " + (Survival.lack(s, MAST_COST) if Story.has_room(s) else Story.NO_ROOM)
+		1: text = "Postav na plošině stožár. " + (Survival.lack(s, MAST_COST) if Story.has_room(s) else Story.NO_ROOM)
 		2: text = "Přidej reflektor. " + _why_reflector(s)
 		3: text = "Dvě klidná rána (%d/%d): všichni najedení, ty aspoň napůl." % [q.calm, CALM_MORNINGS]
 		4: text = "Maják svítí. Nakrm lidi a jdi spát." if int(q.lit_day) > 0 else "Rozsviť maják. " + _why_light(s)
@@ -219,8 +220,8 @@ static func props(s: GameState, out: Array[Dictionary]) -> void:
 	var q := state(s)
 	var on := done(s) or int(q.lit_day) > 0
 	if q.stage >= 2:
-		out.append(Story.prop("stozar", mast_pos(s), Story.DECK, on))
+		out.append(Story.prop("stozar", mast_pos(s), Story.home(s, "beacon"), on))
 	if q.stage >= 3:
-		out.append(Story.prop("reflektor", mast_pos(s) + Vector3(0, 2.6, 0), Story.DECK, on))
+		out.append(Story.prop("reflektor", mast_pos(s) + Vector3(0, 2.6, 0), Story.home(s, "beacon"), on))
 	if done(s):
 		out.append(Story.prop("svetlo_v_dalce", FAR, "", not s.is_day()))

@@ -136,7 +136,8 @@ func test_podminky_dnu() -> void:
 		assert_false(Gather.available(s, site).visible, site)
 	s.day = 5
 	assert_false(Gather.available(s, "vozik").ok, "až po kůlně")
-	assert_false(Gather.available(s, "dynamo").ok, "až po sudu")
+	assert_true(Gather.available(s, "dynamo").ok, "alternátor čeká v dodávce")
+	assert_eq(Gather.site_pos(s, "dynamo"), Gather.site_pos(s, "dodavka"))
 
 func test_korist_zavisla_na_dni() -> void:
 	s.day = 8

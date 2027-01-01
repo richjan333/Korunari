@@ -99,7 +99,7 @@ static func actions(s: GameState, out: Array[GameAction]) -> void:
 	if q.stage == 0 or q.stage == 3:
 		return
 	var radio := StoryRadio.pos(s)
-	if Story.near(s, Story.DECK, radio):
+	if Story.near(s, Story.home(s, "radio"), radio):
 		if q.stage == 1:
 			out.append(GameAction.make("story_numbers", "Zapsat čísla", radio, func(st: GameState) -> void: StoryVoice.listen(st), 1.0, "", Story.PRIORITY + 1))
 		else:

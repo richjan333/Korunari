@@ -2,7 +2,7 @@ extends Control
 ## Mapa: malá vpravo nahoře (kolem hráče, natočená s kamerou) nebo celá (big, sever nahoře).
 
 const RANGE := 20.0
-const NAMES := {"kameny": "Kameny", "plachta": "Plachta", "taboriste": "Tábořiště", "hlina": "Hlína", "potok": "Potok", "dynamo": "Dynamo",
+const NAMES := {"kameny": "Kameny", "plachta": "Plachta", "taboriste": "Tábořiště", "hlina": "Hlína", "potok": "Potok",
 	"dodavka": "Dodávka", "kulna": "Kůlna", "plot": "Plot", "vozik": "Vozík", "pristresek": "Přístřešek", "boruvky": "Borůvky",
 	"posed": "Posed", "koryto": "Koryto", "autobus": "Autobus", "kolo": "Vodní kolo"}
 const DISCOVER := 6.0
@@ -73,7 +73,7 @@ func _draw() -> void:
 
 	var font := UiTheme.font_bold()
 	for id: String in WorldMap.SITES:
-		if id in ["obchodnik", "host"] or not known(s, id):
+		if id in ["obchodnik", "host"] or not known(s, id) or (id == "kolo" and not s.flags.has("kolo")):
 			continue
 		var p: Vector2 = to.call(WorldMap.SITES[id])
 		draw_circle(p, 5.0 if big else 4.0, Color("#E9DCB8"), true, -1.0, true)

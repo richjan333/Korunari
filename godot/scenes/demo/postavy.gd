@@ -24,6 +24,7 @@ func _ready() -> void:
 		"hra": _game()
 		"lezeni": _climbing(who)
 		"sezeni": _sitting(t)
+		"rezani": _sawing_row()
 		"prace": _work(t)
 		_: _row(clip, t, who)
 
@@ -115,7 +116,8 @@ func _ladder(base: Vector3, H: float, run: float) -> void:
 		var d := Vector3(0, H, run).normalized()
 		mi.transform = Transform3D(Basis(Vector3.RIGHT, atan2(run, H)), base + Vector3(side, 0, 0) + d * (length + 0.8) * 0.5)
 		add_child(mi)
-	var y := PoseMod.RUNG
+	var step_ := H / Balance.rungs(H)
+	var y := step_
 	while y <= H + 0.01:
 		var rung := CylinderMesh.new()
 		rung.top_radius = 0.022
@@ -127,22 +129,41 @@ func _ladder(base: Vector3, H: float, run: float) -> void:
 		mi.position = base + Vector3(0, y, run * y / H)
 		mi.rotation.z = PI / 2
 		add_child(mi)
-		y += PoseMod.RUNG
+		y += step_
 
 ## --zblizka: z boku vedle sebe, jinak zezadu shora.
 func _climbing(who: String) -> void:
-	var ks := [0.07, 0.2, 0.34, 0.47, 0.6, 0.92]
+	var ks := [0.06, 0.17, 0.3, 0.42, 0.54, 0.66, 0.78, 0.86, 0.94]
 	var side := Snimek.arg("zblizka") != ""
 	for i in ks.size():
-		var base := Vector3(0, 0, (i - 2.5) * 1.5) if side else Vector3((i - 2.5) * 1.15, 0, 0)
+		var base := Vector3(0, 0, (i - 4) * 1.5) if side else Vector3((i - 4) * 1.15, 0, 0)
 		_ladder(base, 3.2, 0.6)
 		var v := _add(who if who != "" else ("player" if i % 2 == 0 else "marta"), base, 0.0, "idle", 0.1)
-		v.climb(ks[i], base, base + Vector3(0, 3.2, 0.6))
+		v.climb(0.0, base + Vector3(0.3, 0, -0.6), base, base + Vector3(0, 3.2, 0.6), base + Vector3(0, 3.2, 1.1), 2.7)
+		v.climb(ks[i], base + Vector3(0.3, 0, -0.6), base, base + Vector3(0, 3.2, 0.6), base + Vector3(0, 3.2, 1.1), 2.7)
 		v.advance(0.5)
 	if side:
 		_look(Vector3(-13.0, 2.2, 0.3), Vector3(0, 1.9, 0.3), 34.0)
 	else:
 		_look(Vector3(5.0, 3.6, -8.0), Vector3(0, 1.6, 0), 34.0)
+
+## Řezání na kozlíku v osmi okamžicích: horní řada z boku, dolní zepředu.
+func _sawing_row() -> void:
+	for i in 8:
+		var row := i / 4
+		var at := Vector3((i % 4 - 1.5) * 1.6, 0, -row * 2.2)
+		var turn := PI / 2 if row == 0 else 0.5
+		var horse := FurnitureModels.create("saw")
+		add_child(horse)
+		horse.position = at
+		horse.rotation.y = turn
+		horse.get_node("Pila").visible = false
+		var v := _add("marta", at + Vector3(0.25, 0, -0.5).rotated(Vector3.UP, turn), turn, "saw", 0.1)
+		v.saw_at(0.5, FurnitureModels.SAW_LOG_Y)
+		for n in 20:
+			v.advance(0.033)
+		v.advance((i % 4) * 0.24)
+	_look(Vector3(0, 2.1, 7.5), Vector3(0, 0.55, -0.9), 36.0)
 
 func _chair(pos: Vector3) -> void:
 	var m := StandardMaterial3D.new()

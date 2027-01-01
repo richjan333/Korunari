@@ -194,6 +194,7 @@ static func remove(s: GameState, item_id: String) -> String:
 	var it: Dictionary = found.item
 	if not is_empty_shelf(it):
 		return "Regál není prázdný."
+	salvage(s, it)
 	found.deck.items.erase(it)
 	for i in range(s.wires.size() - 1, -1, -1): # kabel se vrátí do batohu
 		if s.wires[i].a == item_id or s.wires[i].b == item_id:
@@ -202,6 +203,15 @@ static func remove(s: GameState, item_id: String) -> String:
 	if it.built:
 		s.stock[it.type] = int(s.stock.get(it.type, 0)) + 1
 	return ""
+
+## Klády a prkna od kozlíku se při bourání neztratí: jdou do batohu.
+static func salvage(s: GameState, it: Dictionary) -> void:
+	for good: String in Work.PILE_KEYS:
+		var n := int(it.data.get(Work.PILE_KEYS[good], 0))
+		if it.type == "saw" and n > 0:
+			s.add(good, n)
+			it.data.erase(Work.PILE_KEYS[good])
+			Hra.bag_changed.emit()
 
 static func is_empty_shelf(it: Dictionary) -> bool:
 	var goods: Dictionary = it.data.get("goods", {})

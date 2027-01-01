@@ -210,4 +210,4 @@ static func _share(batteries: Array[Dictionary], amount: float, dt: float, sign_
 static func goal(s: GameState) -> Dictionary:
 	if unlocked(s) or s.count("dynamo") <= 0:
 		return {}
-	return {"order": 112, "title": "Vodní kolo", "text": "Postav u potoka vodní kolo: dynamo, 4 prkna a 3 hřebíky.", "at": wheel_pos()}
+	return {"order": 112, "title": "Vodní kolo", "text": "Postav u potoka vodní kolo: alternátor, 4 prkna a 3 hřebíky.", "at": wheel_pos()}

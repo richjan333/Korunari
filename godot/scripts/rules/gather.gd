@@ -26,7 +26,7 @@ const SITES := {
 	"potok_osivo": {"label": "Najít náhradní osivo", "at": "potok", "day": 3, "every": 1},
 	"potok_voda": {"label": "Nabrat vodu", "at": "potok", "day": 3, "every": -1},
 	"sud": {"label": "Vzít sud a vědro", "at": "potok", "day": 4, "every": 0},
-	"dynamo": {"label": "Sebrat dynamo a kabel", "day": 4, "every": 0, "needs": "sud"},
+	"dynamo": {"label": "Vymontovat alternátor a vzít kabel", "at": "dodavka", "day": 4, "every": 0},
 	"dodavka": {"label": "Rozebrat dodávku", "day": 2, "every": 0, "needs": "kolo"},
 	"kulna": {"label": "Prohledat kůlnu", "day": 5, "every": 0},
 	"plot": {"label": "Prohledat rezavý plot", "day": 3, "every": 1, "cost": 6, "keep": 20},
@@ -238,7 +238,8 @@ static func actions(s: GameState) -> Array[GameAction]:
 		ids.append("junk:%d" % i)
 	for site: String in ids:
 		var at := site_pos(s, site)
-		if me.distance_to(_flat(at)) > Balance.REACH:
+		var far := me.distance_to(_flat(at)) if site.begins_with("junk:") else WorldMap.site_distance(SITES[site].get("at", site), me)
+		if far > Balance.REACH:
 			continue
 		var a := available(s, site)
 		if not a.visible:
@@ -265,7 +266,7 @@ static func goal(s: GameState) -> Dictionary:
 	if available(s, "kulna").ok:
 		return {"order": 111, "title": "Výprava", "text": "Prohledej kůlnu.", "at": site_pos(s, "kulna")}
 	if available(s, "dynamo").ok:
-		return {"order": 112, "title": "Elektřina", "text": "Seber dynamo u potoka.", "at": site_pos(s, "dynamo")}
+		return {"order": 112, "title": "Elektřina", "text": "V dodávce za potokem je alternátor. Vymontuj ho.", "at": site_pos(s, "dynamo")}
 	if available(s, "dodavka").ok:
 		return {"order": 114, "title": "Součástky", "text": "Rozeber dodávku.", "at": site_pos(s, "dodavka")}
 	return {"order": 130, "title": "Osada", "text": "Rozšiř osadu.", "at": Day.deck_center(s.deck("p1"))}

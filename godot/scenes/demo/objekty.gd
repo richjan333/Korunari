@@ -94,7 +94,7 @@ func _camera(s: GameState, view: String) -> void:
 		"obchodnik": [Vector3(2.6, 2.2, 9.4), Vector3(0.0, 0.7, 5.7), 42.0],
 		"majak": [Vector3(4.6, 7.4, 5.0), Vector3(-1.6, 5.2, -2.4), 50.0],
 		"radio": [radio + in_radio.rotated(Vector3.UP, 0.35) * 1.15 + Vector3(0, 1.15, 0), radio + Vector3(0, 0.5, 0), 46.0],
-		"osetrovna": [inf + Vector3(1.0, 1.75, 1.55).rotated(Vector3.UP, ExtrasProps.free_side(s, inf) * PI / 2.0), inf + Vector3(0, 0.55, 0), 52.0],
+		"osetrovna": [inf + Vector3(1.0, 1.75, 1.55).rotated(Vector3.UP, ExtrasProps.free_side(s, "p1", inf) * PI / 2.0), inf + Vector3(0, 0.55, 0), 52.0],
 		"noc": [Vector3(10.6, 2.2, 10.6), Vector3(5.6, 1.1, 3.2), 56.0],
 		"antena": [Vector3(-1.4, 6.6, 6.2), Vector3(-4.6, 6.0, 2.2), 46.0],
 		"balik": [StoryRadio.DROP + Vector3(0.1, 1.8, 3.0), StoryRadio.DROP + Vector3(0, 1.1, 0), 46.0],

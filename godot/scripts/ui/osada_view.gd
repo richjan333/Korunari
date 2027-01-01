@@ -82,7 +82,7 @@ func _fill_stock() -> void:
 		for i in shelves.size():
 			cols.append(shelves[i].item.data.get("goods", {}))
 			var d: Dictionary = shelves[i].deck
-			names.append("Regál %d · %s" % [i + 1, "dílna" if d.id == "p1" else "plošina %d" % (s.decks.find(d) + 1)])
+			names.append("Regál %d · %s" % [i + 1, EditorLib.deck_name(s, d.id)])
 	var width := 130.0 if cols.size() <= 3 else 110.0
 	var grid := GridContainer.new()
 	grid.columns = cols.size() + 2

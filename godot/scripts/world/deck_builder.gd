@@ -272,7 +272,7 @@ static func _ladder(b: StavbyMesh, a: Vector3, e: Vector3) -> void:
 	for s: float in [-1.0, 1.0]:
 		var col := b.tint(0.15)
 		b.tube("wood", PackedVector3Array([a + side * s * 1.06, a.lerp(top, 0.5) + side * s, top + side * s * 0.96]), 0.042, 0.034, 9, col, true, "endgrain")
-	var count := maxi(3, roundi((e.y - a.y) / 0.28))
+	var count := Balance.rungs(e.y - a.y)
 	for i in range(1, count + 3):
 		var p := a.lerp(e, float(i) / count)
 		if p.y > top.y - 0.1:

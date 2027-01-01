@@ -87,21 +87,22 @@ static func cauldron_hot(d: Dictionary, it: Dictionary) -> bool:
 static func build_hearth(s: GameState) -> void:
 	if s.flags.has("ohniste"):
 		return
-	var spot := spot_for(s, "p1", "fire", Vector2(s.player.pos.x, s.player.pos.z))
+	var deck: String = s.player.deck
+	var spot := spot_for(s, deck, "fire", Vector2(s.player.pos.x, s.player.pos.z))
 	if spot.is_empty() or not s.pay(HEARTH_COST):
 		return
-	var id := Furniture.place(s, "p1", "fire", spot.cell, spot.rot)
+	var id := Furniture.place(s, deck, "fire", spot.cell, spot.rot)
 	var hearth := s.find_item(id)
 	hearth.item.data.fuel = 1.0
 	s.flags["ohniste"] = true
 	s.flags["fire_built"] = true # další ohniště z fronty už za plnou cenu
 	s.flags["cauldron_built"] = true
 	var c := GameState.item_center(hearth.deck, hearth.item)
-	var pot := spot_for(s, "p1", "cauldron", Vector2(c.x, c.z))
+	var pot := spot_for(s, deck, "cauldron", Vector2(c.x, c.z))
 	if pot.is_empty():
 		s.stock["cauldron"] = int(s.stock.get("cauldron", 0)) + 1
 	else:
-		Furniture.place(s, "p1", "cauldron", pot.cell, pot.rot)
+		Furniture.place(s, deck, "cauldron", pot.cell, pot.rot)
 	Hra.bag_changed.emit()
 	Hra.decks_changed.emit()
 	Hra.toast.emit("Oheň hoří. K ohništi patří i kotlík.")
@@ -142,11 +143,11 @@ static func actions(s: GameState) -> Array[GameAction]:
 	var out: Array[GameAction] = []
 	if s.phase == "sleep":
 		return out
-	if s.player.deck == "p1" and not s.flags.has("ohniste"):
+	if not s.deck(s.player.deck).is_empty() and not s.flags.has("ohniste"):
 		var reason := Survival.lack(s, HEARTH_COST)
-		var spot := spot_for(s, "p1", "fire", Vector2(s.player.pos.x, s.player.pos.z))
+		var spot := spot_for(s, s.player.deck, "fire", Vector2(s.player.pos.x, s.player.pos.z))
 		if reason == "" and spot.is_empty():
-			reason = "Na dílně není místo."
+			reason = "Na téhle plošině není místo."
 		out.append(GameAction.make("hearth", "Postavit ohniště", s.player.pos, func(st: GameState) -> void: Fire.build_hearth(st), Balance.HEARTH_TIME, reason, 38, "build"))
 	for type: String in ["fire", "cauldron"]:
 		for e in near_items(s, type):

@@ -41,6 +41,8 @@ func _reset() -> void:
 	velocity = Vector2.ZERO
 	_drag = false
 	view.sleep(false)
+	if Hra.s.player.deck == "" and not Nav.can_stand(Hra.s, "", Vector2(Hra.s.player.pos.x, Hra.s.player.pos.z)): # stará hra uložená uvnitř vraku
+		Hra.s.player.pos = Nav._v3(Hra.s, "", Nav._free_point(Hra.s, "", Vector2(Hra.s.player.pos.x, Hra.s.player.pos.z)))
 	view.hold("")
 	view.play("idle")
 	view.place(Hra.s.player.pos, Hra.s.player.yaw)
@@ -136,9 +138,10 @@ func step(dt: float, dir: Vector2) -> void:
 		var c: Dictionary = p.climb
 		var from: Vector3 = c.from
 		var to: Vector3 = c.end
+		var start: Vector3 = c.get("start", from)
+		var end: Vector3 = c.to
 		var k := Climb.advance(s, dt)
-		view.climb(minf(1.0, k / 0.88), from, to)
-		view.position += ((c.to as Vector3) - to) * smoothstep(0.88, 1.0, k) # odstup od hrany na bezpečné místo
+		view.climb(k, start, from, to, end, float(c.get("time", Balance.CLIMB_TIME)))
 		var high := from if from.y > to.y else to
 		var low := to if from.y > to.y else from
 		p.yaw = atan2(high.x - low.x, high.z - low.z)

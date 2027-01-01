@@ -12,7 +12,7 @@ const BUCKET := 2.0
 ## Kusy, které se obcházet nemusí (nízké drobnosti a sezení).
 const PASSABLE: Array[String] = ["chair", "arcbench", "stool", "footrest", "frame"]
 
-static var _buckets := {}              ## Vector2i -> PackedVector3Array(x, z, poloměr i s tělem)
+static var _buckets := {}              ## Vector2i -> PackedVector3Array(x, z, poloměr i s tělem); kmeny a pevné věci
 static var _tree_circles := PackedVector3Array()
 static var _ground: AStarGrid2D = null
 
@@ -21,9 +21,12 @@ static var _ground: AStarGrid2D = null
 static func _index_trees() -> void:
 	if not _tree_circles.is_empty():
 		return
+	var solid := WorldMap.solid_circles()
 	for t in WorldMap.trees():
-		var pos: Vector2 = t.pos
-		var r: float = float(t.r) + Balance.BODY_RADIUS
+		solid.append(Vector3(t.pos.x, t.pos.y, t.r))
+	for o in solid:
+		var pos := Vector2(o.x, o.y)
+		var r := o.z + Balance.BODY_RADIUS
 		var c := Vector3(pos.x, pos.y, r)
 		_tree_circles.append(c)
 		for x in range(floori((pos.x - r) / BUCKET), floori((pos.x + r) / BUCKET) + 1):

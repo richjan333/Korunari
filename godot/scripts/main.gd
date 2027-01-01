@@ -90,6 +90,8 @@ func _ready() -> void:
 		if Snimek.arg("hrac") != "": # plošina, na které hráč začne
 			s.player.deck = Snimek.arg("hrac")
 			s.player.pos = Nav.mouth_point(s, s.player.deck, s.deck(s.player.deck).link.b)
+		if Snimek.arg("scenka") != "": # --scenka=rezani|lezeni|marta|auto
+			Ukazka.scenka(s, Snimek.arg("scenka"))
 		Hra.start(s)
 		if Snimek.arg("robot") != "": # průchod robotem skutečnou scénou (tools/robot_scene.gd)
 			add_child(load("res://tools/robot_scene.gd").new())

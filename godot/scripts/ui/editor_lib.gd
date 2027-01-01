@@ -12,8 +12,15 @@ static func roles() -> Script:
 static func deck_name(s: GameState, id: String) -> String:
 	if id == "" or id == "ground":
 		return "zem"
-	if id == GameState.workshop().id:
-		return "dílna"
+	# dílna je každá plošina s kozlíkem; než nějaký stojí, je to ta první
+	var shops: Array[String] = []
+	for e in s.items_of("saw"):
+		if not shops.has(e.deck.id):
+			shops.append(e.deck.id)
+	if shops.is_empty():
+		shops.append(GameState.workshop().id)
+	if shops.has(id):
+		return "dílna" if shops.size() == 1 else "dílna %d" % (shops.find(id) + 1)
 	for i in s.decks.size():
 		if s.decks[i].id == id:
 			return "plošina %d" % (i + 1)

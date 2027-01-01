@@ -45,3 +45,33 @@ static func _specs(s: GameState) -> Array[Dictionary]:
 	for t: Dictionary in trees.slice(0, 3):
 		out.append({"tree": t.id, "y": 3.2, "size": Vector2(3.5, 3.5), "anchor": "center", "side": 0, "from": "p1", "kind": ""})
 	return out
+
+## Jedna situace pro kontrolu obrazem: řezání, lezení, čekající Marta, hráč tlačící se do dodávky.
+static func scenka(s: GameState, kind: String) -> void:
+	s.flags["rat_t"] = 1e9
+	s.flags["saw_built"] = true
+	s.clock = s.day_length() * 0.35
+	match kind:
+		"rezani":
+			var spot := Furniture.free_spot(s, "p1", "saw", Vector2(-1.5, -1.5))
+			var id := Furniture.place(s, "p1", "saw", spot.cell, spot.rot)
+			s.find_item(id).item.data["logs"] = 40
+			var p := People.make("marta", Nav.mouth_point(s, "p1", s.deck("p1").link.b), "p1")
+			p.state = "here"
+			s.people.append(p)
+			s.flags["beds_done"] = true
+			s.player.deck = "p1"
+			s.player.pos = Nav.mouth_point(s, "p1", s.deck("p1").link.b)
+		"lezeni":
+			var l: Dictionary = s.deck("p1").link
+			s.player.pos = l.a
+			s.player.pose = "climb"
+			s.player.climb = {"start": l.a, "from": l.a, "end": l.b, "to": Nav.mouth_point(s, "p1", l.b), "deck": "p1", "t": 0.0, "time": float(Snimek.arg("doba", "12"))}
+		"marta":
+			var p := People.make("marta", People.ladder_foot(s), "")
+			p.state = "waiting"
+			s.people.append(p)
+			s.player.pos = (p.pos as Vector3) + Vector3(1.0, 0, 1.3)
+		"auto":
+			var q := Nav._free_point(s, "", (WorldMap.SITES.dodavka as Vector2) + Vector2(-1.5, 1.2))
+			s.player.pos = Vector3(q.x, 0, q.y)

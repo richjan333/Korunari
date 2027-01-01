@@ -6,9 +6,24 @@ const BUILD_TIME := 3.0
 const SAW_TIME := 3.0
 const NEAR := 1.8
 
+## Kozlík, u kterého Marta pracuje: kozlíků může být víc. Přednost má dosažitelný, kde leží klády, pak nejbližší.
 static func get_saw(s: GameState) -> Dictionary:
 	var all := s.items_of("saw")
-	return {} if all.is_empty() else all[0]
+	if all.size() < 2:
+		return {} if all.is_empty() else all[0]
+	var p := s.person("marta")
+	if p.is_empty():
+		return all[0]
+	var best := {}
+	var best_d := INF
+	for f in all:
+		var d := (p.pos as Vector3).distance_to(GameState.item_center(f.deck, f.item))
+		d += 0.0 if int(f.item.data.get("logs", 0)) > 0 else 100.0
+		d += 0.0 if f.deck.id == p.deck or Nav.reachable(s, p.deck, f.deck.id) else 1000.0
+		if d < best_d:
+			best_d = d
+			best = f
+	return best
 
 static func smoke(s: GameState) -> bool:
 	return s.items_of("fire").any(func(f: Dictionary) -> bool: return float(f.item.data.get("fuel", 0.0)) > 0.0)
@@ -29,6 +44,7 @@ static func tick(s: GameState, dt: float) -> void:
 				Hra.bubble.emit("marta", PeopleLines.MARTA_ARRIVE)
 		"waiting":
 			p.pose = "idle"
+			People.face(p, s.player.pos)
 		"left":
 			if s.phase == "day" and s.day >= int(s.flags.get("marta_return", 0)):
 				p.state = "coming"
@@ -78,8 +94,8 @@ static func _saw(s: GameState, p: Dictionary, dt: float) -> void:
 		return
 	if People.walk_to(s, p, j.deck, j.pos, dt) != "there":
 		return
-	People.face(p, GameState.item_center(f.deck, f.item))
-	p.pose = "chop"
+	_face_log(p, f)
+	p.pose = "saw"
 	j.t += dt
 	if j.t >= SAW_TIME - 0.0001:
 		j.t -= SAW_TIME
@@ -87,6 +103,16 @@ static func _saw(s: GameState, p: Dictionary, dt: float) -> void:
 			_store_planks(s, f.item, p.deck, 2)
 		if not _has_log(s, p.deck):
 			People.end_job(p)
+
+## Čelem kolmo ke kládě (pila jde přes ni); z konce kozlíku aspoň k jeho středu.
+static func _face_log(p: Dictionary, f: Dictionary) -> void:
+	var c := GameState.item_center(f.deck, f.item)
+	var along_x := int(f.item.rot) % 2 == 0
+	var off: float = c.z - p.pos.z if along_x else c.x - p.pos.x
+	if absf(off) < 0.2:
+		People.face(p, c)
+	else:
+		p.yaw = atan2(0.0, off) if along_x else atan2(off, 0.0)
 
 ## Hotová prkna jdou do regálu, jinak na hromádku u kozlíku.
 static func _store_planks(s: GameState, saw: Dictionary, deck: String, n: int) -> void:
@@ -214,8 +240,8 @@ static func talk(s: GameState) -> void:
 		{"label": "Pustit nahoru", "run": func() -> void: let_up(s), "reason": ""},
 		{"label": "Dnes ne", "run": func() -> void: postpone(s), "reason": ""}]})
 
-static func give_logs(s: GameState) -> void:
-	var saw := get_saw(s)
+static func give_logs(s: GameState, id: String) -> void:
+	var saw := s.find_item(id)
 	var n := s.count("klady")
 	if saw.is_empty() or n <= 0:
 		return
@@ -224,8 +250,8 @@ static func give_logs(s: GameState) -> void:
 	Hra.bag_changed.emit()
 	Hra.decks_changed.emit()
 
-static func take_planks(s: GameState) -> void:
-	var saw := get_saw(s)
+static func take_planks(s: GameState, id: String) -> void:
+	var saw := s.find_item(id)
 	var n := 0 if saw.is_empty() else int(saw.item.data.get("planks", 0))
 	if n <= 0:
 		return
@@ -233,6 +259,17 @@ static func take_planks(s: GameState) -> void:
 	s.add("prkna", n)
 	Hra.bag_changed.emit()
 	Hra.decks_changed.emit()
+
+## Kozlík, který má hráč u sebe (nebo ten, u kterého stojí s Martou).
+static func _saw_here(s: GameState, p: Dictionary) -> Dictionary:
+	var best := {}
+	var best_d := NEAR
+	for f in s.items_of("saw"):
+		var d := (s.player.pos as Vector3).distance_to(GameState.item_center(f.deck, f.item))
+		if f.deck.id == s.player.deck and d <= best_d:
+			best_d = d
+			best = f
+	return get_saw(s) if best.is_empty() and People.player_near(s, p.deck, p.pos, NEAR) else best
 
 static func actions(s: GameState) -> Array[GameAction]:
 	var out: Array[GameAction] = []
@@ -242,19 +279,20 @@ static func actions(s: GameState) -> Array[GameAction]:
 	if p.state == "waiting" and People.player_can_talk(s, p):
 		out.append(GameAction.make("marta_talk", "Promluvit s Martou", p.pos,
 			func(st: GameState) -> void: talk(st), 0.0, "", 60, "talk"))
-	var saw := get_saw(s)
-	if p.state != "here" or saw.is_empty():
+	if p.state != "here":
+		return out
+	var saw := _saw_here(s, p)
+	if saw.is_empty():
 		return out
 	var at := GameState.item_center(saw.deck, saw.item)
-	if not (People.player_near(s, saw.deck.id, at, NEAR) or People.player_near(s, p.deck, p.pos, NEAR)):
-		return out
+	var id: String = saw.item.id
 	if s.count("klady") > 0:
 		out.append(GameAction.make("marta_logs", "Dát Martě klády (%d)" % s.count("klady"), at,
-			func(st: GameState) -> void: give_logs(st), 0.0, "", 40))
+			func(st: GameState) -> void: give_logs(st, id), 0.0, "", 40))
 	var planks := int(saw.item.data.get("planks", 0))
 	if planks > 0:
 		out.append(GameAction.make("marta_planks", "Vzít prkna (%d)" % planks, at,
-			func(st: GameState) -> void: take_planks(st), 0.0, "", 41))
+			func(st: GameState) -> void: take_planks(st, id), 0.0, "", 41))
 	return out
 
 static func goal(s: GameState) -> Dictionary:

@@ -43,6 +43,8 @@ func sync(dt: float) -> void:
 			add_child(views[id])
 		_person(s, views[id], p, dt, fresh)
 	_drop(views, seen)
+	if is_inside_tree():
+		_saws()
 	seen = {}
 	for t: Dictionary in s.threats:
 		var id: String = str(t.id)
@@ -76,6 +78,14 @@ func _person(s: GameState, v: CharacterView, p: Dictionary, dt: float, fresh: bo
 	var c := _chase(v, p.get("pos", Vector3.ZERO), p.get("yaw", 0.0), dt, fresh, p.id)
 	var pose: String = p.get("pose", "")
 	var carry: String = p.get("carry", "")
+	var c_: Dictionary = p.get("climb", {})
+	if c_.has("a"):
+		var time := float(c_.time)
+		v.sleep(false)
+		v.hold(carry if CharacterView.HOLDS.has(carry) else "")
+		v.climb(float(c_.t) / time, c_.from, c_.a, c_.b, c_.to, time)
+		_speed[p.id] = 0.0
+		return
 	v.sleep(pose == "sleep")
 	v.place(c[0], c[1])
 	v.hold(carry if CharacterView.HOLDS.has(carry) else "sack")
@@ -88,9 +98,31 @@ func _person(s: GameState, v: CharacterView, p: Dictionary, dt: float, fresh: bo
 				v.play(pose)
 			else:
 				v.sit("zem")
+		"saw":
+			_at_saw(s, v, p)
+			v.play(pose)
+		"climb": # žebřík bez známých konců (stará uložená hra)
+			v.play("idle")
 		_:
 			v.play(pose)
 	v.set_motion(c[2], pose == "carry")
+
+## Vzdálenost a výška klády na nejbližším kozlíku.
+func _at_saw(s: GameState, v: CharacterView, p: Dictionary) -> void:
+	var d := s.deck(p.get("deck", ""))
+	for it: Dictionary in d.get("items", []):
+		if it.type == "saw" and it.built:
+			var to := GameState.item_center(d, it) - (p.pos as Vector3)
+			if to.length() < 1.1:
+				v.saw_at(Vector2(to.x, to.z).dot(Vector2(sin(p.yaw), cos(p.yaw))), FurnitureModels.SAW_LOG_Y)
+
+## Pila položená na kozlíku zmizí, když ji má někdo v ruce.
+func _saws() -> void:
+	for n: Node3D in get_tree().get_nodes_in_group("pila"):
+		var used := false
+		for v: CharacterView in views.values():
+			used = used or (v.sawing() and v.position.distance_to(n.global_position) < 1.2)
+		n.visible = not used
 
 func _chair_near(s: GameState, p: Dictionary) -> bool:
 	var d := s.deck(p.get("deck", ""))

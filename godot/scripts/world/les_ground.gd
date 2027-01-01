@@ -32,7 +32,7 @@ static func half_width(along: float) -> float:
 static func paths() -> Array:
 	var out: Array = [PackedVector2Array(WorldMap.ESCAPE)]
 	var hub := Vector2(-0.2, 2.6)
-	for p: Vector2 in [Vector2(-0.73, 0.4), WorldMap.LOG_PILES[0], WorldMap.LOG_PILES[1], WorldMap.LOG_PILES[2], WorldMap.SITES["potok"], WorldMap.SITES["dynamo"], Vector2(11.5, -1.6)]:
+	for p: Vector2 in [Vector2(-0.73, 0.4), WorldMap.LOG_PILES[0], WorldMap.LOG_PILES[1], WorldMap.LOG_PILES[2], WorldMap.SITES["potok"], WorldMap.SITES["kolo"], Vector2(11.5, -1.6)]:
 		var mid := hub.lerp(p, 0.5) + (p - hub).orthogonal().normalized() * 0.5
 		out.append(PackedVector2Array([hub, mid, p]))
 	return out

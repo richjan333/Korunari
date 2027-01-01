@@ -88,7 +88,7 @@ func test_lezeni_drzi_ruce_a_nohy_na_zebriku() -> void:
 	var from := Vector3.ZERO
 	var to := Vector3(0, 3.2, 0.6)
 	for k in [0.25, 0.4, 0.55, 0.7]:
-		v.climb(k, from, to)
+		v.climb(k, from, from, to, to, Balance.CLIMB_TIME)
 		v.advance(0.1)
 		var found := {}
 		# upravená póza je na kostře jen během úprav

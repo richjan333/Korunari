@@ -3,6 +3,7 @@ class_name FurnitureModels
 ## šířka v x a hloubka v z podle Balance.FURNITURE (rot 0). refresh(node, item) promítne stav kusu.
 
 const SHELF_LEVELS: Array[float] = [0.1, 0.52, 0.94]   ## horní líc polic
+const SAW_LOG_Y := 0.66        ## osa klády na kozlíku
 const TORCH_H := 1.4
 const WATER_MAX := 6.0
 const LAMP_ENERGY := 2.2
@@ -17,7 +18,7 @@ static func create(type: String) -> Node3D:
 	match type:
 		"fire": n.add_child(FireView.create("pit"))
 		"cauldron": _cauldron(b, n)
-		"saw": _saw(b)
+		"saw": _saw(b, n)
 		"cot": _cot(b, n)
 		"bunk": _bunk(b)
 		"shelf": _shelf(b)
@@ -209,15 +210,17 @@ static func _cauldron(b: StavbyMesh, n: Node3D) -> void:
 	b.rod("wood", Vector3(0.05, 0.33, 0.02), Vector3(0.2, 0.55, 0.08), 0.012, Color.WHITE, 7)
 	n.add_child(FireView.create("cauldron"))
 
-static func _saw(b: StavbyMesh) -> void:
+static func _saw(b: StavbyMesh, n: Node3D) -> void:
 	for x: float in [-0.32, 0.32]:
 		for s: float in [-1.0, 1.0]:
 			b.beam("wood", Vector3(x, 0.0, s * 0.2), Vector3(x, 0.74, -s * 0.13), 0.065, 0.055, b.tint(0.25), 0.012)
 		b.rod("iron", Vector3(x - 0.045, 0.46, 0), Vector3(x + 0.045, 0.46, 0), 0.018)
 	b.beam("wood_dark", Vector3(-0.38, 0.22, 0), Vector3(0.38, 0.22, 0), 0.05, 0.07, b.tint(0.1))
 	_log(b, Vector3(-0.46, 0.66, 0), Vector3(0.44, 0.66, 0), 0.095)
-	# rámová pila v řezu
+	# rámová pila v řezu: vlastní uzel, protože ji Marta bere do ruky
 	var x := 0.18
+	var whole := b
+	b = StavbyMesh.new(7)
 	b.box("metal", Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(x, 0.75, 0.03)), Vector3(0.006, 0.05, 0.4), Color.WHITE, 0.001)
 	for i in 20:
 		var z := -0.16 + i * 0.019
@@ -225,6 +228,10 @@ static func _saw(b: StavbyMesh) -> void:
 	var bow := PackedVector3Array([Vector3(x, 0.8, -0.16), Vector3(x, 0.93, -0.12), Vector3(x, 0.95, 0.12), Vector3(x, 0.72, 0.22)])
 	b.tube("wood_dark", bow, 0.016, -1.0, 8)
 	b.rod("wood", Vector3(x, 0.72, 0.21), Vector3(x, 0.65, 0.24), 0.025, Color.WHITE, 8)
+	var tool := _sub(n, "Pila")
+	tool.add_to_group("pila")
+	b.commit(tool)
+	b = whole
 	# uříznutá kolečka a piliny
 	b.rod("bark", Vector3(0.38, 0.0, 0.14), Vector3(0.38, 0.06, 0.14), 0.085, Color.WHITE, 12, -1.0, "endgrain")
 	b.rod("bark", Vector3(-0.4, 0.03, -0.17), Vector3(-0.18, 0.03, -0.19), 0.03, Color.WHITE, 8, -1.0, "endgrain")

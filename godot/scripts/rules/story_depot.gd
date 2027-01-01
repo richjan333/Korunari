@@ -300,6 +300,7 @@ static func build(s: GameState) -> void:
 	var at := infirmary_pos(s)
 	if q.stage != 3 or not Story.has_room(s) or not s.pay(COST):
 		return
+	q["deck"] = Story.home(s)
 	q["pos"] = at
 	q.stage = 4
 	s.flags["osetrovna"] = true
@@ -322,9 +323,9 @@ static func goal(s: GameState) -> Dictionary:
 	if q.stage == 2 and id != "":
 		return Story.make_goal(124, title, "Dones léky: %s." % Story.name_of(id), s.person(id).get("pos", Vector3.ZERO))
 	if q.stage == 3:
-		return Story.make_goal(124, title, ("Postav na dílně ošetřovnu. " + (Survival.lack(s, COST) if Story.has_room(s) else Story.NO_ROOM)).strip_edges(), infirmary_pos(s))
+		return Story.make_goal(124, title, ("Postav na plošině ošetřovnu. " + (Survival.lack(s, COST) if Story.has_room(s) else Story.NO_ROOM)).strip_edges(), infirmary_pos(s))
 	return {}
 
 static func props(s: GameState, out: Array[Dictionary]) -> void:
 	if state(s).stage == 4:
-		out.append(Story.prop("osetrovna", infirmary_pos(s), Story.DECK, patient(s) != ""))
+		out.append(Story.prop("osetrovna", infirmary_pos(s), Story.home(s, "depot"), patient(s) != ""))

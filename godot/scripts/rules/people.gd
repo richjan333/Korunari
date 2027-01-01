@@ -137,7 +137,7 @@ static func _world_sig(s: GameState) -> int:
 		for it: Dictionary in d.items:
 			if it.built:
 				parts.append_array([it.id, it.cell, it.rot])
-	parts.append(Story.boxes(s, Story.DECK))
+		parts.append(Story.boxes(s, d.id))
 	_sig = parts.hash()
 	_sig_time = s.time
 	_sig_state = s.get_instance_id()
@@ -194,12 +194,13 @@ static func _follow(s: GameState, p: Dictionary, dt: float) -> void:
 	while left > 0.00001:
 		var climb: Dictionary = p.get("climb", {})
 		if not climb.is_empty():
-			var use := minf(left, Balance.CLIMB_TIME - float(climb.t))
+			var time := float(climb.get("time", Balance.CLIMB_TIME))
+			var use := minf(left, time - float(climb.t))
 			climb.t += use
 			left -= use
-			p.pos = (climb.from as Vector3).lerp(climb.to, climb.t / Balance.CLIMB_TIME)
-			p.pose = "interact"
-			if climb.t >= Balance.CLIMB_TIME - 0.00001:
+			p.pos = (climb.from as Vector3).lerp(climb.to, climb.t / time)
+			p.pose = "climb"
+			if climb.t >= time - 0.00001:
 				p.pos = climb.to
 				p.deck = climb.deck
 				p.climb = {}
@@ -209,7 +210,14 @@ static func _follow(s: GameState, p: Dictionary, dt: float) -> void:
 		var step: Dictionary = p.path[0]
 		if step.kind == "ladder":
 			face(p, step.pos)
-			p.climb = {"from": p.pos, "to": step.pos, "deck": step.deck, "t": 0.0}
+			p.climb = {"from": p.pos, "to": step.pos, "deck": step.deck, "t": 0.0, "time": Balance.climb_time(step.pos.y - p.pos.y)}
+			# skutečné konce žebříku pro animaci
+			var best := INF
+			for l in Nav.ladders_near(s, p.deck, p.pos, 2.0):
+				var far := (l.to as Vector3).distance_to(step.pos)
+				if l.to_deck == step.deck and far < best:
+					best = far
+					p.climb.merge({"a": l.from, "b": l.end}, true)
 			p.path.pop_front()
 			continue
 		var speed := SPEED if p.carry == "" else SPEED_LOADED
@@ -303,6 +311,7 @@ static func tick(s: GameState, dt: float) -> void:
 			"waiting":
 				if p.id != "marta":
 					p.pose = "idle"
+					face(p, s.player.pos)
 					if s.phase != "day": # za tmy nečeká, zkusí to zítra
 						_leave(s, p, "dusk")
 						s.flags["guest_skip_" + String(p.id)] = s.day + 1
@@ -371,6 +380,8 @@ static func _tick_here(s: GameState, p: Dictionary, dt: float) -> void:
 			_follow(s, p, dt) # dolézt žebřík
 		else:
 			p.pose = "idle"
+			if player_near(s, p.deck, p.pos, 2.2): # kdo nic nedělá, otočí se k hráči
+				face(p, s.player.pos)
 
 # ---------------------------------------------------------------- spánek
 

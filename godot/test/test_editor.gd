@@ -171,7 +171,7 @@ func test_strecha_a_bourani() -> void:
 	ed.set_tool("bourat")
 	_click(ed, Vector3(-1.2, 3.2, -1.0))
 	assert_eq(hud.stack.size(), 1, "dílnu zbourat nejde")
-	assert_eq(ed.message.text, "Dílnu zbourat nejde.")
+	assert_eq(ed.message.text, "První plošinu zbourat nejde, drží žebřík do osady.")
 	_click(ed, at)
 	assert_eq(hud.stack.size(), 2, "ptá se na potvrzení")
 	_key(KEY_ESCAPE)

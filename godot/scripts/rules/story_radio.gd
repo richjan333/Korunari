@@ -50,7 +50,7 @@ static func actions(s: GameState, out: Array[GameAction]) -> void:
 		elif q.pending:
 			out.append(GameAction.make("story_gift", "Vzít balík od sousedů", DROP, func(st: GameState) -> void: StoryRadio.collect(st), 1.0, "", Story.PRIORITY, "gather"))
 	var at := pos(s)
-	if not (Story.at_site(s, at) if q.stage == 0 else Story.near(s, Story.DECK, at)):
+	if not (Story.at_site(s, at) if q.stage == 0 else Story.near(s, Story.home(s, "radio"), at)):
 		return
 	if q.stage == 0:
 		out.append(GameAction.make("story_radio", "Postavit rádio (3 součástky, 2 prkna, 5 m kabelu)", at, func(st: GameState) -> void: StoryRadio.build(st), 2.4, Survival.lack(s, COST) if Story.has_room(s) else Story.NO_ROOM, Story.PRIORITY, "build"))
@@ -62,6 +62,7 @@ static func build(s: GameState) -> void:
 	var at := pos(s)
 	if not open(s) or q.stage != 0 or not Story.has_room(s) or not s.pay(COST):
 		return
+	q["deck"] = Story.home(s)
 	q["pos"] = at
 	q.stage = 1
 	Story.changed()
@@ -149,6 +150,6 @@ static func goal(s: GameState) -> Dictionary:
 static func props(s: GameState, out: Array[Dictionary]) -> void:
 	var q := state(s)
 	if built(s):
-		out.append(Story.prop("radio", pos(s), Story.DECK, StoryVoice.on_air(s)))
+		out.append(Story.prop("radio", pos(s), Story.home(s, "radio"), StoryVoice.on_air(s)))
 	if (q.stage == 3 and s.day == int(q.parcel_day)) or q.pending:
 		out.append(Story.prop("balik", DROP, ""))

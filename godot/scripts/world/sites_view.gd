@@ -3,7 +3,7 @@ extends Node3D
 ## Jen zobrazuje stav: shown(s, místo) říká, jestli je vidět to, co se z místa bere.
 
 ## Místa, která se seberou jednou a zmizí.
-const ONE_TIME: Array[String] = ["kameny", "plachta", "taboriste", "hlina", "dynamo"]
+const ONE_TIME: Array[String] = ["kameny", "plachta", "taboriste", "hlina"]
 const BERRY_DAYS := 2
 const REFRESH := 0.2
 
@@ -34,7 +34,6 @@ func _ready() -> void:
 	_tarp()
 	_camp()
 	_soil()
-	_dynamo()
 	_van()
 	_shed()
 	_fence()
@@ -170,24 +169,6 @@ func _site(id: String, yaw := 0.0) -> Node3D:
 	n.name = id
 	return n
 
-## Natočení velkého objektu, při kterém nejméně zasahuje do kmenů.
-func _best_yaw(id: String, half: Vector2) -> float:
-	var c: Vector2 = WorldMap.SITES[id]
-	var best := 0.0
-	var best_cost := 1e9
-	for i in 16:
-		var yaw := PI * i / 16.0
-		var cost := 0.0
-		for x in [-1.0, -0.6, -0.2, 0.2, 0.6, 1.0]:
-			for z in [-1.0, 0.0, 1.0]:
-				var q := c + Vector2(x * half.x, z * half.y).rotated(-yaw)
-				for t in WorldMap.trees():
-					cost += maxf(0.0, t.r + 0.3 - q.distance_to(t.pos))
-		if cost < best_cost:
-			best_cost = cost
-			best = yaw
-	return best
-
 # --- jednotlivá místa ------------------------------------------------------------------------
 
 func _build_log_piles() -> void:
@@ -278,27 +259,6 @@ func _soil() -> void:
 	_box(loot, Vector3(0.18, 0.24, 0.03), Vector3(0.2, 0.08, 0.095), _rust(), Vector3(0, 0.2, -0.38))
 	_loot["hlina"] = loot
 
-func _dynamo() -> void:
-	var site := _site("dynamo", -0.4)
-	var wood := _wood()
-	for i in 3:
-		_box(site, Vector3(0.9, 0.05, 0.16), Vector3(0, 0.1, (i - 1) * 0.18), wood)
-	for x in [-0.36, 0.36]:
-		_box(site, Vector3(0.1, 0.08, 0.6), Vector3(x, 0.04, 0), wood)
-	var loot := _node(site, Vector3.ZERO)
-	_cyl(loot, 0.2, 0.2, 0.36, Vector3(0, 0.34, 0), _rust(Color(0.75, 0.85, 0.8)), Vector3(0, 0, PI / 2))
-	for x in [-0.2, 0.2]:
-		_cyl(loot, 0.22, 0.22, 0.05, Vector3(x, 0.34, 0), _dark(), Vector3(0, 0, PI / 2))
-	_cyl(loot, 0.03, 0.03, 0.24, Vector3(0.3, 0.34, 0), _mat("ph_rust", Color(1.4, 1.4, 1.4), 2.0, 0.8), Vector3(0, 0, PI / 2))
-	_cyl(loot, 0.11, 0.11, 0.06, Vector3(0.4, 0.34, 0), _dark(), Vector3(0, 0, PI / 2))
-	# smotaný kabel
-	for i in 3:
-		var t := TorusMesh.new()
-		t.inner_radius = 0.13 + i * 0.012
-		t.outer_radius = 0.16 + i * 0.012
-		_mesh(loot, t, Vector3(-0.6, 0.03 + i * 0.028, 0.15), _cloth(Color(0.65, 0.1, 0.06)), Vector3(0, i, 0))
-	_loot["dynamo"] = loot
-
 ## Kolo vraku: pneumatika a rezavý disk, osa podél z.
 func _tyre(parent: Node3D, pos: Vector3, r: float, rot := Vector3(PI / 2, 0, 0)) -> void:
 	var t := TorusMesh.new()
@@ -349,7 +309,7 @@ func _streaks(b: StavbyMesh, x0: float, x1: float, y: float, z: float, count: in
 		b.rod("rust", top, low, _rng.randf_range(0.008, 0.017), b.tint(0.3, Color(0.7, 0.45, 0.3)), 6, 0.001)
 
 func _van() -> void:
-	var van := _site("dodavka", _best_yaw("dodavka", Vector2(2.1, 1.0)))
+	var van := _site("dodavka", WorldMap.solid_yaw("dodavka"))
 	van.rotation.z = 0.035
 	var b := StavbyMesh.new(71)
 	var cream := Color(0.74, 0.68, 0.52)
@@ -399,7 +359,7 @@ func _sheet(parent: Node3D, size: Vector2, pos: Vector3, rot: Vector3, tint := C
 		_cyl(n, 0.028, 0.028, size.y, Vector3(-size.x * 0.5 + (i + 0.5) * size.x / count, 0.004, 0), mat, Vector3(PI / 2, 0, 0), 8)
 
 func _shed() -> void:
-	var shed := _site("kulna", _best_yaw("kulna", Vector2(1.7, 1.4)))
+	var shed := _site("kulna", WorldMap.solid_yaw("kulna"))
 	# stěny z jednotlivých prken, vpředu dveře dokořán
 	for side in 4:
 		var wall := _node(shed, Vector3.ZERO, side * PI / 2.0)
@@ -435,7 +395,7 @@ func _fence() -> void:
 	_rod(fence, Vector3(-1.85, 0.95, -0.03), Vector3(1.85, 0.8, -0.03), 0.028, _rust())
 
 func _cart() -> void:
-	var cart := _site("vozik", 0.9)
+	var cart := _site("vozik", WorldMap.solid_yaw("vozik"))
 	var tray := _node(cart, Vector3(0, 0.46, 0))
 	tray.rotation.z = -0.2
 	var wood := _wood(Color(0.72, 0.6, 0.46))
@@ -450,7 +410,7 @@ func _cart() -> void:
 	_rod(cart, Vector3(-0.2, 0.3, -0.5), Vector3(-0.2, 0.3, 0.55), 0.028, _rust())
 
 func _leanto() -> void:
-	var hut := _site("pristresek", _best_yaw("pristresek", Vector2(1.3, 1.0)))
+	var hut := _site("pristresek", WorldMap.best_yaw("pristresek", Vector2(1.3, 1.0)))
 	var wood := _mat("ph_bark", Color(0.8, 0.72, 0.62), 2.0)
 	_rod(hut, Vector3(-1.2, 0, -0.7), Vector3(-1.2, 1.55, -0.7), 0.07, wood)
 	_rod(hut, Vector3(1.2, 0, -0.7), Vector3(1.05, 0.7, -0.6), 0.07, wood)
@@ -512,7 +472,7 @@ func _stand() -> void:
 		_rod(stand, Vector3(-0.24, 2.6 * t, 1.4 - 0.68 * t), Vector3(0.24, 2.6 * t, 1.4 - 0.68 * t), 0.025, wood)
 
 func _trough() -> void:
-	var site := _site("koryto", 0.6)
+	var site := _site("koryto", WorldMap.solid_yaw("koryto"))
 	var wood := _wood(Color(0.66, 0.54, 0.4))
 	_box(site, Vector3(1.7, 0.06, 0.5), Vector3(0, 0.34, 0), wood)
 	for z in [-0.27, 0.27]:
@@ -529,7 +489,7 @@ func _trough() -> void:
 		_rod(site, p - d, p + d, 0.008, hay)
 
 func _bus() -> void:
-	var bus := _site("autobus", _best_yaw("autobus", Vector2(2.6, 1.15)))
+	var bus := _site("autobus", WorldMap.solid_yaw("autobus"))
 	bus.rotation.z = -0.03
 	bus.scale = Vector3(0.76, 0.92, 0.95)   # krátký vesnický autobus, ať se vejde mezi kmeny
 	var b := StavbyMesh.new(72)

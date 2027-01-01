@@ -358,7 +358,11 @@ func deck_of(at: Vector3) -> String:
 	return best
 
 func ground(site: String) -> Vector3:
-	var p: Vector2 = WorldMap.SITES[site]
+	return beside(Gather.site_pos(s, site) if Gather.SITES.has(site) else Story.ground(WorldMap.SITES[site]))
+
+## K pevné věci (auto, kůlna) se chodí k jejímu kraji, ne doprostřed.
+func beside(at: Vector3) -> Vector3:
+	var p := Nav._free_point(s, "", Vector2(at.x, at.z))
 	return Vector3(p.x, 0, p.y)
 
 func go_home() -> bool:
@@ -433,7 +437,7 @@ func produce(k: String, n: int, depth := 0) -> bool:
 	return have(k) >= n
 
 func visit(site: String) -> bool:
-	if not await walk("", Gather.site_pos(s, site), 0.5):
+	if not await walk("", beside(Gather.site_pos(s, site)), 0.5):
 		return false
 	var why := await act("site:" + site, "výpravy")
 	if why != "" and Gather.available(s, site).ok:
@@ -1171,9 +1175,10 @@ func _electricity() -> bool:
 
 ## Nejbližší dostupné místo na dílně v dosahu stavby.
 func go_prop(pos: Vector3) -> bool:
-	var d := s.deck("p1")
+	var deck := deck_of(pos)
+	var d := s.deck(deck)
 	var free := Nav.free_cells(d, Nav.boxes(s, d))
-	var from := Nav.mouth_point(s, "p1", d.link.b)
+	var from := Nav.mouth_point(s, deck, d.link.b)
 	var reach := Nav.flood(free, Vector2i(((Vector2(from.x, from.z) - d.rect.position) / Balance.CELL).floor()))
 	var best := Vector3.INF
 	for c: Vector2i in reach:
@@ -1184,7 +1189,7 @@ func go_prop(pos: Vector3) -> bool:
 	if best == Vector3.INF or flat(best, pos) > Balance.REACH:
 		problem("ke stavbě z příběhu na %s se nedá dostat" % _v(pos))
 		return false
-	return await walk("p1", best, 0.1)
+	return await walk(deck, best, 0.1)
 
 ## Jako hráč v editoru: uvolní na dílně místo pro stavbu z příběhu.
 func make_room() -> bool:

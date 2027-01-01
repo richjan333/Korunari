@@ -3,7 +3,6 @@ extends SkeletonModifier3D
 ## Úpravy nad přehrávaným klipem: dýchání a držení těla, pohled hlavy, ruce na předmětu, sevření prstů a lezení po žebříku.
 ## Vše v prostoru kostry (= prostor modelu: +z vpřed, +x vlevo, y nahoru).
 
-const RUNG := 0.3            ## rozteč příček ve světě (m)
 const LADDER_GAP := 0.33     ## vzdálenost roviny žebříku před postavou (jednotky modelu)
 
 var rig: Dictionary
@@ -17,6 +16,9 @@ var cradle := false                  ## náruč bez předmětu (nese něco)
 var climb_w := 0.0
 var climb_y := 0.0                   ## výška chodidel nad patou žebříku (jednotky modelu)
 var climb_slope := 0.19
+var climb_rung := 0.4                ## rozteč příček (jednotky modelu)
+var saw_d := 0.58                    ## osa klády před postavou a její výška (jednotky modelu)
+var saw_h := 0.77
 var climb_top := 10.0                ## výška horního konce (jednotky modelu)
 var still_w := 1.0                   ## 0 při chůzi a zvláštních klipech
 var swinging := false         ## právě běží úder
@@ -155,6 +157,7 @@ func _hands(sk: Skeleton3D, delta: float, grip: Array) -> void:
 			_ik(sk, "upperarm_r", "lowerarm_r", "hand_r", Vector3(-0.23 * k, 1.47 * k + up, 0.27 * k), Vector3(-0.9, -0.7, 0.1), w)
 			_hand(sk, "r", Vector3(0.45, 0.85, 0.1), Vector3(0, -0.15, 1), w)
 			grip[1] = 0.6 * w
+		"saw": _saw(sk, w, grip)
 		"lantern":
 			_ik(sk, "upperarm_r", "lowerarm_r", "hand_r", Vector3(-0.27 * k, 1.02 * k + up, 0.27 * k), Vector3(-0.8, -0.7, -0.4), w)
 			_hand(sk, "r", Vector3(0.15, -0.1, 1), Vector3(0, -1, -0.1), w)
@@ -164,6 +167,39 @@ func _hands(sk: Skeleton3D, delta: float, grip: Array) -> void:
 			grip[1] = 0.95 * w
 		_:
 			grip[1] = w
+
+## Řezání: nakročený postoj, trup nad kládou, pravá táhne pilu tam a zpět, levá kládu drží.
+func _saw(sk: Skeleton3D, w: float, grip: Array) -> void:
+	var c := _stroke()
+	var pelvis := _b("pelvis")
+	var rest: Vector3 = rig.head[0]
+	var parent := sk.get_bone_global_pose(sk.get_bone_parent(pelvis))
+	sk.set_bone_pose_position(pelvis, parent.affine_inverse() * _at(sk, pelvis).lerp(Vector3(0, rest.y - 0.07, rest.z - 0.08 + c * 0.35), w))
+	_rot(sk, "spine_01", Vector3((0.26 + c * 0.5) * w, 0, 0))
+	_rot(sk, "spine_02", Vector3((0.16 + c * 0.5) * w, 0.9 * c * w, 0))
+	_rot(sk, "spine_03", Vector3(0.1 * w, 1.1 * c * w, 0))
+	_rot(sk, "head", Vector3(0.12 * w, -1.6 * c * w, 0))
+	for f in [["l", 0.14, 0.17], ["r", -0.16, -0.3]]:
+		var side: String = f[0]
+		var ankle: float = (rig.head[PeopleAnim.NAMES.find("foot_" + side)] as Vector3).y
+		_ik(sk, "thigh_" + side, "calf_" + side, "foot_" + side, Vector3(f[1], ankle, f[2]), Vector3(float(f[1]) * 1.5, 0, 1), w)
+		_foot_flat(sk, side, w, 0.0)
+	var at := _saw_center()
+	_ik(sk, "upperarm_r", "lowerarm_r", "hand_r", at + Vector3(0.0, 0.05, -SAW_HANDLE - 0.06), Vector3(-0.7, 0.1, -1), w)
+	_hand(sk, "r", Vector3(0.05, -0.15, 1), Vector3(0, -1, -0.15), w)
+	_ik(sk, "upperarm_l", "lowerarm_l", "hand_l", Vector3(0.21, saw_h + 0.16, saw_d - 0.07), Vector3(0.8, 0.2, -0.6), w)
+	_hand(sk, "l", Vector3(-0.1, -0.3, 1), Vector3(1, 0, 0), w)
+	grip[0] = 0.45 * w
+	grip[1] = 0.95 * w
+
+const SAW_HANDLE := 0.37            ## držadlo pily od jejího středu (jednotky modelu)
+
+## Tah pily: posun vpřed a vzad, na krajích chvilku postojí.
+func _stroke() -> float:
+	return 0.115 * sin(_clock * 6.4 + 0.25 * sin(_clock * 12.8))
+
+func _saw_center() -> Vector3:
+	return Vector3(-0.05, saw_h + 0.075, saw_d + 0.03 + _stroke())
 
 func _place_item(sk: Skeleton3D) -> void:
 	if item_node == null:
@@ -179,6 +215,8 @@ func _place_item(sk: Skeleton3D) -> void:
 			item_node.transform = Transform3D(Basis(Vector3.BACK, 0.03), Vector3(0, 1.02 * k + up, 0.34 * k))
 		"sack":
 			item_node.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.1 * k + up, 0.3 * k))
+		"saw":
+			item_node.transform = Transform3D(Basis(Vector3.RIGHT, 0.06 + _stroke() * 0.3), _saw_center())
 		"log":
 			item_node.transform = Transform3D(Basis(Vector3.RIGHT, 0.06) * Basis(Vector3.UP, 0.05), Vector3(-0.21 * k, 1.55 * k + up, 0.03))
 		_:
@@ -200,10 +238,10 @@ func _place_item(sk: Skeleton3D) -> void:
 				var side := axis.cross(mid).normalized()
 				item_node.transform = Transform3D(Basis(side, axis, side.cross(axis)), at)
 
-## Ruce a nohy střídavě přehmatávají po příčkách; chodidla stojí na rozteči RUNG.
+## Ruce a nohy střídavě přehmatávají po příčkách; chodidla stojí na skutečných příčkách.
 func _climb(sk: Skeleton3D, grip: Array) -> void:
 	var w := smoothstep(0.0, 1.0, climb_w)
-	var h := RUNG / CharacterView.SCALE
+	var h := climb_rung
 	var Y := climb_y
 	var fi := (Y + h * 0.05) / (2.0 * h)
 	var slope := climb_slope
@@ -235,10 +273,10 @@ func _climb(sk: Skeleton3D, grip: Array) -> void:
 		grip[int(s[4])] = lh.z * w
 
 ## Chodidlo vodorovně, špičkou mírně dolů.
-func _foot_flat(sk: Skeleton3D, side: String, w: float) -> void:
+func _foot_flat(sk: Skeleton3D, side: String, w: float, tip := 0.12) -> void:
 	var i := PeopleAnim.NAMES.find("foot_" + side)
 	var bone: int = rig.bone[i]
-	var want: Quaternion = Quaternion(Vector3.RIGHT, 0.12) * (rig.AW[i] as Quaternion)
+	var want: Quaternion = Quaternion(Vector3.RIGHT, tip) * (rig.AW[i] as Quaternion)
 	var g := sk.get_bone_global_pose(bone).basis.get_rotation_quaternion()
 	var p := sk.get_bone_global_pose(sk.get_bone_parent(bone)).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(bone, (p.inverse() * g.slerp(want.normalized(), w)).normalized())
