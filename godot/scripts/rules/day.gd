@@ -96,11 +96,7 @@ static func player_cot(s: GameState) -> Dictionary:
 ## Bez postele se spí na dílně.
 static func bed_covered(s: GameState) -> bool:
 	var cot := player_cot(s)
-	return covered(s, s.deck("p1") if cot.is_empty() else cot.deck)
-
-## TODO: nahradit za Decks.covered (plošina nahoře funguje taky jako střecha).
-static func covered(_s: GameState, d: Dictionary) -> bool:
-	return not d.is_empty() and d.roof
+	return s.deck("p1").roof if cot.is_empty() else Decks.covered(s, cot.deck.id, cot.item)
 
 static func deck_center(d: Dictionary) -> Vector3:
 	var c: Vector2 = (d.rect as Rect2).get_center()
@@ -132,7 +128,7 @@ static func build_roof(s: GameState) -> void:
 	var d := s.deck("p1")
 	if d.is_empty() or d.roof or not s.pay(ROOF_COST):
 		return
-	d.roof = true
+	Decks.set_roof(s, "p1")
 	Hra.bag_changed.emit()
 	Hra.decks_changed.emit()
 

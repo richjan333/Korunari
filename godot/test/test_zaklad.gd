@@ -12,7 +12,7 @@ func test_plateni_vse_nebo_nic() -> void:
 	s.add("prkna", 2)
 	assert_false(s.pay({"prkna": 2, "klady": 1}))
 	assert_eq(s.count("prkna"), 2)
-	assert_eq(GameState.missing_text(s.missing({"prkna": 3})), "Chybí prkna 1 ks")
+	assert_eq(GameState.missing_text(s.missing({"prkna": 3})), "Chybí 1 prkno")
 
 func test_stromy_nejsou_v_cestach() -> void:
 	var n := WorldMap.trees().size()

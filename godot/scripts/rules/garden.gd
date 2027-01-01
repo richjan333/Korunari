@@ -43,7 +43,7 @@ static func fill_collectors(s: GameState) -> int:
 	var got := 0
 	for e in s.items_of("collector"):
 		var before: int = e.item.data.water
-		e.item.data.water = mini(WATER_MAX, before + (RAIN_ROOF if Day.covered(s, e.deck) else RAIN_OPEN))
+		e.item.data.water = mini(WATER_MAX, before + (RAIN_ROOF if Decks.covered(s, e.deck.id, e.item) else RAIN_OPEN))
 		got += int(e.item.data.water) - before
 	return got
 

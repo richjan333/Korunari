@@ -82,13 +82,13 @@ func missing(cost: Dictionary) -> Dictionary:
 			out[k] = int(cost[k]) - count(k)
 	return out
 
-## "Chybí 2 prkna, 1 kláda" nebo "".
+## „Chybí 2 prkna, 1 kláda“ nebo "".
 static func missing_text(m: Dictionary) -> String:
 	if m.is_empty():
 		return ""
 	var parts: Array[String] = []
 	for k: String in m:
-		parts.append("%s %d %s" % [Balance.GOODS[k][0].to_lower(), m[k], Balance.GOODS[k][1]])
+		parts.append(Survival.amount(k, m[k]))
 	return "Chybí " + ", ".join(parts)
 
 ## Jeden kus vybavení i s plošinou: {deck, item} nebo {}.
