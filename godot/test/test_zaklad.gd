@@ -28,3 +28,10 @@ func test_hrac_se_zastavi_o_kmen_a_okraj() -> void:
 	var r := Nav.move(s, "", Vector3(-2.73, 0, -1.5), Vector2(0, -1))
 	assert_gt(Vector2(r.pos.x, r.pos.z).distance_to(WorldMap.MAIN_TREE), 0.8)
 	assert_false(Nav.can_stand(s, "p1", Vector2(0, 0)))
+
+func test_ohniste_se_vejde_na_dilnu() -> void:
+	var s := GameState.fresh()
+	var spot := Furniture.free_spot(s, "p1", "fire")
+	assert_false(spot.is_empty())
+	assert_ne(Furniture.place(s, "p1", "fire", spot.cell, spot.rot), "")
+	assert_ne(Furniture.why_not(s, "p1", "fire", spot.cell, spot.rot), "")
