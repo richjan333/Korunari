@@ -1247,6 +1247,9 @@ func _radio() -> bool:
 			await go_prop(StoryRadio.pos(s))
 			return await _report(await act("story_radio", "příběh"), "rádio")
 		1, 3:
+			# dohoda se platí z batohu: nejdřív ji vzít z regálu, jinak by volal pořád dokola
+			if int(q.stage) == 3 and not await fetch_all(StoryRadio.PACTS.food.cost) and not await fetch_all(StoryRadio.PACTS.tools.cost):
+				return false
 			await go_prop(radio)
 			return await _report(await act("story_call", "příběh"), "volání")
 		2:
