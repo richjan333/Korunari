@@ -199,6 +199,8 @@ static func _day2_goal(s: GameState, shop: Vector3) -> Dictionary:
 		var text := "Postele: Marta je vyrobí ze 4 prken."
 		if Survival.total(s, "prkna") < BED_PLANKS:
 			text = "Na postele jsou potřeba 4 prkna."
+		if s.flags.get("beds_done", false): # Marta už postele vyrobila: další si hráč objedná sám
+			text = "Postel máš ve skladu: postav ji přes Stavění (B)." if int(s.stock.get("cot", 0)) > 0 else "Nemáš postel: objednej ji přes Stavění (B)."
 		return _g(66, "Postel", text, shop)
 	return {}
 

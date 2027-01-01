@@ -21,7 +21,7 @@ static func open(s: GameState) -> bool:
 	return StoryBeacon.done(s)
 
 static func pos(s: GameState) -> Vector3:
-	return state(s).get("pos", Story.spot(s, RADIO_NEAR))
+	return state(s).pos if state(s).has("pos") else Story.spot(s, RADIO_NEAR)
 
 static func built(s: GameState) -> bool:
 	return int(state(s).stage) >= 1
@@ -50,17 +50,17 @@ static func actions(s: GameState, out: Array[GameAction]) -> void:
 		elif q.pending:
 			out.append(GameAction.make("story_gift", "Vzít balík od sousedů", DROP, func(st: GameState) -> void: StoryRadio.collect(st), 1.0, "", Story.PRIORITY, "gather"))
 	var at := pos(s)
-	if not Story.near(s, Story.DECK, at):
+	if not (Story.at_site(s, at) if q.stage == 0 else Story.near(s, Story.DECK, at)):
 		return
 	if q.stage == 0:
-		out.append(GameAction.make("story_radio", "Postavit rádio (3 součástky, 2 prkna, 5 m kabelu)", at, func(st: GameState) -> void: StoryRadio.build(st), 2.4, Survival.lack(s, COST), Story.PRIORITY, "build"))
+		out.append(GameAction.make("story_radio", "Postavit rádio (3 součástky, 2 prkna, 5 m kabelu)", at, func(st: GameState) -> void: StoryRadio.build(st), 2.4, Survival.lack(s, COST) if Story.has_room(s) else Story.NO_ROOM, Story.PRIORITY, "build"))
 	elif q.stage == 1 or (q.stage == 3 and s.day > int(q.parcel_day)):
 		out.append(GameAction.make("story_call", "Zavolat Liborovi", at, func(st: GameState) -> void: StoryRadio.call_libor(st), 0.0, "", Story.PRIORITY))
 
 static func build(s: GameState) -> void:
 	var q := state(s)
 	var at := pos(s)
-	if not open(s) or q.stage != 0 or not s.pay(COST):
+	if not open(s) or q.stage != 0 or not Story.has_room(s) or not s.pay(COST):
 		return
 	q["pos"] = at
 	q.stage = 1
@@ -136,7 +136,7 @@ static func goal(s: GameState) -> Dictionary:
 		return {}
 	var title := "Pětka z autobusu"
 	match int(q.stage):
-		0: return Story.make_goal(122, title, ("Postav na dílně rádio. " + Survival.lack(s, COST)).strip_edges(), pos(s))
+		0: return Story.make_goal(122, title, ("Postav na dílně rádio. " + (Survival.lack(s, COST) if Story.has_room(s) else Story.NO_ROOM)).strip_edges(), pos(s))
 		1: return Story.make_goal(122, title, "Zavolej tomu, kdo se podepsal „L.“", pos(s))
 		2: return Story.make_goal(122, title, ("Dones k cestě 6 jídel a plachtu. " + _why_parcel(s)).strip_edges(), DROP)
 		3:

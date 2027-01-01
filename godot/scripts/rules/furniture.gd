@@ -41,6 +41,11 @@ static func why_not(s: GameState, deck_id: String, type: String, cell: Vector2i,
 			for c in cells(it.type, it.cell, it.rot):
 				if mine.has(c):
 					return "Tady už něco stojí."
+	var props := Story.boxes(s, deck_id)
+	for c in mine:
+		var mid: Vector2 = d.rect.position + (Vector2(c) + Vector2(0.5, 0.5)) * Balance.CELL
+		if props.any(func(r: Rect2) -> bool: return r.has_point(mid)):
+			return "Tady stojí stavba z příběhu."
 	var links := Decks.links_at(s, deck_id)
 	for l in links:
 		var reserved := reserved_cells(d, l)
@@ -48,11 +53,46 @@ static func why_not(s: GameState, deck_id: String, type: String, cell: Vector2i,
 			if reserved.has(c):
 				return "Tady ústí žebřík." if l.kind == "ladder" else "Tady ústí lávka."
 	var piece := {"id": "?", "type": type, "cell": cell, "rot": rot}
-	var before := violations(d, others, links)
-	for key: String in violations(d, others + [piece], links):
+	var before := violations(d, others, links, props)
+	for key: String in violations(d, others + [piece], links, props):
 		if not before.has(key):
 			return BLOCKED
+	if _traps(s, d, piece, links):
+		return "Někdo by zůstal zavřený."
 	return ""
+
+## Odřízl by kus od ústí někoho, kdo na plošině právě stojí? Kapsy samy zadání dovoluje, uvězněné lidi ne.
+static func _traps(s: GameState, d: Dictionary, piece: Dictionary, links: Array[Dictionary]) -> bool:
+	if Nav.PASSABLE.has(piece.type):
+		return false
+	var standing: Array[Vector3] = []
+	if s.player.deck == d.id:
+		standing.append(s.player.pos)
+	for p in s.people:
+		if p.get("deck", "") == d.id:
+			standing.append(p.pos)
+	if standing.is_empty():
+		return false
+	var blocked := Nav.boxes(s, d)
+	var before := _reach(d, Nav.free_cells(d, blocked), links)
+	blocked.append_array(Nav.item_rects(d, piece.type, piece.cell, piece.rot))
+	var after := _reach(d, Nav.free_cells(d, blocked), links)
+	var mine := cells(piece.type, piece.cell, piece.rot)
+	for pos in standing:
+		var c := Vector2i(((Vector2(pos.x, pos.z) - (d.rect as Rect2).position) / Balance.CELL).floor())
+		if before.has(c) and not mine.has(c) and not after.has(c):
+			return true
+	return false
+
+## Volné buňky, kam se dá dojít od některého ústí.
+static func _reach(d: Dictionary, free: Dictionary, links: Array[Dictionary]) -> Dictionary:
+	var out := {}
+	for l in links:
+		for c in reserved_cells(d, l):
+			for n: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if free.has(c + n) and not out.has(c + n):
+					out.merge(Nav.flood(free, c + n))
+	return out
 
 ## Buňky, které zabírá ústí (žebřík, lávka nebo průlez); nesmí na nich nic stát.
 static func reserved_cells(d: Dictionary, link: Dictionary) -> Array[Vector2i]:
@@ -68,8 +108,8 @@ static func reserved_cells(d: Dictionary, link: Dictionary) -> Array[Vector2i]:
 	return out
 
 ## Co je odříznuté: klíče "m<pořadí ústí>" a id kusů, ke kterým se od ústí nedojde.
-static func violations(d: Dictionary, items: Array, links: Array[Dictionary]) -> Dictionary:
-	var blocked: Array[Rect2] = []
+static func violations(d: Dictionary, items: Array, links: Array[Dictionary], props: Array[Rect2] = []) -> Dictionary:
+	var blocked: Array[Rect2] = props.duplicate()
 	for it: Dictionary in items:
 		if not Nav.PASSABLE.has(it.type):
 			blocked.append_array(Nav.item_rects(d, it.type, it.cell, it.rot))
@@ -118,6 +158,10 @@ static func violations(d: Dictionary, items: Array, links: Array[Dictionary]) ->
 					reached = true
 		if not reached:
 			out[it.id] = true
+	for i in props.size(): # i ke stavbám příběhu se musí dát dojít
+		var c := Vector2i(((props[i].get_center() - (d.rect as Rect2).position) / Balance.CELL).floor())
+		if not SIDES.any(func(n: Vector2i) -> bool: return main.has(c + n)):
+			out["s%d" % i] = true
 	return out
 
 ## Postaví kus (bez placení) a vrátí jeho id, nebo "" když to nejde.
@@ -126,6 +170,9 @@ static func place(s: GameState, deck_id: String, type: String, cell: Vector2i, r
 		return ""
 	var id := s.new_id("i")
 	s.deck(deck_id).items.append({"id": id, "type": type, "cell": cell, "rot": rot, "built": built, "data": default_data(type)})
+	# nová postel patří hráči, dokud žádnou nemá (zbouranou by jinak už nikdy nedostal zpátky)
+	if type == "cot" and not s.items_of("cot", false).any(func(f: Dictionary) -> bool: return f.item.data.get("owner", "") == "player"):
+		s.deck(deck_id).items.back().data.owner = "player"
 	return id
 
 ## Přesune a otočí kus na jeho plošině; vrací důvod, proč to nejde, nebo "".
@@ -167,7 +214,11 @@ static func stand_point(s: GameState, deck_id: String, item_id: String) -> Vecto
 	if d.is_empty() or found.is_empty() or found.deck.id != deck_id:
 		return Vector3.INF
 	var it: Dictionary = found.item
-	var free := Nav.free_cells(d, Nav.boxes(s, d))
+	var blocked := Nav.boxes(s, d)
+	if not it.built and not Nav.PASSABLE.has(it.type):
+		# ještě nestojí: stoupnout si tak, ať po postavení nezůstane v kapse za ním
+		blocked.append_array(Nav.item_rects(d, it.type, it.cell, it.rot))
+	var free := Nav.free_cells(d, blocked)
 	# jen buňky, kam se dá dojít od ústí
 	var reach := {}
 	for l in Decks.links_at(s, deck_id):

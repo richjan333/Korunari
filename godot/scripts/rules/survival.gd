@@ -5,7 +5,7 @@ const HEAL_INFIRMARY := 4.0        ## s ošetřovnou (s.flags "osetrovna")
 const HURT_HEALTH := 35.0          ## pod tím karta cíle posílá nahoru
 const HUNGRY := 40.0
 const SEAT_BONUS := 10.0
-const SEAT_LEAVE := 0.9            ## m od sedátka, kdy sezení skončí
+const SEAT_STEP := 0.15            ## o tolik se hne a už nesedí (jinak by nešel ani žebřík)
 const NAP_TIME := 3.0
 const SIT_TIME := 1.0
 ## Úleva od únavy podle druhu nábytku (1× denně).
@@ -53,7 +53,7 @@ static func speed(s: GameState) -> float:
 
 static func tick(s: GameState, dt: float) -> void:
 	_check_seat(s)
-	if s.phase != "day":
+	if s.phase != "day" or Escape.active(s): # první den stojí čas, nehladoví se
 		return
 	s.player.food = maxf(0.0, float(s.player.food) - Balance.FOOD_DRAIN * dt)
 	if s.player.food <= 0.0:
@@ -124,7 +124,7 @@ static func _check_seat(s: GameState) -> void:
 		return
 	var seat := s.find_item(s.flags["sedi"])
 	if s.player.pose != "sit" or seat.is_empty() or s.player.deck != seat.deck.id \
-			or (s.player.pos as Vector3).distance_to(GameState.item_center(seat.deck, seat.item)) > Balance.REACH + SEAT_LEAVE:
+			or (s.player.pos as Vector3).distance_to(s.flags.get("sedi_od", s.player.pos)) > SEAT_STEP:
 		s.flags.erase("sedi")
 		if s.player.pose == "sit":
 			s.player.pose = ""
@@ -138,6 +138,7 @@ static func rest(s: GameState, item_id: String) -> void:
 	if type != "cot":
 		s.player.pose = "sit"
 		s.flags["sedi"] = item_id
+		s.flags["sedi_od"] = s.player.pos
 	if not s.player.used.has(type):
 		s.player.used[type] = true
 		s.player.fatigue = maxf(0.0, float(s.player.fatigue) - float(REST[type]))

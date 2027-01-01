@@ -164,8 +164,8 @@ static func actions(s: GameState, out: Array[GameAction]) -> void:
 		var p := s.person(id)
 		if p.has("pos") and Story.near(s, p.get("deck", ""), p.pos, Balance.REACH + 0.4):
 			out.append(GameAction.make("story_treat", "Dát léky: " + Story.name_of(id), p.pos, func(st: GameState) -> void: StoryDepot.treat(st), 1.5, "" if meds(s) > 0 else "Nemáš léky.", Story.PRIORITY))
-	if q.stage == 3 and Story.near(s, Story.DECK, infirmary_pos(s)):
-		out.append(GameAction.make("story_infirmary", "Postavit ošetřovnu (6 prken, 4 hřebíky, 1 plachta)", infirmary_pos(s), func(st: GameState) -> void: StoryDepot.build(st), 3.0, Survival.lack(s, COST), Story.PRIORITY - 2, "build"))
+	if q.stage == 3 and Story.at_site(s, infirmary_pos(s)):
+		out.append(GameAction.make("story_infirmary", "Postavit ošetřovnu (6 prken, 4 hřebíky, 1 plachta)", infirmary_pos(s), func(st: GameState) -> void: StoryDepot.build(st), 3.0, Survival.lack(s, COST) if Story.has_room(s) else Story.NO_ROOM, Story.PRIORITY - 2, "build"))
 
 ## Proč nejde vzít danou věc na cestu.
 static func _why_gear(s: GameState, gear: String) -> String:
@@ -293,12 +293,12 @@ static func treat(s: GameState) -> void:
 	Story.changed()
 
 static func infirmary_pos(s: GameState) -> Vector3:
-	return state(s).get("pos", Story.spot(s, INFIRMARY_NEAR))
+	return state(s).pos if state(s).has("pos") else Story.spot(s, INFIRMARY_NEAR)
 
 static func build(s: GameState) -> void:
 	var q := state(s)
 	var at := infirmary_pos(s)
-	if q.stage != 3 or not s.pay(COST):
+	if q.stage != 3 or not Story.has_room(s) or not s.pay(COST):
 		return
 	q["pos"] = at
 	q.stage = 4
@@ -322,7 +322,7 @@ static func goal(s: GameState) -> Dictionary:
 	if q.stage == 2 and id != "":
 		return Story.make_goal(124, title, "Dones léky: %s." % Story.name_of(id), s.person(id).get("pos", Vector3.ZERO))
 	if q.stage == 3:
-		return Story.make_goal(124, title, ("Postav na dílně ošetřovnu. " + Survival.lack(s, COST)).strip_edges(), infirmary_pos(s))
+		return Story.make_goal(124, title, ("Postav na dílně ošetřovnu. " + (Survival.lack(s, COST) if Story.has_room(s) else Story.NO_ROOM)).strip_edges(), infirmary_pos(s))
 	return {}
 
 static func props(s: GameState, out: Array[Dictionary]) -> void:

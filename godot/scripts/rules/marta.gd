@@ -143,6 +143,8 @@ static func _build_saw(s: GameState, p: Dictionary, dt: float) -> void:
 	p.pose = "hammer"
 	j.t += dt
 	if j.t >= BUILD_TIME - 0.0001:
+		if Furniture.why_not(s, f.deck.id, f.item.type, f.item.cell, f.item.rot, f.item.id) != "":
+			return # někdo stojí tak, že by ho kozlík zavřel: počká se
 		f.item.built = true
 		s.flags["saw_built"] = true
 		People.end_job(p)
@@ -181,7 +183,7 @@ static func _build_beds(s: GameState, p: Dictionary, dt: float) -> void:
 		if spot.is_empty() or not Work.pay(s, {"prkna": 2}, p.deck):
 			return
 		var id := Furniture.place(s, spot.deck, "cot", spot.cell, spot.rot)
-		var owned := s.items_of("cot").any(func(f: Dictionary) -> bool: return f.item.data.get("owner", "") == "player")
+		var owned := s.items_of("cot").any(func(f: Dictionary) -> bool: return f.item.id != id and f.item.data.get("owner", "") == "player")
 		s.find_item(id).item.data.owner = "marta" if owned else "player"
 	s.flags["beds_done"] = true
 	Hra.decks_changed.emit()

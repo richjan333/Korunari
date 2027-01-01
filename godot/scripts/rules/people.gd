@@ -137,6 +137,7 @@ static func _world_sig(s: GameState) -> int:
 		for it: Dictionary in d.items:
 			if it.built:
 				parts.append_array([it.id, it.cell, it.rot])
+	parts.append(Story.boxes(s, Story.DECK))
 	_sig = parts.hash()
 	_sig_time = s.time
 	_sig_state = s.get_instance_id()

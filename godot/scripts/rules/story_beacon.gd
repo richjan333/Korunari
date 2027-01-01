@@ -26,7 +26,7 @@ static func unlocked(s: GameState) -> bool:
 	return s.day >= UNLOCK_DAY and bool(s.flags.get("kolo", false)) and bool(s.flags.get("kulna", false))
 
 static func mast_pos(s: GameState) -> Vector3:
-	return state(s).get("pos", Story.spot(s, MAST_NEAR))
+	return state(s).pos if state(s).has("pos") else Story.spot(s, MAST_NEAR)
 
 ## Lampy, které teď svítí.
 static func lit_lamps(s: GameState) -> int:
@@ -80,11 +80,11 @@ static func actions(s: GameState, out: Array[GameAction]) -> void:
 			out.append(GameAction.make("story_plan", "Vzít plán majáku", shed, func(st: GameState) -> void: StoryBeacon.take_plan(st), 1.0, "", Story.PRIORITY))
 		return
 	var at := mast_pos(s)
-	if not Story.near(s, Story.DECK, at):
+	if not (Story.at_site(s, at) if q.stage == 1 else Story.near(s, Story.DECK, at)):
 		return
 	match int(q.stage):
 		1:
-			out.append(GameAction.make("story_mast", "Postavit stožár (8 prken, 4 klády, 6 hřebíků)", at, func(st: GameState) -> void: StoryBeacon.build_mast(st), 3.0, Survival.lack(s, MAST_COST), Story.PRIORITY, "build"))
+			out.append(GameAction.make("story_mast", "Postavit stožár (8 prken, 4 klády, 6 hřebíků)", at, func(st: GameState) -> void: StoryBeacon.build_mast(st), 3.0, Survival.lack(s, MAST_COST) if Story.has_room(s) else Story.NO_ROOM, Story.PRIORITY, "build"))
 		2:
 			out.append(GameAction.make("story_reflector", "Přidat reflektor (2 součástky, 1 plachta)", at, func(st: GameState) -> void: StoryBeacon.build_reflector(st), 2.4, _why_reflector(s), Story.PRIORITY, "build"))
 		4:
@@ -100,7 +100,7 @@ static func take_plan(s: GameState) -> void:
 static func build_mast(s: GameState) -> void:
 	var q := state(s)
 	var at := mast_pos(s)
-	if q.stage != 1 or not s.pay(MAST_COST):
+	if q.stage != 1 or not Story.has_room(s) or not s.pay(MAST_COST):
 		return
 	q["pos"] = at
 	q.stage = 2
@@ -209,7 +209,7 @@ static func goal(s: GameState) -> Dictionary:
 		return Story.make_goal(120, "Světlo pro ostatní", "V kůlně zůstal plán majáku.", Story.ground(WorldMap.SITES.kulna))
 	var text := ""
 	match int(q.stage):
-		1: text = "Postav na dílně stožár. " + Survival.lack(s, MAST_COST)
+		1: text = "Postav na dílně stožár. " + (Survival.lack(s, MAST_COST) if Story.has_room(s) else Story.NO_ROOM)
 		2: text = "Přidej reflektor. " + _why_reflector(s)
 		3: text = "Dvě klidná rána (%d/%d): všichni najedení, ty aspoň napůl." % [q.calm, CALM_MORNINGS]
 		4: text = "Maják svítí. Nakrm lidi a jdi spát." if int(q.lit_day) > 0 else "Rozsviť maják. " + _why_light(s)
