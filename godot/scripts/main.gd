@@ -21,3 +21,6 @@ func _ready() -> void:
 			s.player.deck = Snimek.arg("hrac")
 			s.player.pos = Nav.mouth_point(s, s.player.deck, s.deck(s.player.deck).link.b)
 		Hra.start(s)
+	if Snimek.arg("okno") != "": # snímky oken nad skutečnou hrou
+		await get_tree().create_timer(0.5).timeout
+		Hra.screen_requested.emit(Snimek.arg("okno"))

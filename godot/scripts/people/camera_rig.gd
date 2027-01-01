@@ -19,6 +19,7 @@ var distance := 12.5
 var _yaw_now := 0.0
 var _dist_now := 12.5
 var _focus := Vector3.ZERO
+var _free: Variant = null     ## Vector3 = editor si pohled vede sám
 var _lead := Vector3.ZERO
 var _last := Vector3.INF
 var _held := 0.0
@@ -27,6 +28,7 @@ var _shake := 0.0
 var _t := 0.0
 
 func _ready() -> void:
+	add_to_group("kamera")
 	camera = Camera3D.new()
 	camera.fov = FOV
 	camera.near = 0.2
@@ -43,6 +45,13 @@ func snap() -> void:
 	_yaw_now = yaw
 	_dist_now = distance
 	_apply()
+
+## Dočasně sleduje daný bod místo hráče (editor stavění).
+func set_focus(pos: Vector3) -> void:
+	_free = pos
+
+func clear_focus() -> void:
+	_free = null
 
 func shake(k: float) -> void:
 	_shake = maxf(_shake, clampf(k, 0.0, 1.0))
@@ -75,7 +84,10 @@ func update(dt: float) -> void:
 	_t += dt
 	_yaw_now = lerp_angle(_yaw_now, yaw, 1.0 - exp(-9.0 * dt))
 	_dist_now = lerpf(_dist_now, distance, 1.0 - exp(-8.0 * dt))
-	if target_node and dt > 0.0:
+	if _free != null:
+		_focus = _focus.lerp(_free, 1.0 - exp(-FOLLOW * dt))
+		_last = Vector3.INF
+	elif target_node and dt > 0.0:
 		var p := target_node.global_position
 		var vel := Vector3.ZERO
 		if _last.is_finite() and p.distance_to(_last) < 2.0:
