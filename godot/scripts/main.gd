@@ -103,6 +103,9 @@ func _ready() -> void:
 				var m := Snimek.arg("misto").split_floats(",")
 				rig.set_focus(Vector3(m[0], 0, m[1]))
 				Hra.s.player.pos = Vector3(m[0], 0, m[1] + 1.5)
+	if Snimek.arg("poloha") == "spi": # snímek spícího hráče
+		Hra.s.phase = "sleep"
+		Hra.s.flags["spanek"] = 1e9
 	if Snimek.arg("mereni") != "":
 		_measure = []
 		get_window().mode = Window.MODE_FULLSCREEN

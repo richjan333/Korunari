@@ -4,6 +4,7 @@ extends Node3D
 ## Poloha = pata postavy, yaw = rotation.y (0 = čelem k +z).
 
 const SCALE := 0.86
+const LAYER := 1 << 2          ## postavy: kontaktní stín na ně nepromítá
 const HOLDS: Array[String] = ["", "log", "planks", "sack", "axe", "stick", "lantern", "bucket"]
 ## nástroj, který se při práci objeví v ruce sám (když postava nic nenese)
 const TOOLS := {"hammer": "hammer", "chop": "axe"}
@@ -52,6 +53,8 @@ var _climbing := false
 var _pack: Node3D = null
 var _screen: VisibleOnScreenNotifier3D
 var _owed := 0.0              ## čas nepřehraný, dokud postava není v záběru
+var _contact: Decal
+static var _blob: GradientTexture2D
 
 static func create(p_who: String) -> CharacterView:
 	var v := CharacterView.new()
@@ -93,6 +96,7 @@ func _setup(p_who: String) -> void:
 	_screen = VisibleOnScreenNotifier3D.new()
 	_screen.aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.4, 2.4))
 	add_child(_screen)
+	_build_contact()
 
 func _ready() -> void:
 	_apply_state(true)
@@ -184,6 +188,32 @@ func _dress() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 0.6
 	_shadow_proxy()
+	for mi: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		mi.layers = LAYER
+
+## Měkký tmavý stín pod chodidly, ať postava stojí na zemi i tam, kam slunce ani oheň nedosáhnou.
+func _build_contact() -> void:
+	if _blob == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.colors = PackedColorArray([Color(0, 0, 0, 0.62), Color(0, 0, 0, 0.34), Color(0, 0, 0, 0.0)])
+		_blob = GradientTexture2D.new()
+		_blob.width = 64
+		_blob.height = 64
+		_blob.fill = GradientTexture2D.FILL_RADIAL
+		_blob.fill_from = Vector2(0.5, 0.5)
+		_blob.fill_to = Vector2(0.5, 0.0)
+		_blob.gradient = g
+	_contact = Decal.new()
+	_contact.name = "Kontakt"
+	_contact.size = Vector3(0.78, 0.5, 0.78)
+	_contact.texture_albedo = _blob
+	_contact.cull_mask = 0xFFFFF & ~LAYER
+	_contact.upper_fade = 0.6
+	_contact.lower_fade = 0.6
+	_contact.distance_fade_enabled = true
+	_contact.distance_fade_begin = 30.0
+	add_child(_contact)
 
 ## Celá postava vrhá jeden stín z jedné sítě (jinak by každý oheň kreslil každý kus oděvu zvlášť).
 func _shadow_proxy() -> void:
@@ -240,8 +270,16 @@ func _material(src: BaseMaterial3D, n: String) -> BaseMaterial3D:
 		m.rim = 0.12
 		m.rim_tint = 0.7
 		if zombie:
-			m.albedo_color = Color(0.34, 0.46, 0.36).linear_to_srgb()
-			m.roughness = 0.75
+			# sinalá šedozelená pleť se skvrnami a podlitinami
+			m.albedo_color = Color(0.52, 0.55, 0.5)
+			m.detail_enabled = true
+			m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			m.detail_albedo = _blotches()
+			m.uv2_scale = Vector3(1, 1, 1)
+			m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+			m.roughness = 0.5
+			m.subsurf_scatter_strength = 0.05
+			m.rim = 0.05
 	elif n.contains(".cloth.") or n.contains(".extra."):
 		if info.has("tint") and n.contains(".cloth."):
 			var t: Array = info.tint
@@ -265,6 +303,25 @@ func _material(src: BaseMaterial3D, n: String) -> BaseMaterial3D:
 		m.roughness = 0.75
 		m.metallic_specular = 0.25
 	return m
+
+static var _sick: NoiseTexture2D
+
+## Skvrny nemocné kůže: většinou čistá, místy fialové a hnědé fleky.
+static func _blotches() -> NoiseTexture2D:
+	if _sick == null:
+		var n := FastNoiseLite.new()
+		n.seed = 41
+		n.frequency = 0.035
+		n.fractal_octaves = 4
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.36, 0.52, 1.0])
+		g.colors = PackedColorArray([Color(0.42, 0.28, 0.4), Color(0.6, 0.5, 0.52), Color(0.95, 0.97, 0.9), Color(1.0, 1.0, 0.95)])
+		_sick = NoiseTexture2D.new()
+		_sick.width = 256
+		_sick.height = 256
+		_sick.noise = n
+		_sick.color_ramp = g
+	return _sick
 
 # --- API ---
 ## Klip, který hraje, když postava nejde.
@@ -334,6 +391,7 @@ func place(pos: Vector3, yaw: float) -> void:
 	rotation.y = yaw
 	if _climbing:
 		_climbing = false
+		_contact.visible = not _sleeping
 		mod.climb_w = 0.0
 		_apply_state()
 
@@ -360,6 +418,7 @@ func climb(k: float, from: Vector3, to: Vector3) -> void:
 	mod.climb_slope = slope
 	mod.climb_top = H / SCALE
 	_climbing = true
+	_contact.visible = false
 	_speed = 0.0
 	_apply_state()
 
@@ -392,6 +451,7 @@ func sleep(on: bool) -> void:
 	if on == _sleeping:
 		return
 	_sleeping = on
+	_contact.visible = not on
 	var h := head_height()
 	_pivot.rotation.x = -PI / 2 if on else 0.0
 	_pivot.position = Vector3(0, 0.12, h * 0.5) if on else Vector3.ZERO

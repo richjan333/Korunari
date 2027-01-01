@@ -142,16 +142,7 @@ func _chunks(parent: Node3D, mesh: Mesh, items: Array, chunk: float, shadows: bo
 	for key: Vector2i in cells:
 		var list: Array = cells[key]
 		var center := Vector3((key.x + 0.5) * chunk, 0, (key.y + 0.5) * chunk)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = mesh
-		mm.instance_count = list.size()
-		for i in list.size():
-			var t: Transform3D = list[i][0]
-			t.origin -= center
-			mm.set_instance_transform(i, t)
-			mm.set_instance_color(i, list[i][1])
+		var mm := _multimesh(mesh, list, center)
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.position = center
@@ -164,8 +155,7 @@ func _chunks(parent: Node3D, mesh: Mesh, items: Array, chunk: float, shadows: bo
 		var end := reach + chunk * 0.7 if reach > 0.0 else 0.0
 		_lod.append({"node": node, "end": end, "band": 0 if far == null else 1, "thin": thin and reach > 0.0})
 		if far != null:
-			var mm2 := mm.duplicate() as MultiMesh
-			mm2.mesh = far
+			var mm2 := _multimesh(far, list, center)
 			var node2 := node.duplicate() as MultiMeshInstance3D
 			node2.multimesh = mm2
 			node2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -173,6 +163,19 @@ func _chunks(parent: Node3D, mesh: Mesh, items: Array, chunk: float, shadows: bo
 			out.append(node2)
 			_lod.append({"node": node2, "end": end, "band": 2, "thin": thin and reach > 0.0})
 	return out
+
+static func _multimesh(mesh: Mesh, list: Array, center: Vector3) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		var t: Transform3D = list[i][0]
+		t.origin -= center
+		mm.set_instance_transform(i, t)
+		mm.set_instance_color(i, list[i][1])
+	return mm
 
 ## Dosahy a hustota podle úrovně grafiky; kmeny a koruny se neředí.
 func on_quality() -> void:

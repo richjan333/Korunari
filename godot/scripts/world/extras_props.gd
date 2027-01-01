@@ -450,7 +450,9 @@ static func trader() -> Node3D:
 		var man: Node3D = load(TRADER_SCRIPT).create("obchodnik")
 		if man:
 			man.name = "Person"
-			man.rotation.y = PI
+			# čelem k mýtině, odkud za ním chodí
+			var to := LesGround.CLEARING - Vector2(Trader.POS.x, Trader.POS.z)
+			man.rotation.y = atan2(to.x, to.y)
 			n.add_child(man)
 			if man.has_method("play"):
 				man.play.call_deferred("idle")
