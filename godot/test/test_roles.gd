@@ -69,9 +69,11 @@ func test_drevo_nosi_klady_ke_kozliku() -> void:
 
 func test_krysy_u_hromady() -> void:
 	var jirka := _add("jirka", "drevo")
-	for q: Vector2 in WorldMap.LOG_PILES:
-		s.threats.append({"kind": "rat", "pos": Vector3(q.x, 0, q.y)})
-	_run(20.0)
+	for i in 200: # krysy drží u hromad, jinak by samy utekly
+		s.threats.clear()
+		for q: Vector2 in WorldMap.LOG_PILES:
+			s.threats.append(Threats._new(s, "rat", Vector3(q.x, 0, q.y), 2, "idle"))
+		_run(0.1)
 	assert_eq(jirka.deck, "p1")
 
 func test_kuchyne_pece_rano() -> void:

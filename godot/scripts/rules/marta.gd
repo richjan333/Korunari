@@ -33,7 +33,9 @@ static func tick(s: GameState, dt: float) -> void:
 			if s.phase == "day" and s.day >= int(s.flags.get("marta_return", 0)):
 				p.state = "coming"
 		"here":
-			if s.phase == "day" and (p.job.is_empty() or p.job.get("by", "") == "marta"):
+			if p.job.is_empty() and Story.sick(s).has("marta"):
+				p.pose = "sit"
+			elif s.phase == "day" and (p.job.is_empty() or p.job.get("by", "") == "marta"):
 				_work(s, p, dt)
 
 # ---------------------------------------------------------------- vlastní práce

@@ -94,6 +94,8 @@ static func build_hearth(s: GameState) -> void:
 	var hearth := s.find_item(id)
 	hearth.item.data.fuel = 1.0
 	s.flags["ohniste"] = true
+	s.flags["fire_built"] = true # další ohniště z fronty už za plnou cenu
+	s.flags["cauldron_built"] = true
 	var c := GameState.item_center(hearth.deck, hearth.item)
 	var pot := spot_for(s, "p1", "cauldron", Vector2(c.x, c.z))
 	if pot.is_empty():

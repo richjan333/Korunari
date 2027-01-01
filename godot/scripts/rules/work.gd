@@ -208,9 +208,10 @@ static func tick(s: GameState, dt: float) -> void:
 			if o.worker != "":
 				_release(s, o)
 		return
+	var sick := Story.sick(s)
 	for id in WORKERS:
 		var p := s.person(id)
-		if p.is_empty() or p.state != "here":
+		if p.is_empty() or p.state != "here" or (sick.has(id) and p.job.is_empty()):
 			continue
 		if p.job.get("by", "") == "work":
 			_run(s, p, dt)

@@ -66,7 +66,7 @@ func test_bez_materialu_preskoci_a_udela_dalsi() -> void:
 	assert_eq(Work.order_item(s, "table", "p1", Vector2i(0, 3), 0), "")
 	assert_eq(Work.order_item(s, "crate", "p1", Vector2i(4, 0), 0), "")
 	var crate: String = s.orders[1].item
-	assert_eq(Work.list(s)[0].missing, "Chybí prkna 1 ks")
+	assert_eq(Work.list(s)[0].missing, "Chybí 1 prkno")
 	assert_true(_until(func() -> bool: return s.find_item(crate).item.built))
 	assert_eq(s.count("prkna"), 0)
 	assert_eq(s.orders.size(), 1)

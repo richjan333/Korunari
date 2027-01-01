@@ -123,6 +123,7 @@ func test_dve_postele_ze_ctyr_prken() -> void:
 func _scenar(dt: float) -> Array:
 	s = GameState.fresh()
 	s.day = 3
+	s.flags["rat_t"] = 1e9 # krysy sem nepatří
 	Hra.start(s)
 	Hra.running = false
 	s.add("klady", 5)

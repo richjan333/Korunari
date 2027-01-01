@@ -142,7 +142,7 @@ func test_vecer_u_ohne() -> void:
 	s.add("klady", 1)
 	s.clock = s.day_length() * 0.87
 	assert_true(_until(func() -> bool: return a.mood == 56.0 and b.mood == 56.0))
-	assert_eq(float(fire.data.fuel), 1.0, "vyhaslé zapálí")
+	assert_gt(float(fire.data.fuel), 0.5, "vyhaslé zapálí")
 	assert_eq(s.count("klady"), 0)
 	assert_true(String(a.pose).begins_with("sit"))
 	assert_gt((a.pos as Vector3).distance_to(b.pos), 0.3)

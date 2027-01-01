@@ -24,7 +24,8 @@ func _on_screen(key: String) -> void:
 # ---------------------------------------------------------------- pomůcky
 
 func _person(s: GameState, id: String, role := "") -> Dictionary:
-	var p := {"id": id, "state": "here", "ate": s.day, "mood": 50.0, "role": role, "deck": "p1", "pos": Vector3(-2, 3.2, -1.5)}
+	var p := People.make(id, Vector3(-2, 3.2, -1.5), "p1")
+	p.merge({"state": "here", "ate": s.day, "mood": 50.0, "role": role, "joined": 1}, true)
 	s.people.append(p)
 	return p
 

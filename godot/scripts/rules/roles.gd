@@ -55,7 +55,11 @@ static func _add_done(s: GameState, p: Dictionary, n: int) -> void:
 static func tick(s: GameState, dt: float) -> void:
 	if s.phase != "day":
 		return
+	var sick := Story.sick(s)
 	for p in s.people:
+		if p.job.is_empty() and sick.has(p.id): # nemocný nepracuje
+			p.pose = "sit"
+			continue
 		if p.state != "here" or p.id == "marta" or not (p.job.is_empty() or p.job.by == "roles"):
 			continue
 		if p.job.is_empty():

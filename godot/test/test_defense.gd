@@ -68,7 +68,9 @@ func test_silny_najezd_ubere_dva_body() -> void:
 
 func test_prunik_bez_obrany() -> void:
 	var s := GameState.fresh()
-	s.people.append({"id": "marta", "mood": 50.0, "state": "here"})
+	var marta := People.make("marta", Vector3.ZERO, "")
+	marta.merge({"mood": 50.0, "state": "here"}, true)
+	s.people.append(marta)
 	var id := Furniture.place(s, "p1", "shelf", Vector2i(0, 4), 0)
 	assert_ne(id, "")
 	var goods: Dictionary = s.find_item(id).item.data.goods
