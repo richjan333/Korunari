@@ -173,6 +173,7 @@ func test_regal_a_jidlo_volaji_pravidla() -> void:
 
 func test_nova_hra_z_nabidky() -> void:
 	hud.to_main_menu()
+	(hud.top().items["skip"] as CheckButton).button_pressed = true
 	hud.top().items["new"].pressed.emit()
 	assert_true(hud.stack.is_empty())
 	assert_true(hud.in_game)

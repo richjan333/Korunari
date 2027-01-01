@@ -120,7 +120,7 @@ static func actions(s: GameState) -> Array[GameAction]:
 	elif s.phase == "day" and not deck.is_empty() and s.day_part() >= EARLY_END_AT:
 		out.append(GameAction.make("end_day", "Ukončit den dříve", s.player.pos, func(st: GameState) -> void: Day.end_day(st), 0.0, "", 1))
 	var shop := s.deck("p1")
-	if deck == "p1" and s.phase != "sleep" and not shop.is_empty() and not shop.roof:
+	if deck == "p1" and s.phase != "sleep" and not shop.is_empty() and not shop.roof and not Escape.active(s):
 		out.append(GameAction.make("roof", "Zastřešit dílnu", deck_center(shop), func(st: GameState) -> void: Day.build_roof(st), ROOF_TIME, Survival.lack(s, ROOF_COST), 10, "build"))
 	return out
 

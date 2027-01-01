@@ -23,7 +23,7 @@ signal screen_requested(screen: String)   ## "osada", "stavba", "kabely", "regal
 
 const MODULE_PATHS: Array[String] = ["escape", "climb", "day", "survival", "fire", "gather", "garden", "people", "marta", "work", "roles", "threats", "defense", "trader", "energy", "story", "saves"]
 
-const ESCAPE_MODULES: Array[String] = ["escape", "climb", "survival", "saves"]
+const ESCAPE_MODULES: Array[String] = ["escape", "climb", "day", "survival", "saves"]
 
 var s: GameState = null
 var running := false            ## false = menu, dialog, editor nebo pauza: čas stojí

@@ -17,6 +17,8 @@ func _ready() -> void:
 			s.phase = "night"
 		elif Snimek.arg("cas") == "soumrak":
 			s.clock = s.day_length() * 0.93
+		if Snimek.arg("utek") == "2": # bez úvodních obrazů
+			s.flags.utek.intro = false
 		if Snimek.arg("hrac") != "": # plošina, na které hráč začne
 			s.player.deck = Snimek.arg("hrac")
 			s.player.pos = Nav.mouth_point(s, s.player.deck, s.deck(s.player.deck).link.b)
