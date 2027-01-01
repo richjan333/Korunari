@@ -67,7 +67,7 @@ static func free_spot(s: GameState, deck_id: String, type: String, near := Vecto
 		for x in size.x:
 			for z in size.y:
 				if why_not(s, deck_id, type, Vector2i(x, z), rot) == "":
-					var dist := 0.0 if near == Vector2.INF else (d.rect.position + Vector2(x, z) * Balance.CELL).distance_to(near)
+					var dist: float = 0.0 if near == Vector2.INF else (d.rect.position + Vector2(x, z) * Balance.CELL).distance_to(near)
 					if dist < bd:
 						bd = dist
 						best = {"cell": Vector2i(x, z), "rot": rot}
