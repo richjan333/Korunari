@@ -52,7 +52,7 @@ func _ready() -> void:
 	actions = ActionBar.new()
 	actions.food_requested.connect(open_food)
 	game.add_child(actions)
-	_hint = UiKit.label("O  Osada\nM  Mapa\nEsc  Nabídka", "MutedLabel")
+	_hint = UiKit.label("B  Stavění\nO  Osada\nM  Mapa\nEsc  Nabídka", "MutedLabel")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_hint.add_theme_constant_override("outline_size", 4)
@@ -209,6 +209,28 @@ func open_death(why: String) -> UiWindow:
 func open_osada() -> UiWindow:
 	return open(_window("osada_view"))
 
+## Režim stavění; tool = "nabytek" | "plosina" | "strecha" | "kabely" | "bourat".
+func open_editor(tool := "nabytek") -> UiWindow:
+	if EditorMode.is_active():
+		return EditorMode.active
+	var w := EditorMode.new()
+	w.start_tool = tool
+	return open(w)
+
+func open_trade() -> UiWindow:
+	return open(_window("trade_view"))
+
+## Obraz příběhu; null, když pro něj nejsou texty.
+func open_story(key: String) -> UiWindow:
+	var w := _window("story_view")
+	var pages: Array[String] = w.call("load_pages", key)
+	if pages.is_empty():
+		w.free()
+		return null
+	w.set("scene_key", key)
+	w.set("pages", pages)
+	return open(w)
+
 func open_shelf(item_id: String) -> UiWindow:
 	var w := _window("shelf_view")
 	w.set("item_id", item_id)
@@ -225,6 +247,14 @@ func open_map() -> UiWindow:
 func _on_screen(screen: String) -> void:
 	if screen == "osada":
 		open_osada()
+	elif screen == "stavba":
+		open_editor()
+	elif screen == "kabely":
+		open_editor("kabely")
+	elif screen == "obchod":
+		open_trade()
+	elif screen.begins_with("obraz:"):
+		open_story(screen.trim_prefix("obraz:"))
 	elif screen.begins_with("regal:"):
 		var id := screen.trim_prefix("regal:")
 		if Hra.s and not Hra.s.find_item(id).is_empty():
@@ -355,6 +385,7 @@ func handle_game_key(k: InputEventKey) -> bool:
 		KEY_1, KEY_2, KEY_3, KEY_4: actions.trigger(k.physical_keycode - KEY_1 + 1)
 		KEY_J: open_food()
 		KEY_O: open_osada()
+		KEY_B: open_editor()
 		KEY_M: open_map()
 		_: return false
 	return true
