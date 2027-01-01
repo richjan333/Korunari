@@ -1,8 +1,6 @@
 extends GutTest
 ## Zvuk: soubory existují a jdou načíst, smyčky nemají šev, nic nepřebuzuje a za hry nepřibývají uzly.
 
-const SoundView := preload("res://scripts/world/sound_view.gd")
-
 var view: Node
 
 func before_each() -> void:

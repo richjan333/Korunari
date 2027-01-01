@@ -1,3 +1,4 @@
+class_name SoundView
 extends Node
 ## Zvuk celé hry: poslouchá signály Hra a čte Hra.s, nic nemění. Všechny přehrávače vznikají jednou v _ready.
 ## Zvuky vyrábí tools/zvuky.py. Kliknutí v rozhraní: tlačítka se napojí sama, jinde stačí SoundView.ui("klik").
