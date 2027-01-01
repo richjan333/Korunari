@@ -18,11 +18,14 @@ const KINDS := {
 	"metal": ["ph_rust", Vector3(0.9, 1.0, 1.15), 0.75, 0.35, 0.4, 0.7, 0.2, 0.35],
 	"brass": ["ph_rust", Vector3(1.9, 1.35, 0.55), 0.85, 0.35, 0.3, 1.0, 0.2, 0.2],
 	"cloth": ["ph_cloth", Vector3(1.9, 1.9, 1.9), 0.0, 0.95, 1.4, 2.0, 0.25, 1.0],
-	"rope": ["ph_cloth", Vector3(0.92, 0.7, 0.42), 0.0, 0.95, 2.0, 5.0, 0.5, 1.0],
+	"rope": ["ph_cloth", Vector3(0.6, 0.45, 0.27), 0.0, 0.95, 2.0, 5.0, 0.5, 1.0],
+	"burlap": ["ph_cloth", Vector3(0.95, 0.8, 0.52), 0.0, 0.98, 3.0, 3.2, 0.8, 1.0],
 	"bark": ["ph_bark", Vector3(1.35, 1.15, 0.95), 0.0, 0.92, 1.4, 2.0, 0.3, 1.0],
 	"soil": ["ph_soil", Vector3(0.75, 0.65, 0.55), 0.0, 0.97, 1.5, 1.6, 0.4, 1.0],
 	"moss": ["moss", Vector3(1.5, 1.5, 1.1), 0.0, 0.95, 1.2, 2.0, 0.4, 1.0],
 	"paint": ["ph_cloth", Vector3(1.6, 1.6, 1.6), 0.0, 0.55, 0.3, 1.0, 0.25, 0.25],
+	"glass": ["ph_rust", Vector3(0.1, 0.17, 0.2), 0.55, 0.1, 0.1, 0.5, 0.25, 0.3],
+	"rubber": ["ph_cloth", Vector3(0.14, 0.14, 0.15), 0.0, 0.8, 1.2, 3.0, 0.3, 1.0],
 	"leaf": ["moss", Vector3(1.7, 1.9, 1.1), 0.0, 0.75, 0.5, 2.0, 0.3, 0.6],
 }
 const DOUBLE_SIDED := ["leaf"]
@@ -30,6 +33,7 @@ const DOUBLE_SIDED := ["leaf"]
 static func surface(kind: String) -> ShaderMaterial:
 	if _cache.has(kind):
 		return _cache[kind]
+	LesGlobals.ensure()
 	var k: Array = KINDS[kind]
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADERS + ("stavby_povrch_oboustranny.gdshader" if DOUBLE_SIDED.has(kind) else "stavby_povrch.gdshader"))
@@ -49,6 +53,7 @@ static func surface(kind: String) -> ShaderMaterial:
 
 static func tarp() -> ShaderMaterial:
 	if not _cache.has("tarp"):
+		LesGlobals.ensure()
 		var m := ShaderMaterial.new()
 		m.shader = load(SHADERS + "stavby_plachta.gdshader")
 		m.set_shader_parameter("albedo_tex", load(TEX + "ph_cloth.webp"))

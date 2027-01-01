@@ -192,6 +192,7 @@ static func _reflector(b: StavbyMesh, n: Node3D, on: bool) -> void:
 	spot.spot_attenuation = 0.6
 	spot.light_volumetric_fog_energy = 1.6
 	spot.shadow_enabled = true
+	Quality.setup_light(spot)
 	spot.light_size = 0.1
 	tilt.add_child(spot)
 	# pára ve světle: jemný kužel s plynoucím šumem
@@ -449,7 +450,9 @@ static func trader() -> Node3D:
 		var man: Node3D = load(TRADER_SCRIPT).create("obchodnik")
 		if man:
 			man.name = "Person"
-			man.rotation.y = PI
+			# čelem k mýtině, odkud za ním chodí
+			var to := LesGround.CLEARING - Vector2(Trader.POS.x, Trader.POS.z)
+			man.rotation.y = atan2(to.x, to.y)
 			n.add_child(man)
 			if man.has_method("play"):
 				man.play.call_deferred("idle")

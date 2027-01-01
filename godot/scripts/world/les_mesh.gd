@@ -146,6 +146,32 @@ static func spruce_crown(h: float, base: float, maxlen: float, mat: Material, se
 		branch_card(b, Vector3(0, h - 1.3 + i * 0.22, 0), i * 2.4, 0.95 - i * 0.1, 1.3, 0.2, 0.28, Color(1.3, 1.45, 1.1), rng.randf())
 	return b.commit(ArrayMesh.new(), mat)
 
+## Mladý smrček: husté přesleny do kužele, svěšené spodní a zdvižené horní větve, světlé špičky.
+## Nad každou větví leží kratší světlejší, takže shora nevypadá jako plochá hvězda.
+static func young_spruce(h: float, maxlen: float, mat: Material, seed_n: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_n
+	var b := Builder.new()
+	var y := 0.14
+	var turn := 0.0
+	while y < h - 0.18:
+		var k := y / h
+		var len := maxlen * pow(1.0 - k, 0.85) + 0.11
+		turn += 2.4
+		var count := 5 if k < 0.7 else 4
+		for i in count:
+			var az := turn + TAU * i / count + rng.randf_range(-0.35, 0.35)
+			var l := len * rng.randf_range(0.75, 1.15)
+			var g := rng.randf_range(0.85, 1.15)
+			var at := Vector3(0, y + rng.randf_range(-0.07, 0.07), 0)
+			# spodní tmavší patro a nad ním světlejší přírůstek natočený nahoru
+			branch_card(b, at, az, l, lerpf(-0.1, 0.65, k), lerpf(0.55, 0.15, k), l * 0.36, Color(0.9 * g, 1.0 * g, 0.9 * g), rng.randf())
+			branch_card(b, at + Vector3(0, 0.07, 0), az + rng.randf_range(0.4, 0.8), l * 0.6, lerpf(0.35, 0.9, k), 0.25, l * 0.2, Color(1.6 * g, 1.75 * g, 1.15 * g), rng.randf())
+		y += h * 0.085 * lerpf(1.15, 0.8, k)
+	for i in 5:
+		branch_card(b, Vector3(0, h - 0.42 + i * 0.08, 0), i * 2.4, 0.26 - i * 0.03, 1.5, 0.15, 0.08, Color(1.55, 1.7, 1.2), rng.randf())
+	return b.commit(ArrayMesh.new(), mat)
+
 ## Borovice: holý kmen a ploché chomáče na konci větví nahoře.
 static func pine_crown(h: float, base: float, mat: Material, bark: Material, seed_n: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
@@ -212,7 +238,7 @@ static func broad_crown(h: float, base: float, spread: float, cards: int, size: 
 	return limbs.commit(mesh, bark, true)
 
 ## Trs trávy ze skutečných stébel (bez průhlednosti, nic nebliká).
-static func grass_clump(mat: Material, seed_n: int, blades: int, height: float, radius: float) -> ArrayMesh:
+static func grass_clump(mat: Material, seed_n: int, blades: int, height: float, radius: float, wide := 1.0) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_n
 	var b := Builder.new()
@@ -223,7 +249,7 @@ static func grass_clump(mat: Material, seed_n: int, blades: int, height: float, 
 		var side := lean.cross(Vector3.UP)
 		var h := height * rng.randf_range(0.55, 1.2)
 		var bend := rng.randf_range(0.25, 0.75)
-		var w := rng.randf_range(0.007, 0.012)
+		var w := rng.randf_range(0.007, 0.012) * wide
 		var start := b.v.size()
 		var dry := rng.randf()
 		for s in 4:

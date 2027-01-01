@@ -1,3 +1,4 @@
+global uniform float les_wet;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -42,4 +43,9 @@ void fragment() {
 	ROUGHNESS = clamp(roughness * mix(0.75, 1.25, texture(rough_tex, uv).r), 0.05, 1.0);
 	METALLIC = metallic;
 	SPECULAR = 0.3;
+	// déšť: ztmavne a leskne se, na vodorovných plochách nejvíc
+	float wet = les_wet * mix(0.6, 1.0, clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0));
+	ALBEDO *= 1.0 - wet * 0.4;
+	ROUGHNESS = mix(ROUGHNESS, 0.16 + n * 0.22, wet);
+	SPECULAR = 0.3 + wet * 0.3;
 }

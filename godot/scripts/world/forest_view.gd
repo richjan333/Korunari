@@ -18,8 +18,8 @@ const STUMPS := 110
 const BACKDROP_TREES := 900
 const FALLING_LEAVES := 220
 const DUST := 260
-const TREE_CHUNK := 24.0
-const PLANT_CHUNK := 12.0
+const TREE_CHUNK := 32.0
+const PLANT_CHUNK := 18.0
 const GRASS_RANGE := 48.0
 const LITTER_RANGE := 42.0
 const FERN_RANGE := 60.0
@@ -40,6 +40,8 @@ var _creek_cache := {}
 var _noise := FastNoiseLite.new()
 var _leaves: GPUParticles3D
 var _dust: GPUParticles3D
+var _lod: Array[Dictionary] = []   ## bloky porostu pro on_quality()
+var _crowns: Array = []            ## [blok korun, plná síť, řidší síť]
 
 static var _keepout := PackedVector3Array()   ## (x, z, poloměr) volných míst
 
@@ -87,6 +89,8 @@ func _ready() -> void:
 	_build_debris()
 	_build_creek_banks()
 	_build_particles()
+	add_to_group(Quality.GROUP)
+	on_quality()
 	build_msec = Time.get_ticks_msec() - t0
 	print("INFO les postaven za ", build_msec, " ms, stromů ", tree_count)
 
@@ -125,7 +129,10 @@ func _build_ground() -> void:
 
 ## items: [[Transform3D, Color], …] → MultiMeshInstance3D na blok. Transformy jsou relativní ke středu bloku,
 ## ať visibility_range měří od bloku, ne od počátku světa.
-func _chunks(parent: Node3D, mesh: Mesh, items: Array, chunk: float, shadows: bool, reach := 0.0, gi := false) -> void:
+## far: jednodušší síť pro dálku; bloky blíž než Quality "near" kreslí mesh, vzdálenější far.
+## omni: vrhá stíny i od ohňů a lamp (jinak jen od slunce a měsíce).
+func _chunks(parent: Node3D, mesh: Mesh, items: Array, chunk: float, shadows: bool, reach := 0.0, gi := false, far: Mesh = null, omni := false, thin := true) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
 	var cells := {}
 	for it: Array in items:
 		var o: Vector3 = (it[0] as Transform3D).origin
@@ -136,24 +143,66 @@ func _chunks(parent: Node3D, mesh: Mesh, items: Array, chunk: float, shadows: bo
 	for key: Vector2i in cells:
 		var list: Array = cells[key]
 		var center := Vector3((key.x + 0.5) * chunk, 0, (key.y + 0.5) * chunk)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = mesh
-		mm.instance_count = list.size()
-		for i in list.size():
-			var t: Transform3D = list[i][0]
-			t.origin -= center
-			mm.set_instance_transform(i, t)
-			mm.set_instance_color(i, list[i][1])
+		var mm := _multimesh(mesh, list, center)
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.position = center
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.gi_mode = GeometryInstance3D.GI_MODE_STATIC if gi else GeometryInstance3D.GI_MODE_DISABLED
-		if reach > 0.0:
-			node.visibility_range_end = reach + chunk * 0.7
+		if not omni:
+			node.layers = 1 << (Quality.NO_OMNI_LAYER - 1)
 		parent.add_child(node)
+		out.append(node)
+		var end := reach + chunk * 0.7 if reach > 0.0 else 0.0
+		_lod.append({"node": node, "end": end, "band": 0 if far == null else 1, "thin": thin and reach > 0.0})
+		if far != null:
+			var mm2 := _multimesh(far, list, center)
+			var node2 := node.duplicate() as MultiMeshInstance3D
+			node2.multimesh = mm2
+			node2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(node2)
+			out.append(node2)
+			_lod.append({"node": node2, "end": end, "band": 2, "thin": thin and reach > 0.0})
+	return out
+
+static func _multimesh(mesh: Mesh, list: Array, center: Vector3) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		var t: Transform3D = list[i][0]
+		t.origin -= center
+		mm.set_instance_transform(i, t)
+		mm.set_instance_color(i, list[i][1])
+	return mm
+
+## Dosahy a hustota podle úrovně grafiky; kmeny a koruny se neředí.
+func on_quality() -> void:
+	var c := Quality.cfg()
+	for e: Dictionary in _lod:
+		var node: MultiMeshInstance3D = e.node
+		var end: float = e.end * c.reach
+		var near: float = c.near
+		node.visibility_range_begin = near if e.band == 2 else 0.0
+		node.visibility_range_end = near if e.band == 1 else end
+		# instance jsou v náhodném pořadí, takže oříznutím se porost jen rovnoměrně prořídne
+		if e.thin:
+			node.multimesh.visible_instance_count = int(node.multimesh.instance_count * float(c.density))
+	for e: Array in _crowns:
+		(e[0] as MultiMeshInstance3D).multimesh.mesh = e[2] if c.low_crowns else e[1]
+	if _leaves:
+		_leaves.amount = int(FALLING_LEAVES * c.particles)
+		_dust.amount = int(DUST * c.particles)
+
+## Síť s automaticky dopočítanými úrovněmi detailu (přepíná je Godot podle velikosti na obrazovce).
+static func _lodded(mesh: ArrayMesh) -> ArrayMesh:
+	var im := ImporterMesh.new()
+	for i in mesh.get_surface_count():
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(i), [], {}, mesh.surface_get_material(i))
+	im.generate_lods(25.0, 60.0, [])
+	return im.get_mesh()
 
 static func _xf(p: Vector2, y: float, yaw: float, sc: Vector3, tilt := Vector2.ZERO) -> Transform3D:
 	var b := Basis(Vector3.UP, yaw)
@@ -184,8 +233,8 @@ func _leafmat(tex: String, back: float, keep: float, cutoff := 0.42) -> ShaderMa
 
 ## Varianty druhu: [{trunk:Mesh, crown:Mesh, h:float}]. low = řidší koruny pro pozadí.
 func _variants(low := false) -> Dictionary:
-	var spruce_bark := _bark("les_bark_brown_02", Color(1.35, 1.2, 1.08), 1.15)
-	var pine_bark := _bark("les_pine_bark", Color(1.6, 1.3, 1.08), 0.75)
+	var spruce_bark := _bark("les_bark_brown_02", Color(1.14, 1.12, 1.08), 1.15)
+	var pine_bark := _bark("les_pine_bark", Color(1.22, 1.15, 1.06), 0.75)
 	var birch_bark := _bark("les_briza", Color(0.74, 0.72, 0.68), 1.0)
 	birch_bark.set_shader_parameter("base_dark", 0.72)
 	var birch_limb := _bark("les_briza", Color(0.6, 0.55, 0.48), 0.0)
@@ -239,6 +288,12 @@ func _add_tree(groups: Dictionary, variant: Dictionary, p: Vector2, r: float, sc
 
 func _build_trees() -> void:
 	var vars := _variants()
+	# stíny korun vrhá řidší náhrada: ve stínu rozdíl vidět není a stojí polovinu
+	var light_vars := _variants(true)
+	var shadow_of := {}
+	for kind: String in vars:
+		for i in vars[kind].size():
+			shadow_of[vars[kind][i].crown] = light_vars[kind][i].crown
 	var groups := {}
 	var trunks := {}
 	var root := Node3D.new()
@@ -247,7 +302,8 @@ func _build_trees() -> void:
 	tree_count = 0
 	for t in WorldMap.trees():
 		var list: Array = vars["stavebni" if t.build else t.kind]
-		var h := hash(t.id)
+		# jeden tvar druhu na blok: rozmanitost dělá natočení a velikost, kreslení je o řád méně
+		var h := hash(Vector2i((t.pos as Vector2 / TREE_CHUNK).floor()))
 		var v: Dictionary = list[h % list.size()]
 		var tint := Color(1, 1, 1).lerp(Color(1.12, 1.02, 0.85), _rng.randf()) * _rng.randf_range(0.85, 1.1)
 		tint.a = 1.0
@@ -260,7 +316,13 @@ func _build_trees() -> void:
 		root.add_child(holder, true)
 		if trunks.has(mesh):
 			holder.add_to_group("les_kmeny")
-		_chunks(holder, mesh, groups[mesh], TREE_CHUNK, true, 0.0, trunks.has(mesh))
+		if trunks.has(mesh):
+			_chunks(holder, _lodded(mesh), groups[mesh], TREE_CHUNK, true, 0.0, true, null, true)
+		else:
+			for n in _chunks(holder, mesh, groups[mesh], TREE_CHUNK, false):
+				_crowns.append([n, mesh, shadow_of[mesh]])
+			for n in _chunks(holder, shadow_of[mesh], groups[mesh], TREE_CHUNK, true):
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 ## Počet nainstancovaných kmenů (má sedět s WorldMap.trees()).
 func trunk_instances() -> int:
@@ -293,7 +355,7 @@ func _build_backdrop() -> void:
 		placed.append(p)
 		var kind: String = ["smrk", "smrk", "smrk_b", "smrk_b", "borovice", "buk", "briza"][_rng.randi() % 7]
 		var list: Array = vars[kind]
-		_add_tree(groups, list[_rng.randi() % list.size()], p, _rng.randf_range(0.22, 0.4), _rng.randf_range(0.9, 1.25), _rng.randf() * TAU, Color.WHITE * _rng.randf_range(0.8, 1.1))
+		_add_tree(groups, list[_rng.randi() % mini(2, list.size())], p, _rng.randf_range(0.22, 0.4), _rng.randf_range(0.9, 1.25), _rng.randf() * TAU, Color.WHITE * _rng.randf_range(0.8, 1.1))
 	var root := Node3D.new()
 	root.name = "Pozadi"
 	add_child(root)
@@ -367,18 +429,19 @@ func _plant_mat(tex: Texture2D, back: float, sway: float, up := 0.6, tint := Col
 	m.set_shader_parameter("tint", tint)
 	return m
 
-func _place(root_name: String, meshes: Array, spots: PackedVector2Array, sc: Vector2, reach: float, tint: Callable, shadows := false, y := 0.0) -> void:
+func _place(root_name: String, meshes: Array, spots: PackedVector2Array, sc: Vector2, reach: float, tint: Callable, shadows := false, y := 0.0, far: Array = [], mixed := 1) -> void:
 	var lists: Array = []
 	for m in meshes.size():
 		lists.append([])
 	for p in spots:
 		var s := _rng.randf_range(sc.x, sc.y)
-		lists[_rng.randi() % meshes.size()].append([_xf(p, y, _rng.randf() * TAU, Vector3(s, s, s)), tint.call(p)])
+		var first := absi(hash(Vector2i(floori(p.x / PLANT_CHUNK), floori(p.y / PLANT_CHUNK))))
+		lists[(first + _rng.randi() % mixed) % meshes.size()].append([_xf(p, y, _rng.randf() * TAU, Vector3(s, s, s)), tint.call(p)])
 	var root := Node3D.new()
 	root.name = root_name
 	add_child(root)
 	for m in meshes.size():
-		_chunks(root, meshes[m], lists[m], PLANT_CHUNK, shadows, reach)
+		_chunks(root, meshes[m], lists[m], PLANT_CHUNK, shadows, reach, false, null if far.is_empty() else far[m])
 
 func _vary(a: Color, b: Color) -> Color:
 	var c := a.lerp(b, _rng.randf()) * _rng.randf_range(0.8, 1.15)
@@ -389,10 +452,14 @@ func _build_grass() -> void:
 	var mat := _plant_mat(null, 0.55, 0.16, 0.75)
 	var short: Array = []
 	var tall: Array = []
+	var short_far: Array = []
+	var tall_far: Array = []
 	for i in 4:
 		short.append(LesMesh.grass_clump(mat, 100 + i, 26, 0.2, 0.17))
+		short_far.append(LesMesh.grass_clump(mat, 100 + i, 10, 0.2, 0.17, 2.1))
 	for i in 3:
 		tall.append(LesMesh.grass_clump(mat, 110 + i, 40, 0.42, 0.2))
+		tall_far.append(LesMesh.grass_clump(mat, 110 + i, 14, 0.42, 0.2, 2.4))
 	var keep := func(p: Vector2, m: Color) -> float:
 		if m.r > 0.35 or m.b > 0.75 or _trunk_distance(p) < 0.25:
 			return 0.0
@@ -402,13 +469,13 @@ func _build_grass() -> void:
 	var color := func(p: Vector2) -> Color:
 		var n := clampf(_noise.get_noise_2dv(p * 2.3) * 1.6 + 0.5, 0.0, 1.0)
 		return _vary(Color(0.7, 1.08, 0.6), Color(1.15, 1.0, 0.6).lerp(Color(0.85, 1.05, 0.72), n))
-	_place("Trava", short, _spots("trava", GRASS_CLUMPS, keep, 5, 0.6), Vector2(0.65, 1.25), GRASS_RANGE, color)
+	_place("Trava", short, _spots("trava", GRASS_CLUMPS, keep, 5, 0.6), Vector2(0.65, 1.25), GRASS_RANGE, color, false, 0.0, short_far)
 	var keep_tall := func(p: Vector2, m: Color) -> float:
 		if m.r > 0.15 or m.b > 0.9 or _openness(p) > 0.25:
 			return 0.0
 		var wet := smoothstep(3.0, 1.2, _creek_distance(p))
 		return maxf(wet, maxf(m.a * 0.35, smoothstep(0.1, 0.5, _noise.get_noise_2dv(p * 1.7 + Vector2(40, 9))) * 0.5))
-	_place("VysokaTrava", tall, _spots("vysoka_trava", TALL_GRASS, keep_tall, 6, 0.8), Vector2(0.7, 1.25), GRASS_RANGE, color)
+	_place("VysokaTrava", tall, _spots("vysoka_trava", TALL_GRASS, keep_tall, 6, 0.8), Vector2(0.7, 1.25), GRASS_RANGE, color, false, 0.0, tall_far)
 
 func _build_litter() -> void:
 	var mat := _plant_mat(LesGlobals.tex("les_list.png"), 0.25, 0.0, 0.85)
@@ -437,7 +504,7 @@ func _build_ferns() -> void:
 	for n in ["fern_02_a", "fern_02_d", "fern_02_a", "fern_02_d", "fern_02_b", "fern_02_c"]:
 		var mesh: Mesh = _model(path, n).duplicate()
 		mesh.surface_set_material(0, mat)
-		meshes.append(mesh)
+		meshes.append(_lodded(mesh))
 	var keep := func(p: Vector2, m: Color) -> float:
 		if m.r > 0.1 or _openness(p) > 0.45 or _trunk_distance(p) < 0.35 or _creek_distance(p) < 1.15:
 			return 0.0
@@ -452,7 +519,7 @@ func _build_ferns() -> void:
 		if n > 0.02:
 			return _vary(Color(1.9, 1.7, 0.55), Color(1.5, 1.6, 0.6))
 		return _vary(Color(0.85, 1.4, 0.75), Color(1.2, 1.65, 0.75))
-	_place("Kapradi", meshes, _spots("kapradi", FERNS, keep, 5, 1.1, 0.25), Vector2(1.0, 1.9), FERN_RANGE, color)
+	_place("Kapradi", meshes, _spots("kapradi", FERNS, keep, 5, 1.1, 0.25), Vector2(1.0, 1.9), FERN_RANGE, color, false, 0.0, [], 2)
 
 func _build_small() -> void:
 	var leaf := _plant_mat(LesGlobals.tex("les_boruvci.png"), 0.6, 0.06, 0.55)
@@ -476,12 +543,12 @@ func _build_small() -> void:
 
 ## Malé smrčky a zlaté keře: plní spodní patro lesa (nejsou překážkou, drží se stranou od cest).
 func _build_saplings() -> void:
-	var needles := _leafmat("les_vetev.webp", 0.7, 0.8, 0.36)
+	var needles := _leafmat("les_vetev.webp", 0.9, 0.8, 0.36)
 	var gold := _leafmat("les_listi.png", 0.8, 0.7)
 	var bark := _bark("les_bark_brown_02", Color(0.9, 0.8, 0.7), 0.0)
 	var spruces: Array = []
 	for i in 3:
-		spruces.append(LesMesh.spruce_crown(1.5 + i * 0.35, 0.16, 0.48 + i * 0.09, needles, 150 + i, 0.13, 7))
+		spruces.append(LesMesh.young_spruce(1.5 + i * 0.35, 0.5 + i * 0.09, needles, 150 + i))
 	var cols: Array[Color] = [Color(0.92, 0.52, 0.07), Color(0.8, 0.3, 0.04), Color(0.96, 0.74, 0.12), Color(0.5, 0.55, 0.1)]
 	var bushes: Array = []
 	for i in 3:
@@ -491,8 +558,15 @@ func _build_saplings() -> void:
 			return 0.0
 		var k := smoothstep(-0.1, 0.35, _noise.get_noise_2dv(p * 0.9 + Vector2(-60, -8)))
 		return k * (0.25 if WorldMap.BOUNDS.has_point(p) else 1.0)
-	var green := func(_p: Vector2) -> Color: return _vary(Color(1.35, 1.6, 1.15), Color(2.0, 1.85, 1.2))
-	_place("Smrcky", spruces, _spots("smrcky", SAPLINGS, keep, 3, 1.2, 0.5), Vector2(0.7, 1.35), FERN_RANGE, green, true)
+	# každý smrček trochu jiný: žlutozelené, sytě zelené i namodralé
+	var green := func(p: Vector2) -> Color:
+		var pick := _noise.get_noise_2dv(p * 5.0 + Vector2(13, 71))
+		if pick > 0.18:
+			return _vary(Color(2.1, 2.05, 0.95), Color(1.8, 2.0, 1.1))
+		if pick < -0.18:
+			return _vary(Color(1.05, 1.55, 1.45), Color(1.3, 1.75, 1.6))
+		return _vary(Color(1.25, 1.75, 1.05), Color(1.75, 2.0, 1.2))
+	_place("Smrcky", spruces, _spots("smrcky", SAPLINGS, keep, 3, 1.2, 0.5), Vector2(0.7, 1.35), FERN_RANGE, green, true, 0.0, [], 2)
 	_place("Kere", bushes, _spots("kere", BUSHES, keep, 2, 1.1, 0.5), Vector2(0.65, 1.2), FERN_RANGE, func(_p: Vector2) -> Color: return Color.WHITE, true)
 
 func _prop(path: String, node_name: String) -> Mesh:
@@ -566,7 +640,7 @@ func _build_creek_banks() -> void:
 	root.name = "Brehy"
 	add_child(root)
 	for m in 6:
-		_chunks(root, meshes[m], lists[m], PLANT_CHUNK, true, FERN_RANGE)
+		_chunks(root, meshes[m], lists[m], TREE_CHUNK, true, FERN_RANGE, false, null, false, false)
 	var grass_mat := _plant_mat(null, 0.55, 0.16, 0.75)
 	var clumps: Array = [LesMesh.grass_clump(grass_mat, 170, 34, 0.32, 0.15), LesMesh.grass_clump(grass_mat, 171, 34, 0.45, 0.15)]
 	_place("BrehyTrava", clumps, tufts, Vector2(0.6, 1.15), GRASS_RANGE, func(_p: Vector2) -> Color: return _vary(Color(0.65, 1.05, 0.55), Color(1.05, 1.0, 0.6)))
@@ -611,7 +685,7 @@ func _build_particles() -> void:
 	leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	leaf.backlight_enabled = true
 	leaf.backlight = Color(0.6, 0.4, 0.1)
-	_leaves = _particles(FALLING_LEAVES, 12.0, Vector3(17, 2, 17), Vector2(0.11, 0.11), leaf)
+	_leaves = _particles(FALLING_LEAVES, 12.0, Vector3(17, 2, 17), Vector2(0.085, 0.085), leaf)
 	var lp: ParticleProcessMaterial = _leaves.process_material
 	lp.gravity = Vector3(0.12, -0.55, 0.05)
 	lp.damping_min = 0.6
