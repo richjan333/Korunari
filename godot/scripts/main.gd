@@ -12,9 +12,12 @@ func _ready() -> void:
 			n.name = path.get_file().get_basename().to_pascal_case()
 			add_child(n)
 	if Snimek.arg("hra") != "":
-		var s := GameState.fresh()
+		var s := Ukazka.osada() if Snimek.arg("ukazka") != "" else GameState.fresh()
 		if Snimek.arg("cas") == "noc":
 			s.phase = "night"
 		elif Snimek.arg("cas") == "soumrak":
 			s.clock = s.day_length() * 0.93
+		if Snimek.arg("hrac") != "": # plošina, na které hráč začne
+			s.player.deck = Snimek.arg("hrac")
+			s.player.pos = Nav.mouth_point(s, s.player.deck, s.deck(s.player.deck).link.b)
 		Hra.start(s)
