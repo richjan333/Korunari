@@ -15,10 +15,9 @@ const ROOF_PEAK := 0.5         ## o kolik výš je uvázaná u kmene
 const ROOF_OVER := 0.2
 const ROOF_CELL := 0.1
 
-## Zatím celý obdélník; později sem přijde Decks.roof_parts.
-static func roof_parts(_s: GameState, deck: Dictionary) -> Array[Rect2]:
-	var out: Array[Rect2] = [deck.rect as Rect2]
-	return out
+## Plachta jen tam, kde plošinu nekryje patro nad ní.
+static func roof_parts(s: GameState, deck: Dictionary) -> Array[Rect2]:
+	return Decks.roof_parts(s, deck.id)
 
 ## Ústí na plošině: vlastní konec spojení a začátky spojení dětí.
 static func access_points(s: GameState, d: Dictionary) -> Array[Vector3]:
