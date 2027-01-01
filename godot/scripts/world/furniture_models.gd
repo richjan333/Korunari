@@ -672,12 +672,21 @@ static func _rack(b: StavbyMesh) -> void:
 		var y := 1.25 + (i % 2) * 0.1
 		var d := Vector3(cos(a), 0, sin(a))
 		b.tube("wood_dark", PackedVector3Array([Vector3(0, y, 0), d * 0.09 + Vector3(0, y + 0.03, 0), d * 0.13 + Vector3(0, y + 0.08, 0)]), 0.014, 0.011, 7)
-	# kabát na věšáku a klobouk
-	var coat := Color(0.28, 0.33, 0.24)
-	b.lathe("cloth", Vector3(0.0, 0.56, 0.075), PackedVector2Array([Vector2(0.15, 0.0), Vector2(0.12, 0.2), Vector2(0.095, 0.45), Vector2(0.13, 0.62), Vector2(0.04, 0.7), Vector2(0.0, 0.72)]), 16, coat, Vector2(1.0, 0.55))
-	for s: float in [-1.0, 1.0]:
-		b.tube("cloth", PackedVector3Array([Vector3(s * 0.11, 1.17, 0.08), Vector3(s * 0.17, 0.95, 0.09), Vector3(s * 0.16, 0.7, 0.11)]), 0.045, 0.032, 9, coat.darkened(0.15))
-	b.lathe("cloth", Vector3(0, 1.43, 0), PackedVector2Array([Vector2(0.14, 0.0), Vector2(0.135, 0.012), Vector2(0.07, 0.022), Vector2(0.065, 0.09), Vector2(0.0, 0.11)]), 18, Color(0.45, 0.3, 0.17))
+	# kabát pověšený za poutko na jednom háčku: zplihlý, se záhyby, žádné rozpažené ruce
+	var coat := Color(0.26, 0.31, 0.23)
+	var hook := Vector3(0.12, 1.28, 0.08)
+	var folds := PackedFloat32Array([0.02, 0.06, 0.085, 0.09, 0.105, 0.12])
+	for k in 3:
+		var off := Vector3(-0.045 + k * 0.045, -0.015 * absf(k - 1.0), 0.012 * (k % 2))
+		var pts := PackedVector3Array([hook])
+		for i in range(1, folds.size()):
+			var t := float(i) / (folds.size() - 1)
+			pts.append(hook + off * (0.4 + t * 1.6) + Vector3(sin(i * 2.1 + k) * 0.012, -t * (0.66 - k * 0.04), 0.02 * sin(i * 1.3 + k * 2.0)))
+		b.tube("cloth", pts, 0.022, 0.06 - k * 0.006, 10, coat.darkened(0.12 * k), true)
+	# brašna na druhém háčku a klobouk na špici
+	b.tube("rope", PackedVector3Array([Vector3(-0.12, 1.34, -0.04), Vector3(-0.17, 1.05, -0.06), Vector3(-0.13, 0.86, -0.05)]), 0.008, -1.0, 5)
+	b.block("cloth", Vector3(-0.15, 0.79, -0.06), Vector3(0.1, 0.17, 0.2), Color(0.42, 0.3, 0.17), 0.2, 0.045)
+	b.lathe("cloth", Vector3(0, 1.43, 0), PackedVector2Array([Vector2(0.14, 0.0), Vector2(0.135, 0.012), Vector2(0.07, 0.022), Vector2(0.065, 0.09), Vector2(0.0, 0.11)]), 18, Color(0.33, 0.22, 0.13))
 
 static func _birdbox(b: StavbyMesh) -> void:
 	b.block("wood_dark", Vector3(0, 0.03, 0), Vector3(0.34, 0.06, 0.34), b.tint(0.2), 0.0, 0.012)

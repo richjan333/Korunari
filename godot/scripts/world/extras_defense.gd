@@ -126,17 +126,18 @@ static func _poplach(b: StavbyMesh, lost: int) -> void:
 
 static func _sack(b: StavbyMesh, pos: Vector3, yaw: float, burst := false) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, yaw), pos)
-	var col := b.tint(0.3, Color(0.6, 0.5, 0.33))
+	var col := b.tint(0.3, Color(0.86, 0.74, 0.5)) # juta (hrubá tkanina lan)
 	var wrinkle := b.rand(0.0, TAU)
 	# pytel: prstence s hranatějším, dole rozsednutým průřezem a zvrásněnou látkou
 	var xs := [-0.215, -0.2, -0.17, -0.11, -0.04, 0.04, 0.11, 0.16, 0.2]
 	var radii := [0.05, 0.1, 0.125, 0.13, 0.118, 0.127, 0.115, 0.085, 0.028]
-	var sides := 16
+	var sides := 22
 	var ring := func(i: int, k: int) -> Vector3:
 		var a := TAU * k / sides
 		var c := cos(a)
 		var s := sin(a)
-		var r: float = radii[i] * (1.0 + 0.07 * sin(a * 3.0 + i * 1.9 + wrinkle))
+		# záhyby ve dvou velikostech a prošlápnutá místa
+		var r: float = radii[i] * (1.0 + 0.11 * sin(a * 3.0 + i * 1.9 + wrinkle) + 0.06 * sin(a * 7.0 - i * 2.7 + wrinkle * 2.0) + 0.05 * sin(a * 2.0 + i * 4.1))
 		var up: float = signf(s) * pow(absf(s), 0.55) * r * (0.66 if s > 0.0 else 0.56)
 		return Vector3(xs[i], up, signf(c) * pow(absf(c), 0.6) * r * 1.08)
 	for i in xs.size() - 1:
@@ -149,7 +150,9 @@ static func _sack(b: StavbyMesh, pos: Vector3, yaw: float, burst := false) -> vo
 				uv.append(Vector2(q.x, q.z + q.y))
 			for j in 4:
 				p[j] = xf * (p[j] as Vector3)
-			b.quad("cloth", p, n, uv, col)
+			b.quad("rope", p, n, uv, col)
+	# záplata
+	b.box("cloth", xf * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(b.rand(-0.08, 0.08), 0.066, 0.075)), Vector3(0.09, 0.012, 0.075), b.tint(0.35, Color(0.42, 0.34, 0.24)), 0.005)
 	# šev po boku a přes vršek, zavázané hrdlo
 	for side: float in [-1.0, 1.0]:
 		var seam := PackedVector3Array()
@@ -158,7 +161,7 @@ static func _sack(b: StavbyMesh, pos: Vector3, yaw: float, burst := false) -> vo
 		b.tube("rope", seam, 0.006, -1.0, 4, Color(0.42, 0.33, 0.2), false)
 	b.rod("rope", xf * Vector3(0.19, 0, 0), xf * Vector3(0.225, 0.004, 0), 0.034, Color(0.75, 0.6, 0.38), 8)
 	for z: float in [-0.022, 0.022]:
-		b.rod("cloth", xf * Vector3(0.222, 0.004, z * 0.3), xf * Vector3(0.275, 0.015, z * 1.8), 0.016, col, 6, 0.032)
+		b.rod("rope", xf * Vector3(0.222, 0.004, z * 0.3), xf * Vector3(0.275, 0.015, z * 1.8), 0.016, col, 6, 0.032)
 	if burst:
 		b.lathe("soil", xf * Vector3(0, -pos.y, 0.17), PackedVector2Array([Vector2(0.2, 0.0), Vector2(0.11, 0.035), Vector2(0.0, 0.07)]), 14, Color(1.0, 0.9, 0.7))
 

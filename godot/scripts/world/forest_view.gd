@@ -678,7 +678,7 @@ func _build_particles() -> void:
 	leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	leaf.backlight_enabled = true
 	leaf.backlight = Color(0.6, 0.4, 0.1)
-	_leaves = _particles(FALLING_LEAVES, 12.0, Vector3(17, 2, 17), Vector2(0.11, 0.11), leaf)
+	_leaves = _particles(FALLING_LEAVES, 12.0, Vector3(17, 2, 17), Vector2(0.085, 0.085), leaf)
 	var lp: ParticleProcessMaterial = _leaves.process_material
 	lp.gravity = Vector3(0.12, -0.55, 0.05)
 	lp.damping_min = 0.6

@@ -177,7 +177,7 @@ static func _fur(color: Color, scale := 3.0) -> StandardMaterial3D:
 	m.uv1_scale = Vector3(scale, scale, scale)
 	m.roughness = 0.95
 	m.rim_enabled = true
-	m.rim = 0.35
+	m.rim = 0.18
 	return m
 
 func _owl() -> Node3D:
@@ -190,11 +190,22 @@ func _owl() -> Node3D:
 	for x: float in [-0.04, 0.04]:
 		b.rod("brass", Vector3(x, -0.14, 0.02), Vector3(x, -0.17, 0.08), 0.012, Color(0.8, 0.7, 0.5), 6, 0.004)
 	b.commit(n)
-	var body := _fur(Color(0.85, 0.68, 0.5))
-	var pale := _fur(Color(1.4, 1.25, 1.0))
-	var dark := _fur(Color(0.4, 0.3, 0.22))
-	_ball(n, Vector3(0, 0.02, 0), Vector3(0.24, 0.34, 0.2), body)
-	_ball(n, Vector3(0, 0.0, 0.055), Vector3(0.17, 0.25, 0.11), pale)
+	var body := _fur(Color(0.66, 0.52, 0.38), 7.0)
+	var pale := _fur(Color(1.0, 0.9, 0.72), 7.0)
+	var dark := _fur(Color(0.3, 0.23, 0.17), 7.0)
+	# rozcuchané tělo a na něm stovka kratičkých pírek, ať není hladké jako hračka
+	_shape(n, [Vector3(0, -0.17, -0.02), Vector3(0, -0.08, 0.0), Vector3(0, 0.03, 0.0), Vector3(0, 0.12, 0.0), Vector3(0, 0.19, 0.0)], [0.045, 0.105, 0.12, 0.1, 0.06], body, 0.16)
+	_shape(n, [Vector3(0, -0.11, 0.045), Vector3(0, -0.02, 0.065), Vector3(0, 0.08, 0.055), Vector3(0, 0.13, 0.04)], [0.025, 0.062, 0.058, 0.02], pale, 0.16)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for i in 120:
+		var a := rng.randf() * TAU
+		var y := rng.randf_range(-0.13, 0.15)
+		var r := 0.121 * sqrt(maxf(0.15, 1.0 - pow((y - 0.02) / 0.19, 2.0)))
+		var at := Vector3(sin(a) * r, y, cos(a) * r)
+		var out := Vector3(sin(a), 0, cos(a))
+		var mat: Material = pale if out.z > 0.8 and i % 2 == 0 else dark if i % 3 == 0 else body
+		_shape(n, [at, at + Vector3(0, -0.022, 0) + out * 0.008, at + Vector3(0, -0.046, 0) + out * 0.006], [0.004, 0.009, 0.0006], mat)
 	for x: float in [-0.105, 0.105]:
 		_ball(n, Vector3(x, 0.02, -0.01), Vector3(0.07, 0.28, 0.17), dark)
 	_ball(n, Vector3(0, -0.16, -0.08), Vector3(0.11, 0.17, 0.06), dark)
@@ -218,14 +229,14 @@ func _owl() -> Node3D:
 	eye.roughness = 0.1
 	eye.emission_enabled = true
 	eye.emission = Color(1.0, 0.6, 0.08)
-	eye.emission_energy_multiplier = 0.7
+	eye.emission_energy_multiplier = 0.18
 	var black := StandardMaterial3D.new()
 	black.albedo_color = Color(0.01, 0.01, 0.01)
 	black.roughness = 0.05
 	for x: float in [-0.048, 0.048]:
-		_ball(head, Vector3(x, 0.005, 0.075), Vector3(0.095, 0.095, 0.04), pale)
-		_ball(head, Vector3(x, 0.005, 0.095), Vector3(0.046, 0.046, 0.02), eye)
-		_ball(head, Vector3(x, 0.005, 0.106), Vector3(0.022, 0.022, 0.008), black)
+		_ball(head, Vector3(x, 0.005, 0.075), Vector3(0.09, 0.088, 0.03), pale)
+		_ball(head, Vector3(x, 0.005, 0.095), Vector3(0.038, 0.038, 0.018), eye)
+		_ball(head, Vector3(x, 0.005, 0.106), Vector3(0.02, 0.02, 0.008), black)
 		var ear := _ball(head, Vector3(x * 1.7, 0.095, 0.0), Vector3(0.035, 0.1, 0.035), dark)
 		ear.rotation.z = -signf(x) * 0.5
 	_ball(head, Vector3(0, -0.03, 0.103), Vector3(0.022, 0.045, 0.03), dark)
@@ -289,10 +300,10 @@ func _squirrel() -> Node3D:
 	n.name = "Squirrel"
 	add_child(n)
 	# místní osy: +y po kmeni nahoru (hlavou napřed), +z ven z kůry
-	var fur := _fur(Color(1.05, 0.5, 0.24), 5.0)
-	var belly := _fur(Color(1.5, 1.3, 1.05), 5.0)
+	var fur := _fur(Color(0.72, 0.38, 0.2), 9.0)
+	var belly := _fur(Color(1.05, 0.92, 0.74), 9.0)
 	_shape(n, [Vector3(0, -0.11, 0.045), Vector3(0, -0.07, 0.065), Vector3(0, 0.0, 0.062), Vector3(0, 0.06, 0.05), Vector3(0, 0.1, 0.064), Vector3(0, 0.135, 0.075), Vector3(0, 0.165, 0.068), Vector3(0, 0.188, 0.058)],
-		[0.012, 0.05, 0.048, 0.031, 0.034, 0.033, 0.018, 0.005], fur, 0.08)
+		[0.012, 0.05, 0.048, 0.031, 0.034, 0.033, 0.018, 0.005], fur, 0.28)
 	_shape(n, [Vector3(0, -0.06, 0.04), Vector3(0, 0.0, 0.035), Vector3(0, 0.07, 0.035), Vector3(0, 0.14, 0.055)], [0.01, 0.036, 0.022, 0.008], belly, 0.05)
 	var black := StandardMaterial3D.new()
 	black.albedo_color = Color(0.01, 0.008, 0.005)
@@ -309,7 +320,7 @@ func _squirrel() -> Node3D:
 	tail.position = Vector3(0, -0.09, 0.05)
 	n.add_child(tail)
 	_shape(tail, [Vector3(0, 0.0, 0.0), Vector3(0, -0.06, 0.012), Vector3(0, -0.12, 0.05), Vector3(0, -0.14, 0.11), Vector3(0, -0.105, 0.165), Vector3(0, -0.05, 0.18), Vector3(0, -0.015, 0.165)],
-		[0.012, 0.027, 0.046, 0.055, 0.05, 0.032, 0.004], fur, 0.35)
+		[0.012, 0.027, 0.046, 0.055, 0.05, 0.032, 0.004], fur, 0.75)
 	n.visible = false
 	return n
 

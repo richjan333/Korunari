@@ -243,11 +243,20 @@ func _camp() -> void:
 		_rod(camp, Vector3(cos(a) * 0.34, 0.05, sin(a) * 0.34), Vector3(-cos(a) * 0.3, 0.1, -sin(a) * 0.3), 0.045, charred)
 	# zhroucený stan
 	var tent := _node(camp, Vector3(-1.35, 0, 0.1))
-	var cloth := _cloth(Color(1.1, 0.85, 0.42))
-	_box(tent, Vector3(0.9, 0.03, 1.6), Vector3(-0.35, 0.34, 0), cloth, Vector3(0, 0, 0.72))
-	_box(tent, Vector3(0.95, 0.03, 1.6), Vector3(0.34, 0.2, 0.05), cloth, Vector3(0.04, 0.06, -0.38))
-	_rod(tent, Vector3(0, 0, 0.82), Vector3(-0.08, 0.72, 0.8), 0.025, _wood())
-	_rod(tent, Vector3(0, 0, -0.82), Vector3(0.3, 0.45, -0.7), 0.025, _wood())
+	var b := StavbyMesh.new(73)
+	var ochre := Color(0.6, 0.45, 0.2)
+	var front := Vector3(-0.06, 0.74, 0.8)
+	var back := Vector3(0.16, 0.44, -0.75)
+	_canvas(b, front, back, Vector3(-0.72, 0.03, -0.86), Vector3(-0.8, 0.03, 0.9), ochre, 0.1)
+	_canvas(b, front, back, Vector3(0.7, 0.03, -0.7), Vector3(0.74, 0.03, 0.72), ochre * 0.86, 0.22)
+	b.rod("wood", Vector3(0, 0, 0.82), front + Vector3(0, 0.08, 0), 0.025)
+	b.rod("wood", Vector3(0, 0, -0.82), back + Vector3(0, 0.08, 0), 0.025)
+	b.tube("rope", PackedVector3Array([front, back]), 0.014)
+	for p: Vector3 in [Vector3(-1.1, 0, 1.15), Vector3(1.05, 0, 1.0), Vector3(-1.05, 0, -1.1)]:
+		b.rod("rope", front if p.z > 0.0 else back, p + Vector3(0, 0.06, 0), 0.006)
+		b.rod("wood_dark", p, p + Vector3(0, 0.11, 0), 0.018)
+	b.block("cloth", Vector3(-0.15, 0.09, 1.05), Vector3(0.55, 0.16, 0.3), Color(0.2, 0.28, 0.32), 0.4, 0.075)
+	b.commit(tent)
 	var cans := _node(camp, Vector3(0.85, 0, -0.35))
 	for i in 3:
 		var p := Vector3(i * 0.17 - 0.17, 0.09, (i % 2) * 0.13)
@@ -300,27 +309,84 @@ func _tyre(parent: Node3D, pos: Vector3, r: float, rot := Vector3(PI / 2, 0, 0))
 	_mesh(axle, t, Vector3.ZERO, _mat("ph_cloth", Color(0.09, 0.09, 0.095), 3.0))
 	_cyl(axle, r * 0.55, r * 0.55, r * 0.3, Vector3.ZERO, _rust(Color(0.8, 0.75, 0.7)))
 
+## Kolo se zaoblenou pneumatikou, ráfkem a poklicí; osa podél z, side = strana vozu.
+func _wheel_at(b: StavbyMesh, c: Vector3, r: float, side: float) -> void:
+	var ring := PackedVector3Array()
+	for i in 25:
+		var a := TAU * i / 24.0
+		ring.append(c + Vector3(cos(a), sin(a), 0) * (r - 0.09))
+	b.tube("rubber", ring, 0.095, -1.0, 10, Color.WHITE, false)
+	b.rod("rust", c - Vector3(0, 0, 0.07), c + Vector3(0, 0, 0.07), r - 0.15, Color(0.75, 0.72, 0.7), 20)
+	b.rod("metal", c + Vector3(0, 0, side * 0.07), c + Vector3(0, 0, side * 0.1), r * 0.24, Color(0.75, 0.75, 0.75), 16, r * 0.17)
+	for i in 5:
+		var a := TAU * i / 5.0
+		b.rod("iron", c + Vector3(cos(a), sin(a), 0) * r * 0.36 + Vector3(0, 0, side * 0.06), c + Vector3(cos(a), sin(a), 0) * r * 0.36 + Vector3(0, 0, side * 0.085), 0.022, Color.WHITE, 8)
+	# tmavý lem blatníku
+	var arch := PackedVector3Array()
+	for i in 13:
+		var a := PI * i / 12.0
+		arch.append(c + Vector3(cos(a) * (r + 0.07), sin(a) * (r + 0.07), side * -0.02))
+	b.tube("iron", arch, 0.035, -1.0, 7)
+
+## Polštáře mechu (ploché nepravidelné kopečky) a spadané listí na střeše.
+func _mossy(b: StavbyMesh, center: Vector3, half: Vector2, count: int) -> void:
+	for i in count:
+		var p := center + Vector3(_rng.randf_range(-half.x, half.x), -0.012, _rng.randf_range(-half.y, half.y))
+		for k in 4:
+			var r := _rng.randf_range(0.05, 0.15)
+			var q := p + Vector3(_rng.randf_range(-0.14, 0.14), k * 0.002, _rng.randf_range(-0.1, 0.1))
+			b.lathe("moss", q, PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.75, r * 0.22), Vector2(r * 0.35, r * 0.34), Vector2(0.0, r * 0.36)]), 9, b.tint(0.35), Vector2(1.0, _rng.randf_range(0.5, 1.0)))
+	for i in count * 3:
+		var p := center + Vector3(_rng.randf_range(-half.x, half.x), 0.012, _rng.randf_range(-half.y, half.y))
+		var col := [Color(0.9, 0.55, 0.12), Color(0.75, 0.3, 0.06), Color(0.95, 0.72, 0.2)][_rng.randi() % 3] as Color
+		b.block("paint", p, Vector3(0.07, 0.006, 0.045), col, _rng.randf() * TAU, 0.002)
+
+## Zatečené rezavé pruhy na bocích: nahoře širší, dolů se ztrácejí.
+func _streaks(b: StavbyMesh, x0: float, x1: float, y: float, z: float, count: int) -> void:
+	for i in count:
+		var top := Vector3(_rng.randf_range(x0, x1), y + _rng.randf_range(-0.05, 0.2), z - signf(z) * 0.006)
+		var low := top - Vector3(_rng.randf_range(-0.012, 0.012), _rng.randf_range(0.07, 0.3), 0)
+		b.rod("rust", top, low, _rng.randf_range(0.008, 0.017), b.tint(0.3, Color(0.7, 0.45, 0.3)), 6, 0.001)
+
 func _van() -> void:
 	var van := _site("dodavka", _best_yaw("dodavka", Vector2(2.1, 1.0)))
 	van.rotation.z = 0.035
-	var paint := _rust(Color(1.5, 1.35, 1.1))
-	var red := _rust(Color(1.15, 0.6, 0.45))
-	var glass := _mat("ph_rust", Color(0.08, 0.12, 0.15), 0.3, 0.7)
-	_box(van, Vector3(2.5, 1.25, 1.65), Vector3(-0.55, 1.17, 0), paint)
-	_box(van, Vector3(2.52, 0.34, 1.67), Vector3(-0.55, 0.62, 0), red)
-	_box(van, Vector3(2.4, 0.1, 1.5), Vector3(-0.55, 1.84, 0), paint)
-	_box(van, Vector3(1.0, 0.72, 1.62), Vector3(1.18, 0.82, 0), red)
-	_box(van, Vector3(0.62, 0.62, 1.54), Vector3(0.97, 1.47, 0), paint)
-	_box(van, Vector3(0.07, 0.66, 1.4), Vector3(1.38, 1.46, 0), glass, Vector3(0, 0, 0.42))
-	for z in [-0.78, 0.78]:
-		_box(van, Vector3(0.48, 0.42, 0.04), Vector3(0.96, 1.5, z * 1.0), glass)
-		_box(van, Vector3(0.03, 1.1, 0.02), Vector3(0.1, 1.12, z * 1.07), _dark())
-		_box(van, Vector3(0.14, 0.14, 0.04), Vector3(1.69, 0.9, z * 0.75), _mat("ph_cloth", Color(1.4, 1.3, 0.9), 2.0))
-		_tyre(van, Vector3(-1.25, 0.36, z * 1.06), 0.38)
-		_tyre(van, Vector3(1.15, 0.36, z * 1.06), 0.38)
-	_box(van, Vector3(0.14, 0.2, 1.7), Vector3(1.74, 0.52, 0), _dark())
-	_box(van, Vector3(0.14, 0.2, 1.7), Vector3(-1.84, 0.52, 0), _dark())
-	_box(van, Vector3(0.06, 0.16, 1.1), Vector3(1.7, 0.78, 0), _dark())
+	var b := StavbyMesh.new(71)
+	var cream := Color(0.74, 0.68, 0.52)
+	var red := Color(0.5, 0.2, 0.12)
+	# skříň a kabina se zaoblenými hranami
+	b.block("paint", Vector3(-0.55, 1.2, 0), Vector3(2.55, 1.3, 1.68), cream, 0.0, 0.3)
+	b.block("paint", Vector3(-0.55, 0.68, 0), Vector3(2.58, 0.44, 1.7), red, 0.0, 0.14)
+	b.block("paint", Vector3(1.12, 0.86, 0), Vector3(1.18, 0.74, 1.66), red, 0.0, 0.27)
+	b.block("paint", Vector3(0.92, 1.44, 0), Vector3(0.74, 0.72, 1.58), cream, 0.0, 0.24)
+	# skla: čelní šikmé, boční a zadní okénka
+	b.box("glass", Transform3D(Basis(Vector3.BACK, 0.4), Vector3(1.3, 1.48, 0)), Vector3(0.07, 0.56, 1.34), Color.WHITE, 0.03)
+	for z: float in [-1.0, 1.0]:
+		b.block("glass", Vector3(0.94, 1.53, z * 0.79), Vector3(0.5, 0.38, 0.035), Color.WHITE, 0.0, 0.015)
+		b.block("glass", Vector3(-1.2, 1.46, z * 0.84), Vector3(0.6, 0.34, 0.035), Color.WHITE, 0.0, 0.015)
+		# spáry dveří, klika, zrcátko
+		b.rod("iron", Vector3(0.52, 0.6, z * 0.848), Vector3(0.52, 1.72, z * 0.848), 0.008)
+		b.rod("iron", Vector3(-0.28, 0.6, z * 0.852), Vector3(-0.28, 1.76, z * 0.852), 0.008)
+		b.block("metal", Vector3(0.62, 1.15, z * 0.862), Vector3(0.14, 0.035, 0.03), Color.WHITE, 0.0, 0.012)
+		b.rod("iron", Vector3(1.3, 1.22, z * 0.82), Vector3(1.4, 1.34, z * 1.02), 0.014)
+		b.block("iron", Vector3(1.4, 1.36, z * 1.04), Vector3(0.08, 0.2, 0.12), Color.WHITE, 0.0, 0.035)
+		b.rod("brass", Vector3(1.68, 0.92, z * 0.55), Vector3(1.73, 0.92, z * 0.55), 0.11, Color.WHITE, 18, 0.085)
+		b.block("paint", Vector3(-1.84, 0.95, z * 0.66), Vector3(0.05, 0.26, 0.14), Color(0.55, 0.06, 0.04), 0.0, 0.02)
+		_wheel_at(b, Vector3(-1.22, 0.38, z * 0.86), 0.39, z)
+		_wheel_at(b, Vector3(1.12, 0.38, z * 0.86), 0.39, z)
+		_streaks(b, -1.65, 0.45, 0.92, z * 0.856, 16)
+	# nárazníky, maska a nosič s bednou
+	for x: float in [-1.88, 1.74]:
+		b.block("iron", Vector3(x, 0.52, 0), Vector3(0.15, 0.18, 1.76), Color.WHITE, 0.0, 0.07)
+	for i in 5:
+		b.rod("iron", Vector3(1.72, 0.66 + i * 0.055, -0.34), Vector3(1.72, 0.66 + i * 0.055, 0.34), 0.014)
+	for z: float in [-0.62, 0.62]:
+		b.rod("iron", Vector3(-1.6, 1.94, z), Vector3(0.35, 1.94, z), 0.022)
+		for x: float in [-1.5, -0.6, 0.25]:
+			b.rod("iron", Vector3(x, 1.84, z), Vector3(x, 1.94, z), 0.02)
+	b.block("wood_dark", Vector3(-1.05, 2.07, 0.05), Vector3(0.75, 0.24, 0.6), Color.WHITE, 0.25, 0.03)
+	_mossy(b, Vector3(-0.35, 1.855, 0), Vector2(0.9, 0.62), 11)
+	b.commit(van)
 
 ## Vlnitý plech: řada zaoblených žeber.
 func _sheet(parent: Node3D, size: Vector2, pos: Vector3, rot: Vector3, tint := Color.WHITE) -> void:
@@ -466,22 +532,63 @@ func _bus() -> void:
 	var bus := _site("autobus", _best_yaw("autobus", Vector2(2.6, 1.15)))
 	bus.rotation.z = -0.03
 	bus.scale = Vector3(0.76, 0.92, 0.95)   # krátký vesnický autobus, ať se vejde mezi kmeny
-	var paint := _rust(Color(1.05, 1.05, 0.7))
-	var white := _rust(Color(1.25, 1.3, 1.3))
-	var glass := _mat("ph_rust", Color(0.07, 0.11, 0.14), 0.3, 0.7)
-	_box(bus, Vector3(6.4, 0.95, 2.2), Vector3(0, 0.95, 0), paint)
-	_box(bus, Vector3(6.42, 0.1, 2.22), Vector3(0, 1.1, 0), white)
-	_box(bus, Vector3(6.25, 0.85, 2.08), Vector3(0, 1.86, 0), glass)
+	var b := StavbyMesh.new(72)
+	var yellow := Color(0.68, 0.55, 0.22)
+	var white := Color(0.78, 0.76, 0.68)
+	b.block("paint", Vector3(0, 0.98, 0), Vector3(6.45, 1.02, 2.22), yellow, 0.0, 0.3)
+	b.block("paint", Vector3(0, 1.12, 0), Vector3(6.48, 0.12, 2.25), white, 0.0, 0.05)
+	b.block("glass", Vector3(0, 1.86, 0), Vector3(6.26, 0.86, 2.08), Color.WHITE, 0.0, 0.22)
 	for i in 9:
-		_box(bus, Vector3(0.14, 0.86, 2.18), Vector3(-3.1 + i * 0.775, 1.86, 0), white)
-	_box(bus, Vector3(6.4, 0.2, 2.2), Vector3(0, 2.38, 0), white)
-	_box(bus, Vector3(6.1, 0.12, 1.9), Vector3(0, 2.52, 0), _rust(Color(0.75, 0.8, 0.6)))
-	_box(bus, Vector3(0.9, 1.7, 0.03), Vector3(2.35, 1.35, 1.12), _dark())
-	for x in [-2.2, 1.55]:
-		for z in [-1.05, 1.05]:
-			_tyre(bus, Vector3(x, 0.42, z), 0.46)
-	for x in [-3.25, 3.25]:
-		_box(bus, Vector3(0.15, 0.24, 2.25), Vector3(x, 0.58, 0), _dark())
+		var x := -3.06 + i * 0.765
+		for z: float in [-1.05, 1.05]:
+			b.block("paint", Vector3(x, 1.86, z), Vector3(0.13, 0.9, 0.09), white, 0.0, 0.04)
+	# vypouklá střecha
+	b.block("paint", Vector3(0, 2.4, 0), Vector3(6.46, 0.34, 2.2), white, 0.0, 0.16)
+	b.block("rust", Vector3(0, 2.57, 0), Vector3(5.8, 0.12, 1.7), Color(0.8, 0.78, 0.66), 0.0, 0.06)
+	# otevřené dveře, schod, zrcátka a světla
+	b.block("iron", Vector3(2.35, 1.35, 1.09), Vector3(0.86, 1.72, 0.08), Color.WHITE, 0.0, 0.03)
+	b.block("glass", Vector3(2.9, 1.5, 1.28), Vector3(0.06, 1.3, 0.42), Color.WHITE, 0.0, 0.02)
+	b.block("iron", Vector3(2.35, 0.36, 1.18), Vector3(0.8, 0.08, 0.3), Color.WHITE, 0.0, 0.03)
+	for z: float in [-1.0, 1.0]:
+		for x: float in [-2.2, 1.55]:
+			_wheel_at(b, Vector3(x, 0.46, z * 1.1), 0.48, z)
+		b.rod("brass", Vector3(3.2, 0.95, z * 0.7), Vector3(3.27, 0.95, z * 0.7), 0.13, Color.WHITE, 18, 0.1)
+		b.block("paint", Vector3(-3.24, 1.0, z * 0.78), Vector3(0.05, 0.34, 0.18), Color(0.55, 0.06, 0.04), 0.0, 0.02)
+		b.rod("iron", Vector3(3.1, 1.6, z * 1.0), Vector3(3.4, 1.85, z * 1.2), 0.018)
+		b.block("iron", Vector3(3.4, 1.78, z * 1.22), Vector3(0.08, 0.26, 0.15), Color.WHITE, 0.0, 0.04)
+		_streaks(b, -2.9, 1.0, 0.85, z * 1.115, 34)
+	for x: float in [-3.28, 3.28]:
+		b.block("iron", Vector3(x, 0.58, 0), Vector3(0.18, 0.22, 2.28), Color.WHITE, 0.0, 0.08)
+	_mossy(b, Vector3(0, 2.64, 0), Vector2(2.6, 0.7), 26)
+	b.commit(bus)
+
+## Zborcená plachta mezi čtyřmi rohy (a-b hřeben, d-c u země), prověšená a zmačkaná.
+func _canvas(b: StavbyMesh, a: Vector3, bb: Vector3, c: Vector3, d: Vector3, col: Color, sag: float) -> void:
+	const N := 10
+	var pt := func(u: float, v: float) -> Vector3:
+		var p := a.lerp(bb, u).lerp(d.lerp(c, u), v)
+		p.y -= sag * sin(PI * u) * sin(PI * v)
+		p.y += sin(u * 19.0 + v * 7.0) * sin(v * 13.0) * 0.025
+		return p
+	var normal := func(u: float, v: float) -> Vector3:
+		var du: Vector3 = pt.call(u + 0.02, v) - pt.call(u - 0.02, v)
+		var dv: Vector3 = pt.call(u, v + 0.02) - pt.call(u, v - 0.02)
+		var n := dv.cross(du).normalized()
+		return n if n.y >= 0.0 else -n
+	for i in N:
+		for j in N:
+			var uv := [Vector2(i, j) / N, Vector2(i + 1, j) / N, Vector2(i + 1, j + 1) / N, Vector2(i, j + 1) / N]
+			var p := []
+			var n := []
+			var under := []
+			var back := []
+			for q: Vector2 in uv:
+				p.append(pt.call(q.x, q.y))
+				n.append(normal.call(q.x, q.y))
+				under.append(pt.call(q.x, q.y) + Vector3(0, -0.012, 0))
+				back.append(-normal.call(q.x, q.y))
+			b.quad("cloth", p, n, uv, col)
+			b.quad("cloth", under, back, uv, col * 0.7)
 
 func _waterwheel() -> void:
 	var p: Vector2 = WorldMap.SITES["kolo"]

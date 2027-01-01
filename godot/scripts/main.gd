@@ -99,6 +99,10 @@ func _ready() -> void:
 			rig.distance = v[1] if v.size() > 1 else rig.distance
 			rig.tilt = v[2] if v.size() > 2 else rig.tilt
 			rig.snap()
+			if Snimek.arg("misto") != "": # --misto=x,z: pohled na jiné místo než na hráče
+				var m := Snimek.arg("misto").split_floats(",")
+				rig.set_focus(Vector3(m[0], 0, m[1]))
+				Hra.s.player.pos = Vector3(m[0], 0, m[1] + 1.5)
 	if Snimek.arg("mereni") != "":
 		_measure = []
 		get_window().mode = Window.MODE_FULLSCREEN
