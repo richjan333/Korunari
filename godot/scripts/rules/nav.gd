@@ -337,9 +337,9 @@ static func ladders_near(s: GameState, deck: String, pos: Vector3, reach := Bala
 		var a: Vector3 = d.link.a
 		var b: Vector3 = d.link.b
 		if deck == other and pos.distance_to(a) < reach:
-			out.append({"deck": d.id, "from": a, "to": mouth_point(s, d.id, b), "to_deck": d.id, "up": b.y > a.y})
+			out.append({"deck": d.id, "from": a, "end": b, "to": mouth_point(s, d.id, b), "to_deck": d.id, "up": b.y > a.y})
 		elif deck == d.id and pos.distance_to(b) < reach:
-			out.append({"deck": d.id, "from": b, "to": mouth_point(s, other, a), "to_deck": other, "up": a.y > b.y})
+			out.append({"deck": d.id, "from": b, "end": a, "to": mouth_point(s, other, a), "to_deck": other, "up": a.y > b.y})
 	return out
 
 # ---------------------------------------------------------------- cesty

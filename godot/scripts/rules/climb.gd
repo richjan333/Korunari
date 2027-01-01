@@ -10,10 +10,11 @@ static func actions(s: GameState) -> Array[GameAction]:
 		var id := "climb_%s_%s" % [l.deck, "up" if up else "down"]
 		var from: Vector3 = l.from
 		var to: Vector3 = l.to
+		var end: Vector3 = l.end
 		var to_deck: String = l.to_deck
 		var run := func(st: GameState) -> void:
 			st.player.pose = "climb"
-			st.player.climb = {"from": from, "to": to, "deck": to_deck, "t": 0.0}
+			st.player.climb = {"from": from, "end": end, "to": to, "deck": to_deck, "t": 0.0}
 		out.append(GameAction.make(id, "Vylézt nahoru" if up else "Slézt dolů", from, run, 0.0, "", 50))
 	return out
 

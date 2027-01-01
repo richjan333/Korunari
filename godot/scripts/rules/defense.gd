@@ -36,7 +36,7 @@ static func guards(s: GameState) -> int:
 	return 0
 
 static func points(s: GameState) -> int:
-	var sum := guards(s)
+	var sum := guards(s) + Story.defense_bonus(s)
 	for key: String in PARTS:
 		sum += int(s.defense.get(key, 0))
 	return sum

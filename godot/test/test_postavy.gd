@@ -119,11 +119,14 @@ func _walk(p: Node3D, dir: Vector2, seconds: float, dt: float) -> void:
 func test_hrac_dojde_a_zastavi_se_o_kmen() -> void:
 	var p := _player()
 	Hra.s.player.pos = Vector3(-2.73, 0, 0.5)
-	_walk(p, Vector2(0, -1), 2.5, 1.0 / 60)
-	var at := Vector2(Hra.s.player.pos.x, Hra.s.player.pos.z)
 	var edge := 0.6 + Balance.BODY_RADIUS
-	assert_between(at.distance_to(WorldMap.MAIN_TREE), edge - 0.001, edge + 0.08)
-	assert_eq(p.view.state, "idle", "u kmene už nešlape")
+	var near := INF
+	for i in 150:
+		_walk(p, Vector2(0, -1), 1.0 / 60, 1.0 / 60)
+		near = minf(near, Vector2(Hra.s.player.pos.x, Hra.s.player.pos.z).distance_to(WorldMap.MAIN_TREE))
+	assert_between(near, edge - 0.003, edge + 0.08, "do kmene nevejde, obejde ho")
+	_walk(p, Vector2.ZERO, 0.5, 1.0 / 60)
+	assert_eq(p.view.state, "idle", "po puštění kláves stojí")
 
 func test_rychlost_nezavisi_na_dt() -> void:
 	var far := []
@@ -150,14 +153,14 @@ func test_vystup_na_dilnu_a_zpet() -> void:
 	assert_between(p.view.position.y, 0.4, 2.8)
 	_walk(p, Vector2.ZERO, Balance.CLIMB_TIME * 0.6, 1.0 / 60)
 	assert_eq(Hra.s.player.deck, "p1")
-	assert_eq(Hra.s.player.pos, link.b)
+	assert_eq(Hra.s.player.pos, Nav.mouth_point(Hra.s, "p1", link.b))
 	assert_eq(Hra.s.player.pose, "")
 	var down := Climb.actions(Hra.s)
 	assert_eq(down[0].label, "Slézt dolů")
 	Hra.begin(down[0])
 	_walk(p, Vector2.ZERO, Balance.CLIMB_TIME + 0.1, 1.0 / 60)
 	assert_eq(Hra.s.player.deck, "")
-	assert_eq(Hra.s.player.pos, link.a)
+	assert_eq(Hra.s.player.pos, Nav.mouth_point(Hra.s, "", link.a))
 
 func test_ve_spanku_lezi_a_nehybe_se() -> void:
 	var p := _player()

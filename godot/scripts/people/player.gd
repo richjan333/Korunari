@@ -5,7 +5,7 @@ const ACCEL := 14.0          ## m/s²
 const BRAKE := 20.0
 const TURN := 12.0
 const KEYS := {"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-	"cam_left": [KEY_Q], "cam_right": [KEY_R], "act": [KEY_E], "swing": [KEY_SPACE]}
+	"cam_left": [KEY_Q], "cam_right": [KEY_R], "swing": [KEY_SPACE]}
 
 var view: CharacterView
 var rig: CameraRig
@@ -103,18 +103,8 @@ func _process(dt: float) -> void:
 		return
 	step(minf(dt, 0.1), input_dir())
 	_swing_cd -= dt
-	if Input.is_action_just_pressed("act"):
-		_act()
 	if Input.is_action_just_pressed("swing"):
 		_swing()
-
-func _act() -> void:
-	if Hra.current or Hra.s.player.pose != "":
-		return
-	for a in Hra.offers():
-		if a.ok():
-			Hra.begin(a)
-			return
 
 func _swing() -> void:
 	if _swing_cd > 0.0 or Hra.s.player.pose != "" or Hra.s.phase == "sleep":
@@ -145,9 +135,10 @@ func step(dt: float, dir: Vector2) -> void:
 		velocity = Vector2.ZERO
 		var c: Dictionary = p.climb
 		var from: Vector3 = c.from
-		var to: Vector3 = c.to
+		var to: Vector3 = c.end
 		var k := Climb.advance(s, dt)
-		view.climb(k, from, to)
+		view.climb(minf(1.0, k / 0.88), from, to)
+		view.position += ((c.to as Vector3) - to) * smoothstep(0.88, 1.0, k) # odstup od hrany na bezpečné místo
 		var high := from if from.y > to.y else to
 		var low := to if from.y > to.y else from
 		p.yaw = atan2(high.x - low.x, high.z - low.z)
