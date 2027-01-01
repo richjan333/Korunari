@@ -54,10 +54,13 @@ func _process(dt: float) -> void:
 
 ## Jeden krok hry; testy ho volají přímo.
 func step(dt: float) -> void:
+	var now := s
 	s.time += dt
 	for m in modules:
 		if has_static(m, "tick"):
 			m.call("tick", s, dt)
+			if s != now: # smrt nebo načtení uprostřed kroku: zbytek patří až novému stavu
+				return
 	_offer_t -= dt
 	if _offer_t <= 0.0:
 		_offer_t = 0.12
@@ -65,11 +68,13 @@ func step(dt: float) -> void:
 	if current:
 		_run_current(dt)
 
+static var _has := {}
+
 static func has_static(m: Script, fn: String) -> bool:
-	for d in m.get_script_method_list():
-		if d.name == fn:
-			return true
-	return false
+	var key := m.resource_path + ":" + fn
+	if not _has.has(key):
+		_has[key] = m.get_script_method_list().any(func(d: Dictionary) -> bool: return d.name == fn)
+	return _has[key]
 
 func collect_actions() -> Array[GameAction]:
 	var out: Array[GameAction] = []

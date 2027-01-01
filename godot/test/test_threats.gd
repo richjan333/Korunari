@@ -100,8 +100,10 @@ func test_noc_na_zemi_je_nebezpecna_na_plosine_bezpecna() -> void:
 	var s := GameState.fresh()
 	s.phase = "night"
 	s.player.pos = Vector3(1.0, 0, 4.0)
+	watch_signals(Hra)
 	_run(s, 30.0)
-	assert_lt(s.player.health, 50.0)
+	assert_signal_emitted(Hra, "died", "noc na zemi zabije")
+	assert_eq(s.player.deck, "p1", "probere se na dílně")
 	var t := GameState.fresh()
 	t.phase = "night"
 	t.player.deck = "p1"

@@ -83,7 +83,7 @@ func test_klady_nejdou_s_krysou_ani_z_dalky() -> void:
 	_run(3.0)
 	assert_eq(s.count("klady"), 0)
 	_go(Vector3(p.x, 0, p.y))
-	s.threats.append({"kind": "rat", "pos": Vector3(p.x + 1.2, 0, p.y)})
+	s.threats.append(Threats._new(s, "rat", Vector3(p.x + 1.2, 0, p.y), 2, "idle"))
 	_run(3.0)
 	assert_eq(s.count("klady"), 0)
 
