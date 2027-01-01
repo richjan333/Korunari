@@ -1,5 +1,5 @@
 extends UiWindow
-## Panel Osada (O): zásoby a lidé; další záložky (Práce, Stavět, Obrana) přidá add_tab().
+## Panel Osada (O): zásoby, lidé, práce, stavění, obrana a energie; další záložky přidá add_tab().
 
 const ROLES := {"": "Volno", "volno": "Volno", "drevo": "Dřevo", "kuchyne": "Kuchyně", "zahrada": "Zahrada", "hlidka": "Hlídka", "sber": "Sběr", "lov": "Lov"}
 const STATES := {"coming": "Na cestě", "waiting": "Čeká dole", "here": "V osadě", "left": "Mimo osadu", "away": "Na výpravě"}
@@ -17,7 +17,11 @@ func _ready() -> void:
 	tabs.get_tab_bar().focus_mode = Control.FOCUS_ALL
 	col.add_child(tabs)
 	add_tab("Zásoby", _stock_page())
-	add_tab("Lidé", _people_page())
+	_add_page("Lidé", "tab_people")
+	_add_page("Práce", "tab_work")
+	_add_page("Stavět", "tab_build")
+	_add_page("Obrana", "tab_defense")
+	_add_page("Energie", "tab_energy")
 	for make in extra_tabs:
 		if make.is_valid():
 			var t: Array = make.call()
@@ -29,6 +33,11 @@ func add_tab(title: String, page: Control) -> void:
 	page.name = title
 	tabs.add_child(page)
 	tabs.set_tab_title(tabs.get_tab_count() - 1, title)
+
+func _add_page(title: String, script: String) -> void:
+	var page: Control = load("res://scripts/ui/%s.gd" % script).new()
+	page.set("window", self)
+	add_tab(title, page)
 
 func _page() -> ScrollContainer:
 	var s := ScrollContainer.new()
@@ -84,41 +93,6 @@ func _stock_page() -> Control:
 	elif shelves.is_empty():
 		col.add_child(UiKit.label("Regál ještě nestojí. Všechno neseš v batohu.", "MutedLabel"))
 	page.add_child(col)
-	return page
-
-func _people_page() -> Control:
-	var page := _page()
-	var list := UiKit.vbox(8)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for p in Hra.s.people:
-		var row := UiKit.panel("RowPanel")
-		var h := UiKit.hbox(18)
-		row.add_child(h)
-		var nm := _cell(UiKit.person_name(p.id), "SubheadLabel", 180, HORIZONTAL_ALIGNMENT_LEFT)
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(nm)
-		var role := str(p.get("role", ""))
-		h.add_child(_cell(ROLES.get(role, role.capitalize()), "", 130, HORIZONTAL_ALIGNMENT_LEFT))
-		var mood := float(p.get("mood", 50.0))
-		h.add_child(_cell("Nálada", "MutedLabel", 60))
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(160, 12)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.value = mood
-		if mood < 40.0:
-			bar.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.DANGER, Color.TRANSPARENT, 0, 4))
-		h.add_child(bar)
-		h.add_child(_cell("%d %%" % roundi(mood), "StrongLabel", 56))
-		var state := str(p.get("state", "here"))
-		var text: String = STATES.get(state, state)
-		if int(p.get("hungry", 0)) > 0 and state == "here":
-			text = "Má hlad"
-		h.add_child(_cell(text, "DangerLabel" if text == "Má hlad" else "MutedLabel", 130))
-		list.add_child(row)
-	if Hra.s.people.is_empty():
-		list.add_child(UiKit.label("Zatím tu jsi sám.", "MutedLabel"))
-	page.add_child(list)
 	return page
 
 func key(event: InputEventKey) -> bool:
