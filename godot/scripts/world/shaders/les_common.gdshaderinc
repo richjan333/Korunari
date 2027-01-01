@@ -16,18 +16,25 @@ float les_hide(vec3 w, vec3 cam, float foliage) {
 	float t = dot(w - cam, cp) / (len * len);
 	float d = length(w - cam - cp * clamp(t, 0.0, 1.0));
 	float h = 0.0;
-	if (t < 0.96) {
-		float r = mix(1.5, 2.2, foliage);
-		h = 1.0 - smoothstep(r, r * mix(1.3, 1.9, foliage), d);
-	}
-	if (foliage > 0.5) {
-		float high = smoothstep(les_player.y + 2.5, les_player.y + 3.6, w.y);
-		h = max(h, (1.0 - smoothstep(8.5, 10.5, length(w.xz - les_player.xz))) * high);
-		h = max(h, 1.0 - smoothstep(4.0, 6.5, distance(w, cam)));
-		// koruny před hráčem: volný kužel uprostřed záběru, po okrajích zůstanou jako rám
-		if (t > 0.0 && t < 1.05) {
-			h = max(h, (1.0 - smoothstep(0.24, 0.40, d / max(t * len, 1.0))) * high);
+	if (foliage < 0.5) {
+		// kmen: široký měkký přechod a zůstane po něm řídký stín tvaru, žádný uříznutý pahýl
+		h = (1.0 - smoothstep(0.7, 3.0, d)) * (1.0 - smoothstep(0.82, 1.04, t)) * 0.9;
+		// i jinde uprostřed záběru kmeny nad hlavou prořídnou, ať je vidět na ostatní plošiny
+		if (t > 0.0 && t < 1.25) {
+			float high = smoothstep(les_player.y + 0.2, les_player.y + 3.4, w.y);
+			h = max(h, (1.0 - smoothstep(0.14, 0.44, d / max(t * len, 1.0))) * high * 0.72);
 		}
+		return h;
+	}
+	if (t < 0.96) {
+		h = 1.0 - smoothstep(2.2, 2.2 * 1.9, d);
+	}
+	float high = smoothstep(les_player.y + 2.5, les_player.y + 3.6, w.y);
+	h = max(h, (1.0 - smoothstep(8.5, 10.5, length(w.xz - les_player.xz))) * high);
+	h = max(h, 1.0 - smoothstep(6.0, 11.0, distance(w, cam)));
+	// koruny před hráčem: volný kužel uprostřed záběru, po okrajích zůstanou jako rám
+	if (t > 0.0 && t < 1.05) {
+		h = max(h, (1.0 - smoothstep(0.24, 0.40, d / max(t * len, 1.0))) * high);
 	}
 	return h;
 }

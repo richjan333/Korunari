@@ -24,7 +24,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (PROJECTION_MATRIX[3][3] < 0.5 && les_dither(FRAGCOORD.xy, TIME) < les_hide(wpos, CAMERA_POSITION_WORLD, limb)) {
+	if (!IN_SHADOW_PASS && les_dither(FRAGCOORD.xy, TIME) < les_hide(wpos, CAMERA_POSITION_WORLD, limb)) {
 		discard;
 	}
 	vec3 c = texture(bark, UV).rgb * tint * COLOR.g;
@@ -35,6 +35,8 @@ void fragment() {
 	m = smoothstep(0.35, 0.75, m * moss_amount + (n - 0.5) * 0.9);
 	vec3 mc = texture(moss, mu).rgb * vec3(0.95, 1.05, 0.6);
 	c = mix(c, mc, m);
+	// kůra je hnědá: teplé slunce ji nesmí přebarvit do oranžova
+	c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.06, 0.98, 0.9), c, 0.55);
 	c *= 1.0 - base_dark * (1.0 - smoothstep(0.2, 2.2, wpos.y + (n - 0.5) * 1.5));
 	ALBEDO = c * (1.0 - les_wet * 0.35);
 	NORMAL_MAP = texture(bark_n, UV).rgb;

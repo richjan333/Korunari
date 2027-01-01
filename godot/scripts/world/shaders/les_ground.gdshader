@@ -14,6 +14,7 @@ uniform sampler2D noise : filter_linear_mipmap;
 // R = vyšlapaná cesta, G = stín a jehličí u kmene, B = mokro u potoka, A = louka
 uniform sampler2D mask : filter_linear, repeat_disable;
 uniform vec4 mask_rect; // x0, z0, šířka, hloubka
+global uniform vec3 les_sky;
 
 varying vec3 wpos;
 
@@ -57,10 +58,18 @@ void fragment() {
 	c *= mix(vec3(1.0), vec3(1.12, 0.98, 0.82), smoothstep(0.45, 0.7, n2));
 
 	float wet = max(les_wet, smoothstep(0.55, 0.95, mk.b));
-	float puddle = les_wet * smoothstep(0.56, 0.68, texture(noise, p * 0.21 + 0.8).r);
-	ALBEDO = c * (1.0 - wet * 0.38);
+	float puddle = les_wet * smoothstep(0.52, 0.6, texture(noise, p * 0.21 + 0.8).r);
+	ALBEDO = c * (1.0 - wet * 0.38) * (1.0 - puddle * 0.45);
 	NORMAL_MAP = mix(nm, vec3(0.5, 0.5, 1.0), puddle);
 	NORMAL_MAP_DEPTH = 1.1;
 	ROUGHNESS = mix(mix(0.95, 0.36 + n3 * 0.25, wet), 0.05, puddle);
 	SPECULAR = 0.2 + wet * 0.35;
+	// v louži se zrcadlí obloha a dopadají do ní kapky
+	if (puddle > 0.01) {
+		vec2 cell = floor(p * 5.0);
+		float seed = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+		float life = fract(TIME * 1.4 + seed);
+		float ring = smoothstep(0.06, 0.0, abs(length(fract(p * 5.0) - 0.5) - life * 0.45)) * (1.0 - life);
+		EMISSION = les_sky * puddle * (0.5 + ring * 5.0);
+	}
 }

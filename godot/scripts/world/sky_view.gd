@@ -1,34 +1,38 @@
 extends Node3D
 ## Obloha, slunce, měsíc, mlha, déšť a celkový obraz podle DayLight.phases(Hra.s).
 
-const SHADOW_DISTANCE := 70.0
-const MOON_SHADOW_DISTANCE := 45.0
-const NIGHT_PLAYER_LIGHT := 0.8
+const NIGHT_PLAYER_LIGHT := 0.75
 const RAIN_DROPS := 14000
-const RAIN_SPLASHES := 2600
+const RAIN_SPLASHES := 3400
+const HAZE_BEGIN := 26.0          ## m; blíž není žádný opar
+const HAZE_END := 100.0
 const FOLLOW := 0.9              ## rychlost dobíhání za cílovou náladou (1/s)
 const JUMP := 0.03               ## skok času, od kterého se nedobíhá
 
 const DAY := {
-	"sun": Color(1.0, 0.85, 0.64), "sun_e": 4.4, "elev": 40.0, "az": -82.0, "sun_fog": 1.6,
+	"sun": Color(1.0, 0.87, 0.68), "sun_e": 4.4, "elev": 40.0, "az": -82.0, "sun_fog": 1.9,
 	"top": Color(0.30, 0.48, 0.74), "hor": Color(0.86, 0.80, 0.64), "ground": Color(0.24, 0.19, 0.11), "disc": Color(1.0, 0.86, 0.6),
-	"fill": Color(0.62, 0.74, 0.95), "fill_e": 0.75, "fog_d": 0.0065, "fog": Color(0.90, 0.88, 0.76), "fog_em": Color(0.004, 0.005, 0.005),
-	"water": Color(0.34, 0.47, 0.56), "exp": 1.18, "sat": 1.12, "con": 1.08, "stars": 0.0, "clouds": 0.35, "moon_e": 0.0}
+	"fill": Color(0.64, 0.76, 0.95), "fill_e": 0.72, "fog_d": 0.0028, "fog": Color(0.92, 0.88, 0.74), "fog_em": Color(0.001, 0.0015, 0.0018),
+	"haze": Color(0.55, 0.60, 0.56), "haze_d": 0.34,
+	"water": Color(0.34, 0.49, 0.60), "exp": 1.15, "sat": 1.12, "con": 1.11, "stars": 0.0, "clouds": 0.35, "moon_e": 0.0}
 const DAWN := {
-	"sun": Color(1.0, 0.76, 0.58), "sun_e": 2.8, "elev": 22.0, "az": -120.0, "sun_fog": 2.4,
-	"top": Color(0.34, 0.47, 0.70), "hor": Color(0.88, 0.74, 0.66), "ground": Color(0.20, 0.19, 0.17), "disc": Color(1.0, 0.76, 0.55),
-	"fill": Color(0.66, 0.78, 0.95), "fill_e": 0.85, "fog_d": 0.022, "fog": Color(0.78, 0.85, 0.92), "fog_em": Color(0.014, 0.019, 0.026),
-	"water": Color(0.46, 0.52, 0.62), "exp": 1.15, "sat": 0.98, "con": 1.02, "stars": 0.0, "clouds": 0.4, "moon_e": 0.0}
+	"sun": Color(1.0, 0.82, 0.60), "sun_e": 4.2, "elev": 27.0, "az": -115.0, "sun_fog": 2.8,
+	"top": Color(0.30, 0.50, 0.80), "hor": Color(0.94, 0.80, 0.66), "ground": Color(0.20, 0.19, 0.15), "disc": Color(1.0, 0.82, 0.58),
+	"fill": Color(0.60, 0.76, 1.0), "fill_e": 0.75, "fog_d": 0.003, "fog": Color(0.96, 0.90, 0.78), "fog_em": Color(0.0015, 0.0022, 0.0035),
+	"haze": Color(0.62, 0.70, 0.74), "haze_d": 0.52,
+	"water": Color(0.44, 0.60, 0.74), "exp": 1.14, "sat": 1.14, "con": 1.12, "stars": 0.0, "clouds": 0.3, "moon_e": 0.0}
 const DUSK := {
-	"sun": Color(1.0, 0.73, 0.46), "sun_e": 4.4, "elev": 24.0, "az": -62.0, "sun_fog": 2.0,
+	"sun": Color(1.0, 0.74, 0.48), "sun_e": 4.2, "elev": 24.0, "az": -62.0, "sun_fog": 2.4,
 	"top": Color(0.22, 0.22, 0.48), "hor": Color(0.96, 0.52, 0.34), "ground": Color(0.18, 0.11, 0.13), "disc": Color(1.0, 0.55, 0.25),
-	"fill": Color(0.6, 0.7, 1.0), "fill_e": 1.2, "fog_d": 0.008, "fog": Color(0.82, 0.76, 0.84), "fog_em": Color(0.006, 0.006, 0.016),
-	"water": Color(0.52, 0.40, 0.55), "exp": 1.25, "sat": 1.04, "con": 1.05, "stars": 0.1, "clouds": 0.55, "moon_e": 0.0}
+	"fill": Color(0.56, 0.68, 1.0), "fill_e": 1.15, "fog_d": 0.0055, "fog": Color(0.86, 0.76, 0.80), "fog_em": Color(0.003, 0.003, 0.008),
+	"haze": Color(0.50, 0.34, 0.36), "haze_d": 0.45,
+	"water": Color(0.56, 0.42, 0.55), "exp": 1.22, "sat": 1.04, "con": 1.08, "stars": 0.1, "clouds": 0.55, "moon_e": 0.0}
 const NIGHT := {
 	"sun": Color(1.0, 0.4, 0.2), "sun_e": 0.0, "elev": 6.0, "az": -50.0, "sun_fog": 0.0,
-	"top": Color(0.012, 0.022, 0.065), "hor": Color(0.055, 0.095, 0.19), "ground": Color(0.012, 0.016, 0.03), "disc": Color(0.55, 0.66, 0.9),
-	"fill": Color(0.28, 0.44, 1.0), "fill_e": 0.75, "fog_d": 0.012, "fog": Color(0.40, 0.54, 0.90), "fog_em": Color(0.003, 0.007, 0.020),
-	"water": Color(0.09, 0.16, 0.32), "exp": 1.6, "sat": 0.95, "con": 1.0, "stars": 1.0, "clouds": 0.25, "moon_e": 1.15}
+	"top": Color(0.010, 0.018, 0.050), "hor": Color(0.040, 0.070, 0.135), "ground": Color(0.008, 0.011, 0.020), "disc": Color(0.55, 0.66, 0.9),
+	"fill": Color(0.30, 0.46, 0.82), "fill_e": 0.4, "fog_d": 0.0055, "fog": Color(0.42, 0.52, 0.78), "fog_em": Color(0.0006, 0.0014, 0.0045),
+	"haze": Color(0.012, 0.022, 0.050), "haze_d": 0.7,
+	"water": Color(0.10, 0.18, 0.34), "exp": 1.5, "sat": 1.04, "con": 1.08, "stars": 1.0, "clouds": 0.25, "moon_e": 0.62}
 
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
@@ -85,20 +89,26 @@ func _ready() -> void:
 	env.volumetric_fog_anisotropy = 0.62
 	env.volumetric_fog_sky_affect = 0.25
 	env.adjustment_enabled = true
+	# jemný opar jen v dálce (blízké okolí zůstává čisté a syté)
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = HAZE_BEGIN
+	env.fog_depth_end = HAZE_END
+	env.fog_sky_affect = 0.0
+	env.fog_sun_scatter = 0.15
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	for light: DirectionalLight3D in [sun, moon]:
 		light.shadow_enabled = true
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		light.directional_shadow_max_distance = SHADOW_DISTANCE if light == sun else MOON_SHADOW_DISTANCE
 		light.directional_shadow_blend_splits = true
 		light.shadow_bias = 0.04
 		light.shadow_normal_bias = 1.2
 		light.shadow_blur = 1.1
 		light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		add_child(light)
-	moon.light_color = Color(0.50, 0.65, 1.0)
+	moon.light_color = Color(0.56, 0.70, 0.98)
 	moon.rotation_degrees = Vector3(-48, 42, 0)
 	moon.light_volumetric_fog_energy = 1.4
 	_near.light_color = Color(0.55, 0.68, 1.0)
@@ -107,8 +117,23 @@ func _ready() -> void:
 	_near.light_volumetric_fog_energy = 0.0
 	add_child(_near)
 	_build_rain()
+	add_to_group(Quality.GROUP)
+	on_quality()
 	Hra.state_loaded.connect(func() -> void: _snap = true)
 	_process(0.0)
+
+func on_quality() -> void:
+	var c := Quality.cfg()
+	env.sdfgi_enabled = c.sdfgi
+	env.sdfgi_cascades = c.cascades
+	env.ssao_enabled = c.ssao
+	env.ssil_enabled = c.ssil
+	env.volumetric_fog_enabled = c.fog
+	sun.directional_shadow_max_distance = c.sun_dist
+	moon.directional_shadow_max_distance = c.moon_dist
+	_near.omni_range = 6.0
+	_drops.amount = int(RAIN_DROPS * c.particles)
+	_splashes.amount = int(RAIN_SPLASHES * c.particles)
 
 ## Cílová nálada: den → ráno → soumrak → noc, potom déšť.
 static func mood(s: GameState) -> Dictionary:
@@ -165,7 +190,7 @@ func _apply(focus: Vector3) -> void:
 	_sky.set_shader_parameter("stars", m.stars * (1.0 - r))
 	_sky.set_shader_parameter("clouds", lerpf(m.clouds, 1.0, r))
 	fill.light_color = (m.fill as Color).lerp(Color(0.72, 0.78, 0.86).lerp(m.fill, night), r)
-	fill.light_energy = m.fill_e * (1.0 + r * 0.35)
+	fill.light_energy = m.fill_e * (1.0 + r * lerpf(0.35, 0.9, night))
 	env.ambient_light_color = fill.light_color
 	env.ambient_light_energy = fill.light_energy
 	var water := (m.water as Color).lerp(grey * 0.9, r).srgb_to_linear()
@@ -174,6 +199,8 @@ func _apply(focus: Vector3) -> void:
 	env.volumetric_fog_albedo = (m.fog as Color).lerp(Color(0.72, 0.77, 0.84), r * (1.0 - night))
 	env.volumetric_fog_emission = (m.fog_em as Color).lerp(grey * 0.05, r)
 	env.tonemap_exposure = m.exp
+	env.fog_light_color = (m.haze as Color).lerp(grey * 0.75, r)
+	env.fog_density = clampf(m.haze_d + r * 0.3, 0.0, 1.0)
 	env.adjustment_saturation = m.sat - r * 0.15
 	env.adjustment_contrast = m.con
 	RenderingServer.global_shader_parameter_set("les_wet", r)
@@ -207,12 +234,12 @@ func _build_rain() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	mat.albedo_color = Color(0.75, 0.83, 0.95, 0.26)
+	mat.albedo_color = Color(0.74, 0.83, 0.97, 0.3)
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	mat.distance_fade_min_distance = 2.5
 	mat.distance_fade_max_distance = 9.0
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.009, 0.38)
+	quad.size = Vector2(0.008, 0.46)
 	quad.material = mat
 	_drops = _rain_particles(RAIN_DROPS, 0.75, Vector3(18, 1.5, 18), quad)
 	var pm: ParticleProcessMaterial = _drops.process_material
@@ -233,7 +260,7 @@ func _build_rain() -> void:
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.vertex_color_use_as_albedo = true
-	sm.albedo_color = Color(0.8, 0.87, 0.95, 0.48)
+	sm.albedo_color = Color(0.82, 0.9, 1.0, 0.6)
 	sm.albedo_texture = ring
 	var flat := PlaneMesh.new()
 	flat.size = Vector2(0.2, 0.2)

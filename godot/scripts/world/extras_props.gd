@@ -192,6 +192,7 @@ static func _reflector(b: StavbyMesh, n: Node3D, on: bool) -> void:
 	spot.spot_attenuation = 0.6
 	spot.light_volumetric_fog_energy = 1.6
 	spot.shadow_enabled = true
+	Quality.setup_light(spot)
 	spot.light_size = 0.1
 	tilt.add_child(spot)
 	# pára ve světle: jemný kužel s plynoucím šumem

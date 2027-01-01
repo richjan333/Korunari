@@ -583,6 +583,7 @@ static func _lamp(b: StavbyMesh, n: Node3D) -> void:
 	l.shadow_enabled = true
 	l.shadow_bias = 0.03
 	l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	Quality.setup_light(l)
 	l.visible = false
 	n.add_child(l)
 

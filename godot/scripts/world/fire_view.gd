@@ -6,12 +6,12 @@ extends Node3D
 
 ## kind → {box: objem plamene, y: výška spodku plamene, light_y, range, night, day: energie, fog, sparks, smoke, intensity, size (stíny)}
 const KINDS := {
-	"pit": {"box": Vector3(0.62, 0.9, 0.62), "y": 0.34, "light_y": 0.86, "range": 7.5, "night": 3.4, "day": 1.3, "fog": 1.4, "sparks": 22, "smoke": 14, "intensity": 0.95, "color": Color(1.0, 0.56, 0.24)},
-	"torch": {"box": Vector3(0.26, 0.5, 0.26), "y": -0.02, "light_y": 0.25, "range": 5.5, "night": 1.9, "day": 0.6, "fog": 1.2, "sparks": 6, "smoke": 6, "intensity": 1.05, "color": Color(1.0, 0.58, 0.26)},
-	"cauldron": {"box": Vector3(0.26, 0.2, 0.26), "y": 0.04, "light_y": 0.14, "range": 2.6, "night": 1.0, "day": 0.35, "fog": 0.5, "sparks": 3, "smoke": 0, "intensity": 1.1, "color": Color(1.0, 0.5, 0.2)},
-	"lantern": {"box": Vector3(0.09, 0.15, 0.09), "y": 0.07, "light_y": 0.15, "range": 4.5, "night": 1.5, "day": 0.35, "fog": 0.8, "sparks": 0, "smoke": 0, "intensity": 1.5, "color": Color(1.0, 0.68, 0.36)},
+	"pit": {"box": Vector3(0.62, 0.9, 0.62), "y": 0.34, "light_y": 0.86, "range": 8.0, "night": 4.6, "day": 1.3, "fog": 1.4, "sparks": 22, "smoke": 14, "intensity": 0.95, "color": Color(1.0, 0.50, 0.16)},
+	"torch": {"box": Vector3(0.26, 0.5, 0.26), "y": -0.02, "light_y": 0.25, "range": 6.0, "night": 2.8, "day": 0.6, "fog": 1.2, "sparks": 6, "smoke": 6, "intensity": 1.05, "color": Color(1.0, 0.52, 0.18)},
+	"cauldron": {"box": Vector3(0.26, 0.2, 0.26), "y": 0.04, "light_y": 0.14, "range": 2.6, "night": 1.0, "day": 0.35, "fog": 0.5, "sparks": 3, "smoke": 0, "intensity": 1.1, "color": Color(1.0, 0.47, 0.15)},
+	"lantern": {"box": Vector3(0.09, 0.15, 0.09), "y": 0.07, "light_y": 0.15, "range": 4.5, "night": 1.5, "day": 0.35, "fog": 0.8, "sparks": 0, "smoke": 0, "intensity": 1.5, "color": Color(1.0, 0.62, 0.27)},
 }
-const LIGHT_ATTENUATION := 1.5
+const LIGHT_ATTENUATION := 1.7
 const FLICKER := 0.16
 
 var kind := "pit"
@@ -98,9 +98,9 @@ func _build() -> void:
 	light.shadow_bias = 0.03
 	light.shadow_normal_bias = 1.0
 	light.shadow_blur = 1.5
-	if kind != "pit":
-		light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 	light.light_bake_mode = Light3D.BAKE_DYNAMIC
+	Quality.setup_light(light)
 	add_child(light)
 	_apply()
 

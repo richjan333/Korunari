@@ -128,8 +128,7 @@ static func make(kind: String) -> Node3D:
 			light.light_energy = 1.1
 			light.omni_range = 4.5
 			light.shadow_enabled = true
-			light.distance_fade_enabled = true
-			light.distance_fade_begin = 30.0
+			Quality.setup_light(light)
 			root.add_child(light)
 			for c in root.get_children():
 				if c is MeshInstance3D:

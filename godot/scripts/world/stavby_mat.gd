@@ -30,6 +30,7 @@ const DOUBLE_SIDED := ["leaf"]
 static func surface(kind: String) -> ShaderMaterial:
 	if _cache.has(kind):
 		return _cache[kind]
+	LesGlobals.ensure()
 	var k: Array = KINDS[kind]
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADERS + ("stavby_povrch_oboustranny.gdshader" if DOUBLE_SIDED.has(kind) else "stavby_povrch.gdshader"))
@@ -49,6 +50,7 @@ static func surface(kind: String) -> ShaderMaterial:
 
 static func tarp() -> ShaderMaterial:
 	if not _cache.has("tarp"):
+		LesGlobals.ensure()
 		var m := ShaderMaterial.new()
 		m.shader = load(SHADERS + "stavby_plachta.gdshader")
 		m.set_shader_parameter("albedo_tex", load(TEX + "ph_cloth.webp"))

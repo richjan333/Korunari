@@ -45,8 +45,24 @@ func _ready() -> void:
 	_trough()
 	_bus()
 	_waterwheel()
+	_batch()
 	Hra.state_loaded.connect(refresh)
 	refresh()
+
+## Sleje sítě: samostatně zůstává to, co se schovává (klády, věci k sebrání) nebo točí (kolo).
+func _batch() -> void:
+	var keep: Array = _loot.values() + [_wheel, _wheel_root]
+	for list: Array in _logs:
+		for log: Node3D in list:
+			Batch.merge(log)
+			keep.append(log)
+	for n: Node3D in _loot.values():
+		Batch.merge(n)
+	Batch.merge(_wheel)
+	Batch.merge(_wheel_root, [_wheel])
+	for n in get_children():
+		if n != _wheel_root:
+			Batch.merge(n, keep)
 
 func refresh() -> void:
 	var s: GameState = Hra.s

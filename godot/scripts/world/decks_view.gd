@@ -10,6 +10,7 @@ const FADE_SPEED := 5.0
 
 var _decks := {}               # id → {node, sig, items: {id: {node, sig}}, fade, roof_fade}
 var _t := 0.0
+var _dirty := {}          # id plošiny → přestavět sloučený stín
 
 func _ready() -> void:
 	Hra.state_loaded.connect(_reset)
@@ -56,6 +57,7 @@ func sync() -> void:
 			node.add_child(items)
 			add_child(node)
 			_decks[id] = {"node": node, "sig": sig, "items": {}, "fade": -1.0, "roof_fade": -1.0}
+			_dirty[id] = true
 		_sync_items(d)
 	for id: String in _decks.keys():
 		if not seen.has(id):
@@ -64,6 +66,10 @@ func sync() -> void:
 			_decks.erase(id)
 	_refresh()
 	_fade(1.0)
+	for id: String in _dirty:
+		if _decks.has(id):
+			Batch.shadow_proxy(_decks[id].node, ["Roof"])
+	_dirty.clear()
 
 func _sync_items(d: Dictionary) -> void:
 	var entry: Dictionary = _decks[d.id]
@@ -90,11 +96,13 @@ func _sync_items(d: Dictionary) -> void:
 			FurnitureModels.make_ghost(node)
 		items[it.id] = {"node": node, "sig": sig}
 		entry.fade = -1.0
+		_dirty[d.id] = true
 	for id: String in items.keys():
 		if not seen.has(id):
 			parent.remove_child(items[id].node)
 			items[id].node.queue_free()
 			items.erase(id)
+			_dirty[d.id] = true
 
 func _refresh() -> void:
 	var s := Hra.s
@@ -137,6 +145,10 @@ func _fade(step: float) -> void:
 		for c in node.get_children():
 			if c.name == "Roof":
 				StavbyMat.set_fade(c, rk)
+				# lana, tyče a lem zůstávají čitelnější než látka
+				for part in c.get_children():
+					if not str(part.name).begins_with("Tarp"):
+						StavbyMat.set_fade(part, rk * 0.5)
 			elif not c.get_meta("keep", false):
 				StavbyMat.set_fade(c, k)
 

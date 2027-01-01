@@ -29,7 +29,7 @@ void fragment() {
 	if (c.a * (1.0 + max(mip, 0.0) * 0.28) < cutoff) {
 		discard;
 	}
-	if (PROJECTION_MATRIX[3][3] > 0.5) { // stíny (slunce, měsíc): část větví propustí světlo
+	if (IN_SHADOW_PASS) { // stíny (slunce, měsíc): část větví propustí světlo
 		if (UV2.x > shadow_keep) {
 			discard;
 		}
