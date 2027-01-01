@@ -150,7 +150,7 @@ static func _sack(b: StavbyMesh, pos: Vector3, yaw: float, burst := false) -> vo
 				uv.append(Vector2(q.x, q.z + q.y))
 			for j in 4:
 				p[j] = xf * (p[j] as Vector3)
-			b.quad("rope", p, n, uv, col)
+			b.quad("burlap", p, n, uv, col * (0.86 + 0.28 * fposmod(sin(i * 12.9 + k * 4.7 + wrinkle) * 43.7, 1.0)))
 	# záplata
 	b.box("cloth", xf * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(b.rand(-0.08, 0.08), 0.066, 0.075)), Vector3(0.09, 0.012, 0.075), b.tint(0.35, Color(0.42, 0.34, 0.24)), 0.005)
 	# šev po boku a přes vršek, zavázané hrdlo

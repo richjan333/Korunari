@@ -4,7 +4,7 @@ extends Node3D
 const NIGHT_PLAYER_LIGHT := 0.75
 const RAIN_DROPS := 14000
 const RAIN_SPLASHES := 3400
-const HAZE_BEGIN := 26.0          ## m; blíž není žádný opar
+const HAZE_BEGIN := 32.0          ## m; blíž není žádný opar
 const HAZE_END := 100.0
 const FOLLOW := 0.9              ## rychlost dobíhání za cílovou náladou (1/s)
 const JUMP := 0.03               ## skok času, od kterého se nedobíhá
@@ -16,10 +16,10 @@ const DAY := {
 	"haze": Color(0.55, 0.60, 0.56), "haze_d": 0.34,
 	"water": Color(0.34, 0.49, 0.60), "exp": 1.15, "sat": 1.12, "con": 1.11, "stars": 0.0, "clouds": 0.35, "moon_e": 0.0}
 const DAWN := {
-	"sun": Color(1.0, 0.82, 0.60), "sun_e": 4.2, "elev": 27.0, "az": -115.0, "sun_fog": 2.8,
+	"sun": Color(1.0, 0.82, 0.60), "sun_e": 4.2, "elev": 27.0, "az": -115.0, "sun_fog": 1.6,
 	"top": Color(0.30, 0.50, 0.80), "hor": Color(0.94, 0.80, 0.66), "ground": Color(0.20, 0.19, 0.15), "disc": Color(1.0, 0.82, 0.58),
-	"fill": Color(0.60, 0.76, 1.0), "fill_e": 0.75, "fog_d": 0.003, "fog": Color(0.96, 0.90, 0.78), "fog_em": Color(0.0015, 0.0022, 0.0035),
-	"haze": Color(0.62, 0.70, 0.74), "haze_d": 0.52,
+	"fill": Color(0.60, 0.76, 1.0), "fill_e": 0.75, "fog_d": 0.0022, "fog": Color(0.96, 0.90, 0.78), "fog_em": Color(0.0015, 0.0022, 0.0035),
+	"haze": Color(0.52, 0.62, 0.68), "haze_d": 0.34,
 	"water": Color(0.44, 0.60, 0.74), "exp": 1.14, "sat": 1.14, "con": 1.12, "stars": 0.0, "clouds": 0.3, "moon_e": 0.0}
 const DUSK := {
 	"sun": Color(1.0, 0.74, 0.48), "sun_e": 4.2, "elev": 24.0, "az": -62.0, "sun_fog": 2.4,
@@ -131,6 +131,8 @@ func on_quality() -> void:
 	env.volumetric_fog_enabled = c.fog
 	sun.directional_shadow_max_distance = c.sun_dist
 	moon.directional_shadow_max_distance = c.moon_dist
+	for light: DirectionalLight3D in [sun, moon]:
+		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if c.splits == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_near.omni_range = 6.0
 	_drops.amount = int(RAIN_DROPS * c.particles)
 	_splashes.amount = int(RAIN_SPLASHES * c.particles)

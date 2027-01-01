@@ -106,6 +106,8 @@ func _ready() -> void:
 	if Snimek.arg("poloha") == "spi": # snímek spícího hráče
 		Hra.s.phase = "sleep"
 		Hra.s.flags["spanek"] = 1e9
+	if Snimek.arg("kvalita") != "":
+		Quality.apply(int(Snimek.arg("kvalita")))
 	if Snimek.arg("mereni") != "":
 		_measure = []
 		get_window().mode = Window.MODE_FULLSCREEN

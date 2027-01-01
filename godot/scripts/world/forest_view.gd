@@ -41,6 +41,7 @@ var _noise := FastNoiseLite.new()
 var _leaves: GPUParticles3D
 var _dust: GPUParticles3D
 var _lod: Array[Dictionary] = []   ## bloky porostu pro on_quality()
+var _crowns: Array = []            ## [blok korun, plná síť, řidší síť]
 
 static var _keepout := PackedVector3Array()   ## (x, z, poloměr) volných míst
 
@@ -189,6 +190,8 @@ func on_quality() -> void:
 		# instance jsou v náhodném pořadí, takže oříznutím se porost jen rovnoměrně prořídne
 		if e.thin:
 			node.multimesh.visible_instance_count = int(node.multimesh.instance_count * float(c.density))
+	for e: Array in _crowns:
+		(e[0] as MultiMeshInstance3D).multimesh.mesh = e[2] if c.low_crowns else e[1]
 	if _leaves:
 		_leaves.amount = int(FALLING_LEAVES * c.particles)
 		_dust.amount = int(DUST * c.particles)
@@ -316,7 +319,8 @@ func _build_trees() -> void:
 		if trunks.has(mesh):
 			_chunks(holder, _lodded(mesh), groups[mesh], TREE_CHUNK, true, 0.0, true, null, true)
 		else:
-			_chunks(holder, mesh, groups[mesh], TREE_CHUNK, false)
+			for n in _chunks(holder, mesh, groups[mesh], TREE_CHUNK, false):
+				_crowns.append([n, mesh, shadow_of[mesh]])
 			for n in _chunks(holder, shadow_of[mesh], groups[mesh], TREE_CHUNK, true):
 				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 

@@ -8,17 +8,17 @@ const GROUP := "kvalita"
 const NO_OMNI_LAYER := 2
 
 const LEVELS: Array[Dictionary] = [
-	{"reach": 1.0, "near": 24.0, "density": 1.0, "mesh_lod": 1.0, "dir_size": 4096, "dir_soft": 3, "sun_dist": 55.0, "moon_dist": 40.0,
+	{"reach": 1.0, "near": 24.0, "density": 1.0, "mesh_lod": 1.0, "dir_size": 4096, "dir_soft": 2, "splits": 4, "low_crowns": false, "sun_dist": 50.0, "moon_dist": 40.0,
 		"atlas": 4096, "pos_soft": 3, "omni_shadow_to": 30.0, "sdfgi": true, "cascades": 4, "gi_half": true, "gi_rays": 1,
-		"ssao": true, "ssao_q": 2, "ssil": true, "ssil_q": 1, "fog": true, "fog_size": 80, "taa": true, "scale": 1.0, "particles": 1.0},
-	{"reach": 0.85, "near": 20.0, "density": 0.85, "mesh_lod": 2.0, "dir_size": 3072, "dir_soft": 2, "sun_dist": 48.0, "moon_dist": 36.0,
+		"ssao": true, "ssao_q": 2, "ssil": true, "ssil_q": 0, "fog": true, "fog_size": 64, "taa": true, "scale": 1.0, "particles": 1.0},
+	{"reach": 0.85, "near": 20.0, "density": 0.85, "mesh_lod": 2.0, "dir_size": 3072, "dir_soft": 2, "splits": 4, "low_crowns": false, "sun_dist": 48.0, "moon_dist": 36.0,
 		"atlas": 4096, "pos_soft": 2, "omni_shadow_to": 26.0, "sdfgi": true, "cascades": 3, "gi_half": true, "gi_rays": 1,
 		"ssao": true, "ssao_q": 1, "ssil": true, "ssil_q": 0, "fog": true, "fog_size": 64, "taa": true, "scale": 0.85, "particles": 0.8},
-	{"reach": 0.7, "near": 16.0, "density": 0.65, "mesh_lod": 4.0, "dir_size": 2048, "dir_soft": 1, "sun_dist": 40.0, "moon_dist": 30.0,
-		"atlas": 2048, "pos_soft": 1, "omni_shadow_to": 22.0, "sdfgi": false, "cascades": 3, "gi_half": true, "gi_rays": 0,
+	{"reach": 0.7, "near": 16.0, "density": 0.65, "mesh_lod": 4.0, "dir_size": 2048, "dir_soft": 1, "splits": 2, "low_crowns": true, "sun_dist": 40.0, "moon_dist": 30.0,
+		"atlas": 2048, "pos_soft": 1, "omni_shadow_to": 18.0, "sdfgi": false, "cascades": 3, "gi_half": true, "gi_rays": 0,
 		"ssao": true, "ssao_q": 1, "ssil": false, "ssil_q": 0, "fog": true, "fog_size": 64, "taa": true, "scale": 0.77, "particles": 0.6},
-	{"reach": 0.55, "near": 12.0, "density": 0.4, "mesh_lod": 8.0, "dir_size": 2048, "dir_soft": 0, "sun_dist": 32.0, "moon_dist": 26.0,
-		"atlas": 2048, "pos_soft": 0, "omni_shadow_to": 18.0, "sdfgi": false, "cascades": 3, "gi_half": true, "gi_rays": 0,
+	{"reach": 0.55, "near": 12.0, "density": 0.4, "mesh_lod": 8.0, "dir_size": 2048, "dir_soft": 0, "splits": 2, "low_crowns": true, "sun_dist": 32.0, "moon_dist": 26.0,
+		"atlas": 2048, "pos_soft": 0, "omni_shadow_to": 14.0, "sdfgi": false, "cascades": 3, "gi_half": true, "gi_rays": 0,
 		"ssao": false, "ssao_q": 0, "ssil": false, "ssil_q": 0, "fog": false, "fog_size": 48, "taa": false, "scale": 0.67, "particles": 0.4},
 ]
 
