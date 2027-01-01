@@ -23,9 +23,12 @@ signal screen_requested(screen: String)   ## "osada", "stavba", "kabely", "regal
 
 const MODULE_PATHS: Array[String] = ["escape", "climb", "day", "survival", "fire", "gather", "garden", "people", "marta", "work", "roles", "threats", "defense", "trader", "energy", "story", "saves"]
 
+const ESCAPE_MODULES: Array[String] = ["escape", "climb", "survival", "saves"]
+
 var s: GameState = null
 var running := false            ## false = menu, dialog, editor nebo pauza: čas stojí
 var modules: Array[Script] = []
+var _escape_modules: Array[Script] = []
 var current: GameAction = null
 var _t := 0.0
 var _offers: Array[GameAction] = []
@@ -37,6 +40,12 @@ func _ready() -> void:
 		var path := "res://scripts/rules/%s.gd" % m
 		if ResourceLoader.exists(path):
 			modules.append(load(path))
+			if ESCAPE_MODULES.has(m):
+				_escape_modules.append(load(path))
+
+## Během útěku prvního dne běží jen pravidla, která do něj patří.
+func active_modules() -> Array[Script]:
+	return _escape_modules if s != null and Escape.active(s) else modules
 
 func start(state: GameState) -> void:
 	cancel_action()
@@ -56,7 +65,7 @@ func _process(dt: float) -> void:
 func step(dt: float) -> void:
 	var now := s
 	s.time += dt
-	for m in modules:
+	for m in active_modules():
 		if has_static(m, "tick"):
 			m.call("tick", s, dt)
 			if s != now: # smrt nebo načtení uprostřed kroku: zbytek patří až novému stavu
@@ -78,7 +87,7 @@ static func has_static(m: Script, fn: String) -> bool:
 
 func collect_actions() -> Array[GameAction]:
 	var out: Array[GameAction] = []
-	for m in modules:
+	for m in active_modules():
 		if has_static(m, "actions"):
 			for a: GameAction in m.call("actions", s):
 				out.append(a)
@@ -128,7 +137,7 @@ func _finish() -> void:
 ## Aktuální cíl pro kartu cíle: nejnižší order ze všech modulů (pořadí podle kap. 19).
 func goal() -> Dictionary:
 	var best := {}
-	for m in modules:
+	for m in active_modules():
 		if has_static(m, "goal"):
 			var g: Dictionary = m.call("goal", s)
 			if not g.is_empty() and (best.is_empty() or g.order < best.order):

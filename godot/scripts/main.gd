@@ -12,7 +12,7 @@ func _ready() -> void:
 			n.name = path.get_file().get_basename().to_pascal_case()
 			add_child(n)
 	if Snimek.arg("hra") != "":
-		var s := Ukazka.osada() if Snimek.arg("ukazka") != "" else GameState.fresh()
+		var s := Ukazka.osada() if Snimek.arg("ukazka") != "" else Escape.new_game() if Snimek.arg("utek") != "" else GameState.fresh()
 		if Snimek.arg("cas") == "noc":
 			s.phase = "night"
 		elif Snimek.arg("cas") == "soumrak":

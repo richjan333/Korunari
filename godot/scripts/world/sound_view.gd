@@ -426,6 +426,8 @@ func _work_sound(s: GameState, dt: float) -> void:
 	if kind == "":
 		for p in s.people:
 			var pose: String = p.get("pose", "")
+			if pose == "chop" and p.id == "marta": # Marta u kozlíku řeže, neseká
+				pose = "saw"
 			if pose in ["saw", "build", "hammer", "chop"]:
 				kind = "pila" if pose == "saw" else "sek" if pose == "chop" else "kladivo"
 				at = p.pos

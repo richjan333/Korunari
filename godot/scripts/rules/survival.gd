@@ -47,6 +47,8 @@ static func overloaded(s: GameState) -> bool:
 	return weight(s) > Balance.PACK_LIMIT + 1e-6
 
 static func speed(s: GameState) -> float:
+	if Escape.active(s):
+		return Escape.speed(s)
 	return Balance.WALK_SPEED * (1.0 - Balance.FATIGUE_SLOW * float(s.player.fatigue)) * (Balance.OVERLOAD_SLOW if overloaded(s) else 1.0)
 
 static func tick(s: GameState, dt: float) -> void:

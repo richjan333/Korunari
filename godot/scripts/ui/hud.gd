@@ -271,11 +271,8 @@ func to_main_menu() -> void:
 	open_menu("main")
 
 func new_game(skip_escape: bool) -> void:
-	var state: GameState = null
-	var story := UiKit.rules_with(["story"], "new_game")
-	if not skip_escape and story:
-		state = story.call("new_game")
-	_start(state if state else GameState.fresh())
+	close_all()
+	Hra.start(GameState.fresh() if skip_escape else Escape.new_game())
 
 func load_game(slot: Variant) -> void:
 	var m := UiKit.rules_with(["saves"], "load_slot")

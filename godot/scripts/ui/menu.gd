@@ -84,7 +84,7 @@ func _build_main() -> void:
 	_item(col, "new", "Nová hra", _new_game)
 	var skip := CheckButton.new()
 	skip.text = "Přeskočit útěk (začít dnem 2)"
-	skip.button_pressed = true
+	skip.button_pressed = false
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(skip)
 	items["skip"] = skip

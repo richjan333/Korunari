@@ -107,7 +107,7 @@ func _process(dt: float) -> void:
 		_swing()
 
 func _swing() -> void:
-	if _swing_cd > 0.0 or Hra.s.player.pose != "" or Hra.s.phase == "sleep":
+	if _swing_cd > 0.0 or Hra.s.player.pose != "" or Hra.s.phase == "sleep" or Escape.active(Hra.s):
 		return
 	_swing_cd = 0.8
 	view.hold("stick")
