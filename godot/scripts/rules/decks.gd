@@ -165,10 +165,14 @@ static func _mouth_fits(s: GameState, d: Dictionary, link: Dictionary) -> bool:
 	for other in links:
 		if Vector2(other.p.x, other.p.z).distance_to(Vector2(link.p.x, link.p.z)) < 0.49:
 			return false
-	var before := Furniture.violations(d, d.items, links)
+	var props := Story.boxes(s, d.id)
+	for r in props:
+		if reserved.any(func(c: Vector2i) -> bool: return r.has_point((d.rect as Rect2).position + (Vector2(c) + Vector2(0.5, 0.5)) * Balance.CELL)):
+			return false
+	var before := Furniture.violations(d, d.items, links, props)
 	var all := links.duplicate()
 	all.append(link)
-	for key: String in Furniture.violations(d, d.items, all):
+	for key: String in Furniture.violations(d, d.items, all, props):
 		if not before.has(key):
 			return false
 	return true

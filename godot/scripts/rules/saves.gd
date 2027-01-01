@@ -15,6 +15,8 @@ static func _default_dir() -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--snimek") or a.begins_with("--ukazka"): # snímky a ukázky nesahají na hráčovy hry
 			return "user://test_snimky"
+		if a.begins_with("--robot"):
+			return "user://test_robot"
 	return "user://ulozene"
 
 static func path(slot: String) -> String:

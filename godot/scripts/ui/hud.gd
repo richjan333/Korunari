@@ -31,6 +31,7 @@ var _resume := true
 var _backdrop := false
 var _goal_t := 0.0
 var _warned_day := -1
+var _stories: Array[String] = []     ## obrazy čekající, až nebude otevřené jiné okno
 
 func _ready() -> void:
 	layer = 10
@@ -148,6 +149,8 @@ func _on_closed(w: UiWindow) -> void:
 	if stack.is_empty():
 		if in_game and Hra.s:
 			Hra.running = _resume
+		if not _stories.is_empty():
+			_next_story.call_deferred()
 	else:
 		top().focus_first.call_deferred()
 	_update_visibility()
@@ -196,6 +199,11 @@ func open_dialog(data: Dictionary) -> UiWindow:
 	return open(w)
 
 func open_morning(report: Array) -> UiWindow:
+	# obraz vyslaný během ranního výpočtu se ukáže až po zprávě, nepřekryje ji ani se pod ní neztratí
+	for other: UiWindow in stack.duplicate():
+		if other.get("scene_key") != null:
+			_stories.append(str(other.get("scene_key")))
+			other.close()
 	var w := _window("morning_view")
 	w.set("day", Hra.s.day if Hra.s else 2)
 	w.set("report", report)
@@ -206,11 +214,19 @@ func open_death(why: String) -> UiWindow:
 	w.set("why", why)
 	return open(w)
 
+## První den se ještě nestaví a osada není: panely O a B jsou zavřené (mapa zůstává).
+func _escaping() -> bool:
+	return Hra.s != null and Escape.active(Hra.s)
+
 func open_osada() -> UiWindow:
+	if _escaping():
+		return null
 	return open(_window("osada_view"))
 
 ## Režim stavění; tool = "nabytek" | "plosina" | "strecha" | "kabely" | "bourat".
 func open_editor(tool := "nabytek") -> UiWindow:
+	if _escaping():
+		return null
 	if EditorMode.is_active():
 		return EditorMode.active
 	var w := EditorMode.new()
@@ -254,16 +270,23 @@ func _on_screen(screen: String) -> void:
 	elif screen == "obchod":
 		open_trade()
 	elif screen.begins_with("obraz:"):
-		open_story(screen.trim_prefix("obraz:"))
+		# při jiném okně počká; ranní zpráva, která přijde hned po něm, ho odsune (open_morning)
+		_stories.append(screen.trim_prefix("obraz:"))
+		_next_story()
 	elif screen.begins_with("regal:"):
 		var id := screen.trim_prefix("regal:")
 		if Hra.s and not Hra.s.find_item(id).is_empty():
 			open_shelf(id)
 
+func _next_story() -> void:
+	while stack.is_empty() and not _stories.is_empty():
+		open_story(_stories.pop_front())
+
 # ---------- hra a ukládání ----------
 
 func to_main_menu() -> void:
 	in_game = false
+	_stories.clear()
 	close_all()
 	Hra.cancel_action()
 	Hra.running = false
@@ -271,6 +294,7 @@ func to_main_menu() -> void:
 	open_menu("main")
 
 func new_game(skip_escape: bool) -> void:
+	_stories.clear()
 	close_all()
 	Hra.start(GameState.fresh() if skip_escape else Escape.new_game())
 
@@ -283,6 +307,7 @@ func load_game(slot: Variant) -> void:
 		toasts.push("Uloženou hru nejde načíst.")
 
 func _start(state: GameState) -> void:
+	_stories.clear()
 	close_all()
 	Hra.start(state)
 
@@ -316,6 +341,7 @@ func _refresh() -> void:
 		return
 	MiniMap.discover(Hra.s)
 	status.refresh()
+	_hint.text = "M  Mapa\nEsc  Nabídka" if _escaping() else "B  Stavění\nO  Osada\nM  Mapa\nEsc  Nabídka"
 	var g := Hra.goal()
 	goal_card.show_goal(g)
 	overlay.goal = g

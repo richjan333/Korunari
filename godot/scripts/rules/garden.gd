@@ -163,5 +163,8 @@ static func goal(s: GameState) -> Dictionary:
 	if Gather.available(s, "sud").ok:
 		return {"order": 95, "title": "Voda", "text": "Vezmi u potoka sud a vědro.", "at": Gather.site_pos(s, "sud")}
 	if s.items_of("collector").is_empty() and s.flags.get("sud", false):
-		return {"order": 96, "title": "Voda", "text": "Postav sběrač vody (sud a 2 prkna).", "at": shop}
+		var text := "Postav sběrač vody (sud a 2 prkna)."
+		if int(s.stock.get("collector", 0)) > 0: # zbouraný sběrač čeká ve skladu, sud už v zásobách není
+			text = "Sběrač vody máš ve skladu: postav ho přes Stavění (B)."
+		return {"order": 96, "title": "Voda", "text": text, "at": shop}
 	return {}

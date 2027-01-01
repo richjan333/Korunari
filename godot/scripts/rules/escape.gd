@@ -401,6 +401,8 @@ static func _move_all(s: GameState, u: Dictionary, h: float) -> void:
 					_walk(s, t, player, pace, h)
 		if s.threats.is_empty():
 			return
+	if ground:
+		_bite(s, u)
 
 static func _chase(s: GameState, u: Dictionary, t: Dictionary, h: float, pace: float) -> void:
 	var player := _flat(s.player.pos)
@@ -414,10 +416,21 @@ static func _chase(s: GameState, u: Dictionary, t: Dictionary, h: float, pace: f
 		t.bite = FIRST_BITE
 	t.yaw = atan2(player.x - here.x, player.y - here.y)
 	t.bite = float(t.bite) - h
-	if t.bite <= 0.000001 and u.bite_cd <= 0.000001:
-		u.bite_cd = BITE_EVERY
-		var rat: bool = t.kind == "rat"
-		_hurt(s, RAT_DAMAGE if rat else INFECTED_DAMAGE, "Kousla tě krysa." if rat else "Dostal tě nakažený.")
+
+## Nejvýš jedno kousnutí za BITE_EVERY. Když jsou u hráče nakažený i krysa, kouše nakažený:
+## je vidět a hláška musí patřit jemu.
+static func _bite(s: GameState, u: Dictionary) -> void:
+	if u.bite_cd > 0.000001:
+		return
+	var biter := {}
+	for t in s.threats:
+		if t.state == "bite" and t.bite <= 0.000001 and (biter.is_empty() or biter.kind == "rat"):
+			biter = t
+	if biter.is_empty():
+		return
+	u.bite_cd = BITE_EVERY
+	var rat: bool = biter.kind == "rat"
+	_hurt(s, RAT_DAMAGE if rat else INFECTED_DAMAGE, "Kousla tě krysa." if rat else "Dostal tě nakažený.")
 
 ## Krok k cíli; padlý strom obchází přes bližší konec.
 static func _walk(s: GameState, t: Dictionary, target: Vector2, pace: float, h: float) -> void:
@@ -546,7 +559,11 @@ static func goal(s: GameState) -> Dictionary:
 				var text := "Ani se nehni, počkej, až přejdou." if hidden(s) else "Schovej se za označený kmen."
 				return _goal("Hlídka", text, Vector3(h.x, 0, h.y))
 			var pr := progress(pos)
-			var next := WorldMap.ESCAPE[mini(int(pr.seg) + 1, WorldMap.ESCAPE.size() - 1)]
+			var i := mini(int(pr.seg) + 1, WorldMap.ESCAPE.size() - 1)
+			# šipka nesmí zůstat pod nohama: u ohybu ukazuje už na další
+			if pos.distance_to(WorldMap.ESCAPE[i]) < 2.0:
+				i = mini(i + 1, WorldMap.ESCAPE.size() - 1)
+			var next := WorldMap.ESCAPE[i]
 			var text := "Běž po značené stezce k mýtině."
 			if log_near(s) or (pos.distance_to(LOG_A.lerp(LOG_B, 0.5)) < 4.0 and pr.seg <= 1):
 				text = "Přelez padlý strom (drž E), nebo ho oběhni."

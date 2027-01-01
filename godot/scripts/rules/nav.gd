@@ -40,6 +40,7 @@ static func boxes(s: GameState, d: Dictionary) -> Array[Rect2]:
 		if it.built and not PASSABLE.has(it.type):
 			out.append_array(item_rects(d, it.type, it.cell, it.rot))
 	out.append_array(Decks.holes(s, d.id))
+	out.append_array(Story.boxes(s, d.id))
 	return out
 
 ## Půdorys kusu ve světě (obdélníkový kus = jeden obdélník).
